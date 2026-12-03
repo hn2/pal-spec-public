@@ -193,7 +193,7 @@ const handshakeRevocationVersion = [];
   const certI = cert({ deviceId: ids.A, device: deviceA });
   const certR = cert({ identity: other, signer: other, deviceId: ids.B, device: deviceB });
   const run = ({ initiatorAdvertises, responderHolds, responderAdvertises, initiatorHolds }) => {
-    const init = new hsLib.HandshakeInitiator({ deviceCert: certI, deviceKeys: deviceA, revocationVersion: initiatorAdvertises, now: () => NOW });
+    const init = new hsLib.HandshakeInitiator({ deviceCert: certI, deviceKeys: deviceA, revocationVersion: initiatorAdvertises, expectedResponderIdentity: other, now: () => NOW });
     const resp = hsLib.processHelloAndCreateAccept(init.createHelloRecord(), { deviceCert: certR, deviceKeys: deviceB, revocationVersion: responderAdvertises, minPeerRevocationVersion: BigInt(responderHolds), now: () => NOW });
     let fin;
     const atInitiator = code(() => { fin = init.processAcceptAndCreateFinish(resp.acceptRecord, { minPeerRevocationVersion: BigInt(initiatorHolds) }); });

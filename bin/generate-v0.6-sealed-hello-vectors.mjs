@@ -109,7 +109,7 @@ for (const c of positive) {
 
 // The reference implementation seals a real HELLO; the construction of this file must open it.
 const id = generateHybridSigningIdentity();
-const hello = new HandshakeInitiator({ deviceCert: issueDeviceCertificate({ identity: id }), deviceKeys: id }).createHelloRecord();
+const hello = new HandshakeInitiator({ deviceCert: issueDeviceCertificate({ identity: id }), deviceKeys: id, trustOnFirstUse: true }).createHelloRecord();
 const referenceSealed = sealHelloRecord(hello, { x25519PublicKey: staticKeys.x25519PublicKey, kemPublicKey: staticKeys.kemPublicKey });
 if (!openWith(staticKeys, hex(referenceSealed)).equals(hello)) throw new Error('reference seal/open round trip failed');
 

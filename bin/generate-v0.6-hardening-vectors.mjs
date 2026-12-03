@@ -163,7 +163,7 @@ const files = [bigFile, smallFile];
 function serverSession() {
   const idI = hsLib.generateHybridSigningIdentity({ edSeed: Buffer.alloc(32, 0x51), dsaSeed: Buffer.alloc(32, 0x52) });
   const idR = hsLib.generateHybridSigningIdentity({ edSeed: Buffer.alloc(32, 0x53), dsaSeed: Buffer.alloc(32, 0x54) });
-  const init = new hsLib.HandshakeInitiator({ deviceCert: hsLib.issueDeviceCertificate({ identity: idI }), deviceKeys: idI });
+  const init = new hsLib.HandshakeInitiator({ deviceCert: hsLib.issueDeviceCertificate({ identity: idI }), deviceKeys: idI, expectedResponderIdentity: idR });
   const resp = hsLib.processHelloAndCreateAccept(init.createHelloRecord(), { deviceCert: hsLib.issueDeviceCertificate({ identity: idR }), deviceKeys: idR });
   const fin = init.processAcceptAndCreateFinish(resp.acceptRecord);
   const done = resp.verifyFinish(fin.finishRecord);

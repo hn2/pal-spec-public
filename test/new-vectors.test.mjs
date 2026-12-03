@@ -69,7 +69,9 @@ for (const name of generators) {
       const first = run('first.json');
       const second = run('second.json');
       assert.ok(first.equals(second), 'two runs differ');
-      assert.ok(first.equals(readFileSync(join(root, 'test-vectors', 'v3', `pal3-v0.6-${name}-vectors.json`))), 'committed file differs from a fresh run');
+      const committed = readFileSync(join(root, 'test-vectors', 'v3', `pal3-v0.6-${name}-vectors.json`));
+      const committedLf = Buffer.from(committed.toString('latin1').replaceAll('\r\n', '\n'), 'latin1');
+      assert.ok(first.equals(committedLf), 'committed file differs from a fresh run');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

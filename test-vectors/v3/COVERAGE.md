@@ -1,6 +1,6 @@
 # PAL/3 conformance vector coverage
 
-One row per numbered section of `spec/v3/PAL-3.0.md` (Draft 0.6.23) whose text contains a normative MUST. The table is checked by `test/coverage-table.test.mjs`: a section with MUST text and no row fails, and so does a vector file or case id that does not exist. A case id is a top-level key of the named vector file.
+One row per numbered section of `spec/v3/PAL-3.0.md` (Draft 0.6.24) whose text contains a normative MUST. The table is checked by `test/coverage-table.test.mjs`: a section with MUST text and no row fails, and so does a vector file or case id that does not exist. A case id is a top-level key of the named vector file.
 
 Status: `covered` = the normative rules of the section that can be expressed as bytes have vectors; `partial` = some rules have vectors, others (behaviour, state machines, policy) do not; `none` = no vector.
 

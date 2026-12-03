@@ -4,6 +4,8 @@ const sha384Of = (data) => createHash('sha384').update(data).digest();
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { ed25519PublicKey, edPublicToX25519, edSeedToX25519, x25519 } from './sealedbox.mjs';
+import { canonicalize as pal2Canonicalize, signEnvelope as pal2SignEnvelope, verifyEnvelopeSignature as pal2VerifySignature, openEnvelopePayload as pal2OpenPayload, sealForEdPublicKey as pal2SealForEd, kdfRk as pal2KdfRk, kdfCk as pal2KdfCk, secretboxSeal as pal2SecretboxSeal, secretboxOpen as pal2SecretboxOpen } from './pal2-legacy.mjs';
+import { isDeepStrictEqual } from 'node:util';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -3000,6 +3002,220 @@ export function runSealedRelayValidation(v = vectorFile('pal3-v0.6-sealed-relay-
   };
 }
 
+// ---- PAL/2.0 legacy vectors (spec/v2/PAL-2.0-LEGACY.md): envelope and double ratchet. Node built-ins only (pal2-legacy.mjs and sealedbox.mjs are written out with them).
+const vectorFileV2 = (name) => JSON.parse(readFileSync(join(__dirname, 'test-vectors', 'v2', name), 'utf8'));
+const PAL2_VALID_NOTIFY = new Set(['delivered', 'failed', 'expired']);
+
+// The checks of envelope.js verify() that do not depend on the clock or on node state, in the order the reference runs them.
+function pal2ModelVerify(envelope, localPublicKeyHex) {
+  const errors = [];
+  if (envelope.v !== 1) errors.push(`E_VERSION_MISMATCH: expected 1, got ${envelope.v}`);
+  if (!envelope.type || typeof envelope.type !== 'string') errors.push('E_INVALID: missing type');
+  if (envelope.type !== 'onion.wrap' && (!envelope.from || envelope.from.length !== 64)) errors.push('E_INVALID: missing or invalid from');
+  if (!envelope.id) errors.push('E_INVALID: missing id');
+  if (!envelope.ts) errors.push('E_INVALID: missing timestamp');
+  if (envelope.to && localPublicKeyHex && envelope.to !== localPublicKeyHex) errors.push('E_UNAUTHORIZED: message not addressed to this node');
+  if (!envelope.sig) errors.push('E_UNAUTHORIZED: missing signature');
+  else if (!pal2VerifySignature(envelope)) errors.push('E_UNAUTHORIZED: invalid signature');
+  return errors.length ? { valid: false, errors } : { valid: true, errors: [] };
+}
+
+function pal2ExpectedOptionFields(options) {
+  const f = {};
+  if (options.protocolVersion) f.protocolVersion = options.protocolVersion;
+  if (options.capabilities) f.capabilities = options.capabilities;
+  if (Array.isArray(options.notify)) { const n = options.notify.filter((x) => PAL2_VALID_NOTIFY.has(x)); if (n.length) f.notify = n; }
+  if (options.priority) f.priority = options.priority;
+  if (options.ack === true) { f._ack = true; if (typeof options.seq === 'number') f._seq = options.seq; }
+  if (typeof options.ttl === 'number') f._ttl = options.ttl;
+  if (options.relay === true) f._relay = true;
+  return f;
+}
+
+const pal2FlipHex = (s, index) => `${s.slice(0, index)}${s[index] === '0' ? '1' : '0'}${s.slice(index + 1)}`;
+function pal2Mutate(base, m) {
+  const o = JSON.parse(JSON.stringify(base));
+  const holder = (path) => { const keys = path.split('.'); const last = keys.pop(); return [keys.reduce((x, k) => x[k], o), last]; };
+  if (m.op === 'none') return o;
+  const [h, k] = holder(m.path);
+  if (m.op === 'flipHexChar') h[k] = pal2FlipHex(h[k], m.index);
+  else if (m.op === 'set') h[k] = m.value;
+  else if (m.op === 'delete') delete h[k];
+  else if (m.op === 'dropLastBytes') h[k] = h[k].slice(0, -2 * m.count);
+  else throw new Error(`unknown mutation ${m.op}`);
+  return o;
+}
+
+export function runPal2EnvelopeValidation(v = vectorFileV2('pal2-envelope-vectors.json')) {
+  const fail = (m) => { throw new Error(`pal2 envelope vector: ${m}`); };
+  if (!/^[0-9a-f]{40}$/.test(v.palCoreCommit || '')) fail('palCoreCommit must be a 40 character sha');
+  const ids = new Set();
+  const unique = (id) => { if (ids.has(id)) fail(`duplicate case id ${id}`); ids.add(id); };
+  const positives = new Map();
+  let encrypted = 0;
+
+  for (const c of v.positive) {
+    unique(c.id);
+    positives.set(c.id, c);
+    const i = c.inputs;
+    const e = c.envelope;
+    const { sig: _sig, ...unsigned } = e;
+    if (hexOf(ed25519PublicKey(unhex(i.fromSeedHex))) !== i.fromPublicKeyHex) fail(`${c.id}: sender public key`);
+    if (e.v !== 1 || e.type !== i.type || e.from !== i.fromPublicKeyHex || e.to !== i.toHex || e.id !== i.id || e.ts !== i.ts) fail(`${c.id}: envelope header differs from the inputs`);
+    for (const [k, val] of Object.entries(pal2ExpectedOptionFields(i.options || {}))) if (!isDeepStrictEqual(e[k], val)) fail(`${c.id}: option field ${k}`);
+    if (c.canonicalSigningInput !== pal2Canonicalize(unsigned)) fail(`${c.id}: canonical signing input`);
+    if (c.signingHashHex !== hexOf(sha384Of(Buffer.from(c.canonicalSigningInput)))) fail(`${c.id}: signing hash`);
+    if (pal2SignEnvelope(unsigned, unhex(i.fromSeedHex)).sig !== e.sig || c.signatureHex !== e.sig) fail(`${c.id}: signature`);
+    if (!isDeepStrictEqual(pal2ModelVerify(e, c.verify.localPublicKeyHex), c.verify.expected) || !c.verify.expected.valid) fail(`${c.id}: verify result`);
+    if (c.decrypt) {
+      encrypted++;
+      const recipient = unhex(i.toSeedHex);
+      if (hexOf(ed25519PublicKey(recipient)) !== i.toHex) fail(`${c.id}: recipient public key`);
+      const p = e.payload;
+      if (p._enc !== true || Object.keys(p).sort().join() !== '_cipher,_enc') fail(`${c.id}: encrypted payload layout`);
+      const plain = unhex(c.sealedPlaintextHex);
+      if (hexOf(pal2SealForEd(plain, unhex(i.toHex), unhex(i.sealEphemeralSecretHex))) !== p._cipher) fail(`${c.id}: sealed box`);
+      const padded = JSON.parse(plain.toString());
+      if (typeof padded._pad !== 'string' || padded._pad.length < 32 || padded._pad.length > 512 || !/^[0-9a-f]*$/.test(padded._pad)) fail(`${c.id}: _pad`);
+      if (Object.keys(padded).at(-1) !== '_pad') fail(`${c.id}: _pad must be the last key`);
+      const opened = pal2OpenPayload(e, recipient);
+      if (!isDeepStrictEqual(opened, i.payload) || !isDeepStrictEqual(c.decrypt.expected, { ok: true, payload: i.payload })) fail(`${c.id}: decrypted payload`);
+    } else if (!isDeepStrictEqual(e.payload, i.payload)) fail(`${c.id}: payload`);
+  }
+
+  for (const c of v.negative) {
+    unique(c.id);
+    const base = positives.get(c.base);
+    if (!base) fail(`${c.id}: unknown base ${c.base}`);
+    if (!isDeepStrictEqual(pal2Mutate(base.envelope, c.mutation), c.envelope)) fail(`${c.id}: envelope is not the base case with the recorded mutation`);
+    if (c.operation === 'verify') {
+      const result = pal2ModelVerify(c.envelope, c.verify.localPublicKeyHex);
+      if (result.valid || !isDeepStrictEqual(result, c.verify.expected)) fail(`${c.id}: verify must fail with the recorded errors`);
+    } else if (c.operation === 'decrypt') {
+      if (pal2OpenPayload(c.envelope, unhex(c.decrypt.recipientSeedHex)) !== null) fail(`${c.id}: the ciphertext must not open`);
+      if (!isDeepStrictEqual(c.decrypt.expected, { ok: false, error: 'E_UNAUTHORIZED: decryption failed' })) fail(`${c.id}: decrypt error`);
+    } else fail(`${c.id}: unknown operation`);
+  }
+  if (v.positive.length < 3 || encrypted < 1 || v.negative.length < 4) fail('at least 3 positive (one encrypted) and 4 negative cases are required');
+  return { ok: true, positive: v.positive.length, negative: v.negative.length };
+}
+
+export function runPal2RatchetValidation(v = vectorFileV2('pal2-ratchet-vectors.json')) {
+  const fail = (m) => { throw new Error(`pal2 ratchet vector: ${m}`); };
+  if (!/^[0-9a-f]{40}$/.test(v.palCoreCommit || '')) fail('palCoreCommit must be a 40 character sha');
+  const init = v.initial;
+  if (hexOf(x25519PublicRaw(unhex(init.responderEphemeralSecretKeyHex))) !== init.responderEphemeralPublicKeyHex) fail('responder ephemeral public key');
+
+  const steps = new Map();
+  let root = unhex(init.rootKeyHex);
+  let remote = init.responderEphemeralPublicKeyHex;
+  v.rootChain.forEach((s, n) => {
+    if (s.id !== `chain-${n}` || s.owner !== (n % 2 === 0 ? 'A' : 'B')) fail(`${s.id}: id or owner`);
+    if (hexOf(x25519PublicRaw(unhex(s.localSecretKeyHex))) !== s.localPublicKeyHex) fail(`${s.id}: local public key`);
+    if (s.remotePublicKeyHex !== remote) fail(`${s.id}: the remote key must be the peer's current key`);
+    const dh = x25519(unhex(s.localSecretKeyHex), unhex(s.remotePublicKeyHex));
+    if (hexOf(dh) !== s.dhOutputHex) fail(`${s.id}: DH output`);
+    const [rootOut, chainKey] = pal2KdfRk(root, dh);
+    if (s.rootKeyInHex !== hexOf(root) || hexOf(rootOut) !== s.rootKeyOutHex || hexOf(chainKey) !== s.chainKeyHex) fail(`${s.id}: KDF_RK`);
+    steps.set(s.id, s);
+    steps.set(s.localPublicKeyHex, s);
+    root = rootOut;
+    remote = s.localPublicKeyHex;
+  });
+
+  const sentOn = new Map();
+  const byMessage = new Map();
+  for (const m of v.messages) {
+    if (byMessage.has(m.id)) fail(`duplicate message id ${m.id}`);
+    byMessage.set(m.id, m);
+    const s = steps.get(m.chain);
+    if (!s || s.owner !== m.sender) fail(`${m.id}: chain`);
+    const list = sentOn.get(m.chain) ?? [];
+    sentOn.set(m.chain, list);
+    const p = m.payload;
+    if (p.ephemeralPK !== s.localPublicKeyHex || p.messageIndex !== list.length) fail(`${m.id}: header`);
+    const n = Number(m.chain.slice(6));
+    if (p.previousChainLength !== (n >= 2 ? sentOn.get(`chain-${n - 2}`).length : 0)) fail(`${m.id}: previousChainLength`);
+    if (m.chainKeyInHex !== (list.length === 0 ? s.chainKeyHex : list.at(-1).chainKeyOutHex)) fail(`${m.id}: chain key in`);
+    const [next, key] = pal2KdfCk(unhex(m.chainKeyInHex));
+    if (hexOf(next) !== m.chainKeyOutHex || hexOf(key) !== m.messageKeyHex) fail(`${m.id}: KDF_CK`);
+    const plain = Buffer.from(JSON.stringify(m.plaintext));
+    if (hexOf(pal2SecretboxSeal(plain, unhex(p.nonce), key)) !== p.ciphertext) fail(`${m.id}: ciphertext`);
+    const opened = pal2SecretboxOpen(unhex(p.ciphertext), unhex(p.nonce), key);
+    if (!opened || !opened.equals(plain)) fail(`${m.id}: ciphertext does not open`);
+    list.push(m);
+  }
+
+  const messageKeyAt = (epk, index) => {
+    const s = steps.get(epk);
+    if (!s) return null;
+    let ck = unhex(s.chainKeyHex);
+    for (let i = 0; i < index; i++) ck = pal2KdfCk(ck)[0];
+    return pal2KdfCk(ck)[1];
+  };
+  const newReceiver = () => ({ epk: null, recvIdx: 0, skipped: new Set() });
+  // Receiver model of Ratchet.decrypt (ratchet.js): skipped keys are consumed once, an index below the next one is too old,
+  // a failed decrypt leaves the chain advanced.
+  const deliver = (st, wire) => {
+    const { ephemeralPK: epk, messageIndex: idx, previousChainLength: prev } = wire;
+    const skipKey = `${epk}:${idx}`;
+    let key;
+    if (st.skipped.has(skipKey)) { st.skipped.delete(skipKey); key = messageKeyAt(epk, idx); }
+    else {
+      const fresh = st.epk !== epk;
+      if (!fresh && idx < st.recvIdx) return { error: 'E_RATCHET_DESYNC: message index too old' };
+      if (fresh) {
+        if (st.epk) for (let i = st.recvIdx; i < prev; i++) st.skipped.add(`${st.epk}:${i}`);
+        st.epk = epk;
+        st.recvIdx = 0;
+      }
+      for (let i = st.recvIdx; i < idx; i++) st.skipped.add(`${epk}:${i}`);
+      st.recvIdx = idx + 1;
+      key = messageKeyAt(epk, idx);
+    }
+    const plain = key && pal2SecretboxOpen(unhex(wire.ciphertext), unhex(wire.nonce), key);
+    return plain ? { plaintext: JSON.parse(plain.toString()) } : { error: 'E_RATCHET_DESYNC: decryption failed' };
+  };
+
+  const ids = new Set();
+  const receivers = { A: newReceiver(), B: newReceiver() };
+  for (const d of v.deliveries) {
+    if (ids.has(d.id)) fail(`duplicate case id ${d.id}`);
+    ids.add(d.id);
+    const m = byMessage.get(d.message);
+    if (!m || m.sender === d.receiver) fail(`${d.id}: message`);
+    const r = deliver(receivers[d.receiver], m.payload);
+    if (!isDeepStrictEqual(r, d.expected)) fail(`${d.id}: result`);
+    if (!isDeepStrictEqual(r.plaintext, m.plaintext)) fail(`${d.id}: plaintext`);
+    if (!isDeepStrictEqual([...receivers[d.receiver].skipped].sort(), d.skippedKeysAfter)) fail(`${d.id}: skipped keys`);
+  }
+  if (new Set(v.deliveries.map((d) => d.message)).size !== v.messages.length || v.deliveries.length !== v.messages.length) fail('every message must be delivered exactly once');
+  const msgOf = (d) => byMessage.get(d.message);
+  const outOfOrder = v.deliveries.some((d, i) => v.deliveries.slice(0, i).some((e) => e.receiver === d.receiver && msgOf(e).chain === msgOf(d).chain && msgOf(e).payload.messageIndex > msgOf(d).payload.messageIndex));
+  if (!outOfOrder) fail('the delivery order needs one out-of-order message');
+
+  for (const c of v.rejected) {
+    if (ids.has(c.id)) fail(`duplicate case id ${c.id}`);
+    ids.add(c.id);
+    const m = byMessage.get(c.message);
+    if (!m) fail(`${c.id}: message`);
+    const alt = JSON.parse(JSON.stringify(m.payload));
+    if (c.alteration.op === 'set') alt[c.alteration.path] = c.alteration.value;
+    else if (c.alteration.op === 'flipHexChar') alt[c.alteration.path] = pal2FlipHex(alt[c.alteration.path], c.alteration.index);
+    else if (c.alteration.op !== 'none') fail(`${c.id}: alteration`);
+    if (!isDeepStrictEqual(alt, c.wire)) fail(`${c.id}: wire is not the message with the recorded alteration`);
+    const rs = { A: newReceiver(), B: newReceiver() };
+    for (const id of c.afterDeliveries) {
+      const d = v.deliveries.find((x) => x.id === id);
+      deliver(rs[d.receiver], byMessage.get(d.message).payload);
+    }
+    const r = deliver(rs[c.receiver], c.wire);
+    if (!r.error || !isDeepStrictEqual(r, c.expected)) fail(`${c.id}: the model gives ${JSON.stringify(r)}`);
+  }
+  if (v.messages.length < 6 || v.rootChain.length < 3 || v.rejected.length < 2) fail('at least 6 messages, 2 DH ratchet steps after the first chain and 2 rejected cases are required');
+  return { ok: true, messages: v.messages.length, dhSteps: v.rootChain.length - 1, rejected: v.rejected.length };
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const res = runValidation();
   console.log(`PAL/3.0 conformance vectors (${res.version}) verified: PASS`);
@@ -3059,4 +3275,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   console.log(`PAL/3.0 §11.3 item 2 and §11.2 item 2 enrollment and caller binding vectors (${eb.enrollment} enrollment decisions, ${eb.receiverForms} receiver-form decisions, ${eb.callerBinding} binding decisions) verified: PASS`);
   const nt = runNatTraversalValidation();
   console.log(`PAL/3.0 §4.1 NAT traversal vectors (${nt.addresses} addresses, ${nt.scenarios} observation scenarios, ${nt.punch} start-time plans, ${nt.reservations} relay reservations, ${nt.dht} DHT address scenarios, ${nt.pacing} pacing and ${nt.ports} port prediction cases) verified: PASS`);
+  const p2e = runPal2EnvelopeValidation();
+  console.log(`PAL/2.0 legacy envelope vectors (${p2e.positive} positive, ${p2e.negative} negative; Ed25519 over SHA-384, sealed box) verified: PASS`);
+  const p2r = runPal2RatchetValidation();
+  console.log(`PAL/2.0 legacy double ratchet vectors (${p2r.messages} messages with out-of-order deliveries and ${p2r.dhSteps} DH ratchet steps, ${p2r.rejected} rejections; HKDF-SHA-384, HMAC-SHA-384, XSalsa20-Poly1305) verified: PASS`);
 }
