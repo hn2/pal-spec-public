@@ -24,7 +24,7 @@ const certI = hs.issueDeviceCertificate({ identity: idI });
 const certR = hs.issueDeviceCertificate({ identity: idR });
 
 const helloWith = ({ capabilities, versionListHex, suiteListHex }) => {
-  const init = new hs.HandshakeInitiator({ deviceCert: certI, deviceKeys: idI, ...(capabilities ? { capabilities } : {}) });
+  const init = new hs.HandshakeInitiator({ deviceCert: certI, deviceKeys: idI, expectedResponderIdentity: idR, ...(capabilities ? { capabilities } : {}) });
   const wire = init.createHelloRecord();
   if (!versionListHex && !suiteListHex) return wire;
   const fields = decodeTlv(unpackHandshakeRecord(wire).payload);

@@ -1,0 +1,485 @@
+{
+  "specVersion": "PAL/2.0 legacy",
+  "section": "spec/v2/PAL-2.0-LEGACY.md section 2 (envelope)",
+  "palCoreCommit": "f3a0ed07b7836acbc3b97e99a64e607e6a3b84da",
+  "palCoreModule": "@hn2/protocol 9.1.0",
+  "generator": "bin/generate-v2-legacy-vectors.mjs",
+  "description": "PAL/2.0 envelope: create, Ed25519 signature over SHA-384 of the canonical JSON, verify, and createEncrypted (pal-sealed-box-v1 over padded JSON). Keys, the seal ephemeral secret, padding, id and ts are fixed test values; a validator recomputes the canonical text, the hash, the signature, the sealed box and the decrypted payload with node:crypto only. A negative case names its base case and a mutation, and the validator rebuilds the mutated envelope from them.",
+  "notes": [
+    "The reference has no injection points for the envelope id, the timestamp, the padding or the seal ephemeral key. The generator replaces the process-level random sources and Date with a seeded stream while the reference runs; pal-core is not modified.",
+    "Vectored: signing and verification of the signature, the recipient check, the sealed box and the _pad rule. Not vectored: the clock-skew window, the replay cache, capability gating and the optional sigPq (ML-DSA-65) signature; they depend on time or on node state, or need the PAL/3 signing review.",
+    "verify() in the reference also records the envelope id in the replay cache; the generator clears it before every case."
+  ],
+  "positive": [
+    {
+      "id": "env-pos-signed-chat",
+      "description": "Signed plaintext envelope addressed to one peer, no options",
+      "operation": "create-sign-verify",
+      "inputs": {
+        "type": "chat.message",
+        "fromSeedHex": "1111111111111111111111111111111111111111111111111111111111111111",
+        "fromPublicKeyHex": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+        "toHex": "a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0",
+        "payload": {
+          "conversationId": "c-0001",
+          "text": "hello",
+          "replyTo": null
+        },
+        "options": {},
+        "id": "621ceb44-9ca1-4f86-a57a-c88fc6d3b70b",
+        "ts": "2026-01-01T00:00:00.000Z"
+      },
+      "envelope": {
+        "v": 1,
+        "type": "chat.message",
+        "from": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+        "to": "a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0",
+        "id": "621ceb44-9ca1-4f86-a57a-c88fc6d3b70b",
+        "ts": "2026-01-01T00:00:00.000Z",
+        "payload": {
+          "conversationId": "c-0001",
+          "text": "hello",
+          "replyTo": null
+        },
+        "sig": "a97f1de5a1a697cc2d740c6168c216ea7a8e9dc811af299a004b3978d6a9a64cfbe302ff9067b5690903664799c2321d8f1f589dd9001ec807d1bc41851cf404"
+      },
+      "canonicalSigningInput": "{\"from\":\"d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\",\"id\":\"621ceb44-9ca1-4f86-a57a-c88fc6d3b70b\",\"payload\":{\"conversationId\":\"c-0001\",\"replyTo\":null,\"text\":\"hello\"},\"to\":\"a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0\",\"ts\":\"2026-01-01T00:00:00.000Z\",\"type\":\"chat.message\",\"v\":1}",
+      "signingHashHex": "ca62e833942e9183dc60b04839d3d233c6a9b2b45788ac8da058cc9104d50e163f838a929cafd551495cd62cd0a42c38",
+      "signatureHex": "a97f1de5a1a697cc2d740c6168c216ea7a8e9dc811af299a004b3978d6a9a64cfbe302ff9067b5690903664799c2321d8f1f589dd9001ec807d1bc41851cf404",
+      "verify": {
+        "localPublicKeyHex": "a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0",
+        "expected": {
+          "valid": true,
+          "errors": []
+        }
+      }
+    },
+    {
+      "id": "env-pos-signed-broadcast-options",
+      "description": "Signed broadcast (to null) with capabilities, protocolVersion, notify, priority, _ack and _seq, _ttl and _relay: every optional field is inside the signed hash",
+      "operation": "create-sign-verify",
+      "inputs": {
+        "type": "heartbeat",
+        "fromSeedHex": "1111111111111111111111111111111111111111111111111111111111111111",
+        "fromPublicKeyHex": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+        "toHex": null,
+        "payload": {
+          "uptime": 42
+        },
+        "options": {
+          "protocolVersion": "2.0",
+          "capabilities": [
+            "chat",
+            "ratchet",
+            "onion"
+          ],
+          "notify": [
+            "delivered",
+            "failed",
+            "bogus"
+          ],
+          "priority": "high",
+          "ack": true,
+          "seq": 7,
+          "ttl": 3,
+          "relay": true
+        },
+        "id": "b3c7346c-fa05-49d2-a068-c48c00a6d030",
+        "ts": "2026-01-01T00:00:00.000Z"
+      },
+      "envelope": {
+        "v": 1,
+        "protocolVersion": "2.0",
+        "capabilities": [
+          "chat",
+          "ratchet",
+          "onion"
+        ],
+        "type": "heartbeat",
+        "from": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+        "to": null,
+        "id": "b3c7346c-fa05-49d2-a068-c48c00a6d030",
+        "ts": "2026-01-01T00:00:00.000Z",
+        "payload": {
+          "uptime": 42
+        },
+        "notify": [
+          "delivered",
+          "failed"
+        ],
+        "priority": "high",
+        "_ack": true,
+        "_seq": 7,
+        "_ttl": 3,
+        "_relay": true,
+        "sig": "6a21429d71a4d6c62a585633db7204b973df2608780ef6070ee5d3ff0b913a3c48c415dbe7272c41cbd44fb5107218158d73fab46d0a95c7da2ce64d4ebf2303"
+      },
+      "canonicalSigningInput": "{\"_ack\":true,\"_relay\":true,\"_seq\":7,\"_ttl\":3,\"capabilities\":[\"chat\",\"ratchet\",\"onion\"],\"from\":\"d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\",\"id\":\"b3c7346c-fa05-49d2-a068-c48c00a6d030\",\"notify\":[\"delivered\",\"failed\"],\"payload\":{\"uptime\":42},\"priority\":\"high\",\"protocolVersion\":\"2.0\",\"to\":null,\"ts\":\"2026-01-01T00:00:00.000Z\",\"type\":\"heartbeat\",\"v\":1}",
+      "signingHashHex": "2f72e3b8cbcf8ae75bed06997a53a680400ee49bd3feb230e15737df81b0c5a81d4389b0ca68c47678422351a6cee20f",
+      "signatureHex": "6a21429d71a4d6c62a585633db7204b973df2608780ef6070ee5d3ff0b913a3c48c415dbe7272c41cbd44fb5107218158d73fab46d0a95c7da2ce64d4ebf2303",
+      "verify": {
+        "localPublicKeyHex": null,
+        "expected": {
+          "valid": true,
+          "errors": []
+        }
+      }
+    },
+    {
+      "id": "env-pos-signed-canonicalization",
+      "description": "Nested keys out of order, an array of objects, a non-ASCII string and an escaped quote: JSON.stringify of the recursively key-sorted object",
+      "operation": "create-sign-verify",
+      "inputs": {
+        "type": "share.offer",
+        "fromSeedHex": "2222222222222222222222222222222222222222222222222222222222222222",
+        "fromPublicKeyHex": "a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0",
+        "toHex": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+        "payload": {
+          "z": 1,
+          "a": {
+            "y": [
+              3,
+              {
+                "b": 2,
+                "a": 1
+              }
+            ],
+            "é": "ü \"q\""
+          },
+          "m": null,
+          "n": []
+        },
+        "options": {},
+        "id": "dc785537-eb24-4f5b-9577-c0413876d2e5",
+        "ts": "2026-01-01T00:00:00.000Z"
+      },
+      "envelope": {
+        "v": 1,
+        "type": "share.offer",
+        "from": "a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0",
+        "to": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+        "id": "dc785537-eb24-4f5b-9577-c0413876d2e5",
+        "ts": "2026-01-01T00:00:00.000Z",
+        "payload": {
+          "z": 1,
+          "a": {
+            "y": [
+              3,
+              {
+                "b": 2,
+                "a": 1
+              }
+            ],
+            "é": "ü \"q\""
+          },
+          "m": null,
+          "n": []
+        },
+        "sig": "e3599bb2a181653ff678fe185ba89e02e700feb97013539095381edac771fffd79589ab1c49569f36c9563ee272bb55799a7ab8ba83d79c76ddabc0e1b0aa804"
+      },
+      "canonicalSigningInput": "{\"from\":\"a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0\",\"id\":\"dc785537-eb24-4f5b-9577-c0413876d2e5\",\"payload\":{\"a\":{\"y\":[3,{\"a\":1,\"b\":2}],\"é\":\"ü \\\"q\\\"\"},\"m\":null,\"n\":[],\"z\":1},\"to\":\"d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\",\"ts\":\"2026-01-01T00:00:00.000Z\",\"type\":\"share.offer\",\"v\":1}",
+      "signingHashHex": "85cb40dd162e3d00a9d9138617f083f62448220ea8bdd648e1b443da3c92e4641e3114e6ae99a6270d834d56d608432a",
+      "signatureHex": "e3599bb2a181653ff678fe185ba89e02e700feb97013539095381edac771fffd79589ab1c49569f36c9563ee272bb55799a7ab8ba83d79c76ddabc0e1b0aa804",
+      "verify": {
+        "localPublicKeyHex": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+        "expected": {
+          "valid": true,
+          "errors": []
+        }
+      }
+    },
+    {
+      "id": "env-pos-encrypted-chat",
+      "description": "createEncrypted: padded JSON sealed to the recipient (pal-sealed-box-v1), then signed; decrypt strips _pad",
+      "operation": "create-encrypt-sign-verify-decrypt",
+      "inputs": {
+        "type": "chat.message",
+        "fromSeedHex": "1111111111111111111111111111111111111111111111111111111111111111",
+        "fromPublicKeyHex": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+        "toHex": "a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0",
+        "toSeedHex": "2222222222222222222222222222222222222222222222222222222222222222",
+        "payload": {
+          "conversationId": "c-0002",
+          "text": "sealed hello",
+          "replyTo": null
+        },
+        "sealEphemeralSecretHex": "6e7594eb861a3d59a69d47fecee7eb954eeba8d29197062c9b779609125d6bbb",
+        "id": "b38a61c1-a88e-4b38-9f6b-d8650d3aeb9a",
+        "ts": "2026-01-01T00:00:00.000Z"
+      },
+      "sealedPlaintextHex": "7b22636f6e766572736174696f6e4964223a22632d30303032222c2274657874223a227365616c65642068656c6c6f222c227265706c79546f223a6e756c6c2c225f706164223a22333233353235336637646336646135663566313661386332623833353533613930303338393330366165353737356434613466613037633664656462393931663434333133333535363131383034303765623932613637306666653866303564653938613232636631343232373862636666366334656138363532653862333531366262616462343831626437666235613465366236313464653632653033353935623430333338353962356530373938616131373838313939313866386532636337316134646362323635653532346163383334373333623238313938646636303238616436333637613738326131633230643964393536346237336139356639346139356463353139656330646661356435663730333361343338393961373030633764663164313532633162653733646335363637356332623764316238346664363036363637313835613936353762333337373464313931383531363962633332633666376366343330333563386439613637227d",
+      "envelope": {
+        "v": 1,
+        "type": "chat.message",
+        "from": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+        "to": "a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0",
+        "id": "b38a61c1-a88e-4b38-9f6b-d8650d3aeb9a",
+        "ts": "2026-01-01T00:00:00.000Z",
+        "payload": {
+          "_enc": true,
+          "_cipher": "f4184050f1205a828d7cba281dd099b821ca5d8a726476afead8525a5c0c715c9495cb78e92ea5be01ce8499687a828bf4132e3eec82b396205f786f232fc842f75c361939c7081f8b8d0d9649eca364619438e28d43c56df554b349c5d07a4fd75458acf1f4ee2f381e50c6b7a5fd47f91fb73888b4193a4ddfceadda160afdea735ab825ca964eab61351f0f094190ec9e9b25812d08e8e86b7af028f04c30f13f300181b3657fbad54cf20043abf4069e7bd48b269a025985a050f9e9f475aad19e598492aef0435fb93992a897e401101d26a71e048df3e56398e9e731ad46c9ca81fe7dd37e6510b497b48706b9ce692088d1a681565bae83b5fefd941e29b64ccf0db924f41c8a726fa8ca5fa5670b2027c8020bd08f2f1eb3c2f1ee87d36a709be9424807c93e67201fa550a5a9cec82dbb010fe5cb6dc7caded669f2249fc4c58ebb8acfa4f18c2b0a1c1e8ec06898a8e7c7cc11f675b85e3d180771bc99e280160b463bd1d6713ee9fcfade1cf78602f6d5547e6343fbd91ca86aaab0a520fb40d9051b3e54769b80e4d6415c8e44cee91be8f1336327e9d72f59c9bdc7b6892cfd0888da1522313c56d29e0e400e1efd7760e5164c559821682d59a0cf5e64c457b2e9ce7dc17e0f3f473949bb34372c8c7837df07bb36f0315b91afd71450d2511b0e4ee48cc8cf4e492fbb"
+        },
+        "sig": "47714969decfc3969a9b6d5a6523d3b3f63f8bbb9936e9161163d675f8b8fb9677eef57819d4e4419e1866ad8fbdfa6ace4939058816c1edea830569a472ec0d"
+      },
+      "canonicalSigningInput": "{\"from\":\"d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\",\"id\":\"b38a61c1-a88e-4b38-9f6b-d8650d3aeb9a\",\"payload\":{\"_cipher\":\"f4184050f1205a828d7cba281dd099b821ca5d8a726476afead8525a5c0c715c9495cb78e92ea5be01ce8499687a828bf4132e3eec82b396205f786f232fc842f75c361939c7081f8b8d0d9649eca364619438e28d43c56df554b349c5d07a4fd75458acf1f4ee2f381e50c6b7a5fd47f91fb73888b4193a4ddfceadda160afdea735ab825ca964eab61351f0f094190ec9e9b25812d08e8e86b7af028f04c30f13f300181b3657fbad54cf20043abf4069e7bd48b269a025985a050f9e9f475aad19e598492aef0435fb93992a897e401101d26a71e048df3e56398e9e731ad46c9ca81fe7dd37e6510b497b48706b9ce692088d1a681565bae83b5fefd941e29b64ccf0db924f41c8a726fa8ca5fa5670b2027c8020bd08f2f1eb3c2f1ee87d36a709be9424807c93e67201fa550a5a9cec82dbb010fe5cb6dc7caded669f2249fc4c58ebb8acfa4f18c2b0a1c1e8ec06898a8e7c7cc11f675b85e3d180771bc99e280160b463bd1d6713ee9fcfade1cf78602f6d5547e6343fbd91ca86aaab0a520fb40d9051b3e54769b80e4d6415c8e44cee91be8f1336327e9d72f59c9bdc7b6892cfd0888da1522313c56d29e0e400e1efd7760e5164c559821682d59a0cf5e64c457b2e9ce7dc17e0f3f473949bb34372c8c7837df07bb36f0315b91afd71450d2511b0e4ee48cc8cf4e492fbb\",\"_enc\":true},\"to\":\"a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0\",\"ts\":\"2026-01-01T00:00:00.000Z\",\"type\":\"chat.message\",\"v\":1}",
+      "signingHashHex": "14ceaf54cc48b6068d4ac79b448befad54347db9a33b56835a1094a57b666494016f99a8d9b28bcdc40e7af290a7e485",
+      "signatureHex": "47714969decfc3969a9b6d5a6523d3b3f63f8bbb9936e9161163d675f8b8fb9677eef57819d4e4419e1866ad8fbdfa6ace4939058816c1edea830569a472ec0d",
+      "verify": {
+        "localPublicKeyHex": "a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0",
+        "expected": {
+          "valid": true,
+          "errors": []
+        }
+      },
+      "decrypt": {
+        "recipientSeedHex": "2222222222222222222222222222222222222222222222222222222222222222",
+        "expected": {
+          "ok": true,
+          "payload": {
+            "conversationId": "c-0002",
+            "text": "sealed hello",
+            "replyTo": null
+          }
+        }
+      }
+    }
+  ],
+  "negative": [
+    {
+      "id": "env-neg-bad-signature",
+      "description": "One hex character of sig changed",
+      "operation": "verify",
+      "base": "env-pos-signed-chat",
+      "mutation": {
+        "path": "sig",
+        "op": "flipHexChar",
+        "index": 0
+      },
+      "envelope": {
+        "v": 1,
+        "type": "chat.message",
+        "from": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+        "to": "a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0",
+        "id": "621ceb44-9ca1-4f86-a57a-c88fc6d3b70b",
+        "ts": "2026-01-01T00:00:00.000Z",
+        "payload": {
+          "conversationId": "c-0001",
+          "text": "hello",
+          "replyTo": null
+        },
+        "sig": "097f1de5a1a697cc2d740c6168c216ea7a8e9dc811af299a004b3978d6a9a64cfbe302ff9067b5690903664799c2321d8f1f589dd9001ec807d1bc41851cf404"
+      },
+      "verify": {
+        "localPublicKeyHex": "a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0",
+        "expected": {
+          "valid": false,
+          "errors": [
+            "E_UNAUTHORIZED: invalid signature"
+          ]
+        }
+      }
+    },
+    {
+      "id": "env-neg-modified-field",
+      "description": "A signed payload field changed after signing",
+      "operation": "verify",
+      "base": "env-pos-signed-chat",
+      "mutation": {
+        "path": "payload.text",
+        "op": "set",
+        "value": "hello!"
+      },
+      "envelope": {
+        "v": 1,
+        "type": "chat.message",
+        "from": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+        "to": "a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0",
+        "id": "621ceb44-9ca1-4f86-a57a-c88fc6d3b70b",
+        "ts": "2026-01-01T00:00:00.000Z",
+        "payload": {
+          "conversationId": "c-0001",
+          "text": "hello!",
+          "replyTo": null
+        },
+        "sig": "a97f1de5a1a697cc2d740c6168c216ea7a8e9dc811af299a004b3978d6a9a64cfbe302ff9067b5690903664799c2321d8f1f589dd9001ec807d1bc41851cf404"
+      },
+      "verify": {
+        "localPublicKeyHex": "a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0",
+        "expected": {
+          "valid": false,
+          "errors": [
+            "E_UNAUTHORIZED: invalid signature"
+          ]
+        }
+      }
+    },
+    {
+      "id": "env-neg-modified-relay-flag",
+      "description": "_relay removed from a signed envelope (it is inside the signed hash)",
+      "operation": "verify",
+      "base": "env-pos-signed-broadcast-options",
+      "mutation": {
+        "path": "_relay",
+        "op": "delete"
+      },
+      "envelope": {
+        "v": 1,
+        "protocolVersion": "2.0",
+        "capabilities": [
+          "chat",
+          "ratchet",
+          "onion"
+        ],
+        "type": "heartbeat",
+        "from": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+        "to": null,
+        "id": "b3c7346c-fa05-49d2-a068-c48c00a6d030",
+        "ts": "2026-01-01T00:00:00.000Z",
+        "payload": {
+          "uptime": 42
+        },
+        "notify": [
+          "delivered",
+          "failed"
+        ],
+        "priority": "high",
+        "_ack": true,
+        "_seq": 7,
+        "_ttl": 3,
+        "sig": "6a21429d71a4d6c62a585633db7204b973df2608780ef6070ee5d3ff0b913a3c48c415dbe7272c41cbd44fb5107218158d73fab46d0a95c7da2ce64d4ebf2303"
+      },
+      "verify": {
+        "localPublicKeyHex": "a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0",
+        "expected": {
+          "valid": false,
+          "errors": [
+            "E_UNAUTHORIZED: invalid signature"
+          ]
+        }
+      }
+    },
+    {
+      "id": "env-neg-not-addressed-to-this-node",
+      "description": "A correctly signed envelope delivered to a node whose public key is not in to",
+      "operation": "verify",
+      "base": "env-pos-signed-chat",
+      "mutation": {
+        "op": "none"
+      },
+      "envelope": {
+        "v": 1,
+        "type": "chat.message",
+        "from": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+        "to": "a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0",
+        "id": "621ceb44-9ca1-4f86-a57a-c88fc6d3b70b",
+        "ts": "2026-01-01T00:00:00.000Z",
+        "payload": {
+          "conversationId": "c-0001",
+          "text": "hello",
+          "replyTo": null
+        },
+        "sig": "a97f1de5a1a697cc2d740c6168c216ea7a8e9dc811af299a004b3978d6a9a64cfbe302ff9067b5690903664799c2321d8f1f589dd9001ec807d1bc41851cf404"
+      },
+      "verify": {
+        "localPublicKeyHex": "17cb79fb2b4120f2b1ec65e4198d6e08b28e813feb01e4a400839b85e18080ce",
+        "expected": {
+          "valid": false,
+          "errors": [
+            "E_UNAUTHORIZED: message not addressed to this node"
+          ]
+        }
+      }
+    },
+    {
+      "id": "env-neg-wrong-recipient-key",
+      "description": "Decrypt with another identity key",
+      "operation": "decrypt",
+      "base": "env-pos-encrypted-chat",
+      "mutation": {
+        "op": "none"
+      },
+      "envelope": {
+        "v": 1,
+        "type": "chat.message",
+        "from": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+        "to": "a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0",
+        "id": "b38a61c1-a88e-4b38-9f6b-d8650d3aeb9a",
+        "ts": "2026-01-01T00:00:00.000Z",
+        "payload": {
+          "_enc": true,
+          "_cipher": "f4184050f1205a828d7cba281dd099b821ca5d8a726476afead8525a5c0c715c9495cb78e92ea5be01ce8499687a828bf4132e3eec82b396205f786f232fc842f75c361939c7081f8b8d0d9649eca364619438e28d43c56df554b349c5d07a4fd75458acf1f4ee2f381e50c6b7a5fd47f91fb73888b4193a4ddfceadda160afdea735ab825ca964eab61351f0f094190ec9e9b25812d08e8e86b7af028f04c30f13f300181b3657fbad54cf20043abf4069e7bd48b269a025985a050f9e9f475aad19e598492aef0435fb93992a897e401101d26a71e048df3e56398e9e731ad46c9ca81fe7dd37e6510b497b48706b9ce692088d1a681565bae83b5fefd941e29b64ccf0db924f41c8a726fa8ca5fa5670b2027c8020bd08f2f1eb3c2f1ee87d36a709be9424807c93e67201fa550a5a9cec82dbb010fe5cb6dc7caded669f2249fc4c58ebb8acfa4f18c2b0a1c1e8ec06898a8e7c7cc11f675b85e3d180771bc99e280160b463bd1d6713ee9fcfade1cf78602f6d5547e6343fbd91ca86aaab0a520fb40d9051b3e54769b80e4d6415c8e44cee91be8f1336327e9d72f59c9bdc7b6892cfd0888da1522313c56d29e0e400e1efd7760e5164c559821682d59a0cf5e64c457b2e9ce7dc17e0f3f473949bb34372c8c7837df07bb36f0315b91afd71450d2511b0e4ee48cc8cf4e492fbb"
+        },
+        "sig": "47714969decfc3969a9b6d5a6523d3b3f63f8bbb9936e9161163d675f8b8fb9677eef57819d4e4419e1866ad8fbdfa6ace4939058816c1edea830569a472ec0d"
+      },
+      "decrypt": {
+        "recipientSeedHex": "3333333333333333333333333333333333333333333333333333333333333333",
+        "expected": {
+          "ok": false,
+          "error": "E_UNAUTHORIZED: decryption failed"
+        }
+      }
+    },
+    {
+      "id": "env-neg-truncated-ciphertext",
+      "description": "The last byte of _cipher removed (the Poly1305 tag is cut)",
+      "operation": "decrypt",
+      "base": "env-pos-encrypted-chat",
+      "mutation": {
+        "path": "payload._cipher",
+        "op": "dropLastBytes",
+        "count": 1
+      },
+      "envelope": {
+        "v": 1,
+        "type": "chat.message",
+        "from": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+        "to": "a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0",
+        "id": "b38a61c1-a88e-4b38-9f6b-d8650d3aeb9a",
+        "ts": "2026-01-01T00:00:00.000Z",
+        "payload": {
+          "_enc": true,
+          "_cipher": "f4184050f1205a828d7cba281dd099b821ca5d8a726476afead8525a5c0c715c9495cb78e92ea5be01ce8499687a828bf4132e3eec82b396205f786f232fc842f75c361939c7081f8b8d0d9649eca364619438e28d43c56df554b349c5d07a4fd75458acf1f4ee2f381e50c6b7a5fd47f91fb73888b4193a4ddfceadda160afdea735ab825ca964eab61351f0f094190ec9e9b25812d08e8e86b7af028f04c30f13f300181b3657fbad54cf20043abf4069e7bd48b269a025985a050f9e9f475aad19e598492aef0435fb93992a897e401101d26a71e048df3e56398e9e731ad46c9ca81fe7dd37e6510b497b48706b9ce692088d1a681565bae83b5fefd941e29b64ccf0db924f41c8a726fa8ca5fa5670b2027c8020bd08f2f1eb3c2f1ee87d36a709be9424807c93e67201fa550a5a9cec82dbb010fe5cb6dc7caded669f2249fc4c58ebb8acfa4f18c2b0a1c1e8ec06898a8e7c7cc11f675b85e3d180771bc99e280160b463bd1d6713ee9fcfade1cf78602f6d5547e6343fbd91ca86aaab0a520fb40d9051b3e54769b80e4d6415c8e44cee91be8f1336327e9d72f59c9bdc7b6892cfd0888da1522313c56d29e0e400e1efd7760e5164c559821682d59a0cf5e64c457b2e9ce7dc17e0f3f473949bb34372c8c7837df07bb36f0315b91afd71450d2511b0e4ee48cc8cf4e492f"
+        },
+        "sig": "47714969decfc3969a9b6d5a6523d3b3f63f8bbb9936e9161163d675f8b8fb9677eef57819d4e4419e1866ad8fbdfa6ace4939058816c1edea830569a472ec0d"
+      },
+      "decrypt": {
+        "recipientSeedHex": "2222222222222222222222222222222222222222222222222222222222222222",
+        "expected": {
+          "ok": false,
+          "error": "E_UNAUTHORIZED: decryption failed"
+        }
+      }
+    },
+    {
+      "id": "env-neg-modified-ciphertext",
+      "description": "One hex character inside the ciphertext body changed",
+      "operation": "decrypt",
+      "base": "env-pos-encrypted-chat",
+      "mutation": {
+        "path": "payload._cipher",
+        "op": "flipHexChar",
+        "index": 80
+      },
+      "envelope": {
+        "v": 1,
+        "type": "chat.message",
+        "from": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+        "to": "a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0",
+        "id": "b38a61c1-a88e-4b38-9f6b-d8650d3aeb9a",
+        "ts": "2026-01-01T00:00:00.000Z",
+        "payload": {
+          "_enc": true,
+          "_cipher": "f4184050f1205a828d7cba281dd099b821ca5d8a726476afead8525a5c0c715c9495cb78e92ea5be11ce8499687a828bf4132e3eec82b396205f786f232fc842f75c361939c7081f8b8d0d9649eca364619438e28d43c56df554b349c5d07a4fd75458acf1f4ee2f381e50c6b7a5fd47f91fb73888b4193a4ddfceadda160afdea735ab825ca964eab61351f0f094190ec9e9b25812d08e8e86b7af028f04c30f13f300181b3657fbad54cf20043abf4069e7bd48b269a025985a050f9e9f475aad19e598492aef0435fb93992a897e401101d26a71e048df3e56398e9e731ad46c9ca81fe7dd37e6510b497b48706b9ce692088d1a681565bae83b5fefd941e29b64ccf0db924f41c8a726fa8ca5fa5670b2027c8020bd08f2f1eb3c2f1ee87d36a709be9424807c93e67201fa550a5a9cec82dbb010fe5cb6dc7caded669f2249fc4c58ebb8acfa4f18c2b0a1c1e8ec06898a8e7c7cc11f675b85e3d180771bc99e280160b463bd1d6713ee9fcfade1cf78602f6d5547e6343fbd91ca86aaab0a520fb40d9051b3e54769b80e4d6415c8e44cee91be8f1336327e9d72f59c9bdc7b6892cfd0888da1522313c56d29e0e400e1efd7760e5164c559821682d59a0cf5e64c457b2e9ce7dc17e0f3f473949bb34372c8c7837df07bb36f0315b91afd71450d2511b0e4ee48cc8cf4e492fbb"
+        },
+        "sig": "47714969decfc3969a9b6d5a6523d3b3f63f8bbb9936e9161163d675f8b8fb9677eef57819d4e4419e1866ad8fbdfa6ace4939058816c1edea830569a472ec0d"
+      },
+      "decrypt": {
+        "recipientSeedHex": "2222222222222222222222222222222222222222222222222222222222222222",
+        "expected": {
+          "ok": false,
+          "error": "E_UNAUTHORIZED: decryption failed"
+        }
+      }
+    }
+  ]
+}

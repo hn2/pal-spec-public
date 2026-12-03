@@ -74,7 +74,7 @@ for (const [name, description, channelId, allow, type] of [
 function sessionPair(clock, { caps, carrier, pathKind }) {
   const idI = hs.generateHybridSigningIdentity({ edSeed: Buffer.alloc(32, 0x31), dsaSeed: Buffer.alloc(32, 0x32) });
   const idR = hs.generateHybridSigningIdentity({ edSeed: Buffer.alloc(32, 0x33), dsaSeed: Buffer.alloc(32, 0x34) });
-  const init = new hs.HandshakeInitiator({ deviceCert: hs.issueDeviceCertificate({ identity: idI }), deviceKeys: idI });
+  const init = new hs.HandshakeInitiator({ deviceCert: hs.issueDeviceCertificate({ identity: idI }), deviceKeys: idI, expectedResponderIdentity: idR });
   const resp = hs.processHelloAndCreateAccept(init.createHelloRecord(), { deviceCert: hs.issueDeviceCertificate({ identity: idR }), deviceKeys: idR });
   const fin = init.processAcceptAndCreateFinish(resp.acceptRecord);
   return new Pal3SessionMux({
@@ -124,7 +124,7 @@ async function streamSession(connected) {
   const idI = hs.generateHybridSigningIdentity({ edSeed: Buffer.alloc(32, 0x41), dsaSeed: Buffer.alloc(32, 0x42) });
   const idR = hs.generateHybridSigningIdentity({ edSeed: Buffer.alloc(32, 0x43), dsaSeed: Buffer.alloc(32, 0x44) });
   const caps = ['core.v1', 'stream.v1', 'grants.v1', KEY, BULK];
-  const init = new hs.HandshakeInitiator({ deviceCert: hs.issueDeviceCertificate({ identity: idI }), deviceKeys: idI, capabilities: caps });
+  const init = new hs.HandshakeInitiator({ deviceCert: hs.issueDeviceCertificate({ identity: idI }), deviceKeys: idI, capabilities: caps, expectedResponderIdentity: idR });
   const resp = hs.processHelloAndCreateAccept(init.createHelloRecord(), { deviceCert: hs.issueDeviceCertificate({ identity: idR }), deviceKeys: idR, capabilities: caps });
   const fin = init.processAcceptAndCreateFinish(resp.acceptRecord);
   const done = resp.verifyFinish(fin.finishRecord);

@@ -100,7 +100,7 @@ function derivation({ description, epoch, prevExporterSecret, seedByte, payload 
 function createPair(clock) {
   const idI = generateHybridSigningIdentity({ edSeed: Buffer.alloc(32, 0x31), dsaSeed: Buffer.alloc(32, 0x32) });
   const idR = generateHybridSigningIdentity({ edSeed: Buffer.alloc(32, 0x33), dsaSeed: Buffer.alloc(32, 0x34) });
-  const hsI = new HandshakeInitiator({ deviceCert: issueDeviceCertificate({ identity: idI }), deviceKeys: idI });
+  const hsI = new HandshakeInitiator({ deviceCert: issueDeviceCertificate({ identity: idI }), deviceKeys: idI, expectedResponderIdentity: idR });
   const respStep = processHelloAndCreateAccept(hsI.createHelloRecord(), { deviceCert: issueDeviceCertificate({ identity: idR }), deviceKeys: idR });
   const finStep = hsI.processAcceptAndCreateFinish(respStep.acceptRecord);
   const doneR = respStep.verifyFinish(finStep.finishRecord);

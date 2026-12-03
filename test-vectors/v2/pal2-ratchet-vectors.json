@@ -1,0 +1,378 @@
+{
+  "specVersion": "PAL/2.0 legacy",
+  "section": "spec/v2/PAL-2.0-LEGACY.md section 3 (ratchet)",
+  "palCoreCommit": "f3a0ed07b7836acbc3b97e99a64e607e6a3b84da",
+  "palCoreModule": "@hn2/protocol 9.1.0",
+  "generator": "bin/generate-v2-legacy-vectors.mjs",
+  "description": "PAL/2.0 double ratchet payloads: one fixed conversation of seven messages between A (initiator) and B (responder) with two out-of-order deliveries and four DH ratchet steps. rootChain lists every KDF_RK call (HKDF-SHA-384, salt = root key, info pal-ratchet-root, 64 bytes split 32/32); messages lists every chain key in and out (KDF_CK = HMAC-SHA-384 of 0x01 for the message key and 0x02 for the next chain key, first 32 bytes), the nonce and the XSalsa20-Poly1305 ciphertext. deliveries is the receiver order; skippedKeysAfter is the reference skipped-key set after each delivery.",
+  "notes": [
+    "The reference has no injection points for the initiator ephemeral key, the keys generated at a DH ratchet step or the message nonce. The generator replaces crypto.randomBytes and sodium.crypto_box_keypair with a seeded stream while the reference runs; pal-core is not modified. The responder initial key and the root key are inputs of initAsResponder and initAsInitiator.",
+    "The payload is the ratchet.message payload without conversationId; the ratchet.message envelope around it is vectored by the envelope file.",
+    "The header (ephemeralPK, messageIndex, previousChainLength) is not an input of the secretbox, so a modified header is detected only because the derived key no longer opens the box, or by the Ed25519 signature of the envelope.",
+    "A decrypt that fails after the chain was advanced does not roll the receiver state back (the keys of the skipped indexes stay in the skipped-key set). The rejected cases record the error only.",
+    "Not vectored: ratchet.init and ratchet.reset, pre-key bundles, state persistence, maxSkip eviction and skipped-key expiry."
+  ],
+  "initial": {
+    "rootKeyHex": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+    "responderEphemeralSecretKeyHex": "7777777777777777777777777777777777777777777777777777777777777777",
+    "responderEphemeralPublicKeyHex": "1cf579aba45a10ba1d1ef06d91fca2aa9ed0a1150515653155405d0b18cb9a67",
+    "maxSkip": 1000
+  },
+  "rootChain": [
+    {
+      "id": "chain-0",
+      "owner": "A",
+      "localSecretKeyHex": "3f0650d38c2c836a3a49c01e1594b66a9c37396696a4ae34ed29018d879ea373",
+      "localPublicKeyHex": "19653c33ffd8130b6e1b722fdab379a0ef999841779168d446c79a832e44812c",
+      "remotePublicKeyHex": "1cf579aba45a10ba1d1ef06d91fca2aa9ed0a1150515653155405d0b18cb9a67",
+      "dhOutputHex": "ba2ea03b9231eba8f56996c0dbb201ca5201e6177829540a3706c81ba8df0e01",
+      "rootKeyInHex": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+      "rootKeyOutHex": "6f0ef32953cf92c2926704e237ba9c93df0db9dd07f7ac364a6ef926dc6834b1",
+      "chainKeyHex": "5bce4ae2ebcbdf573a66c3a681d77280d9c312d98ae093264bed65fcd200d0bd"
+    },
+    {
+      "id": "chain-1",
+      "owner": "B",
+      "localSecretKeyHex": "f2f94f72861acd2a40b4dfd813ceb45a32474309ddd91800384b7f2d0d6aaf1c",
+      "localPublicKeyHex": "e1bdaedc40ca62b438ab4ea544a0fff05591950e8de9a5df942cf70a4f7e9e26",
+      "remotePublicKeyHex": "19653c33ffd8130b6e1b722fdab379a0ef999841779168d446c79a832e44812c",
+      "dhOutputHex": "6557312a31275d14ab524fdd3ad952d153a01324efdc26227c50ce331b147542",
+      "rootKeyInHex": "6f0ef32953cf92c2926704e237ba9c93df0db9dd07f7ac364a6ef926dc6834b1",
+      "rootKeyOutHex": "57fa3783d690a5a29b9b08fef43dd60e131c38f17ccc57bde5a2310e22c05ca6",
+      "chainKeyHex": "81dbacd961ee5edf7e5944f96c5291623837054eaec7147bd79a2f07cc7f3e0b"
+    },
+    {
+      "id": "chain-2",
+      "owner": "A",
+      "localSecretKeyHex": "9e90d7e36c5e8b4dfb6b94924e0aa0bf839b148dbd8619e7b82c132563241a7a",
+      "localPublicKeyHex": "0d900683783861fdebd1b88dde73c81073168c70d7e676d66d34288b9fca3808",
+      "remotePublicKeyHex": "e1bdaedc40ca62b438ab4ea544a0fff05591950e8de9a5df942cf70a4f7e9e26",
+      "dhOutputHex": "3621cd48eccf9f42f7b06e4b425ef89b88ffe287fc48daef8dd86d03edea1715",
+      "rootKeyInHex": "57fa3783d690a5a29b9b08fef43dd60e131c38f17ccc57bde5a2310e22c05ca6",
+      "rootKeyOutHex": "a0dded00acf265711fe58e40fd0a126dac365167718a250c2375465e0a59f6fe",
+      "chainKeyHex": "69285d6c5eb3f61b864b3e0b2cf537b3832941fc0410b55cfe5c2fedd7d99000"
+    },
+    {
+      "id": "chain-3",
+      "owner": "B",
+      "localSecretKeyHex": "6b28a46101af761b1af36b70ffa70d1a27abfa455f6732fcfb375732b6658703",
+      "localPublicKeyHex": "1822c7e3ffddcc6666734fca162a6432557f230989dab422d02916bab771c37f",
+      "remotePublicKeyHex": "0d900683783861fdebd1b88dde73c81073168c70d7e676d66d34288b9fca3808",
+      "dhOutputHex": "22834e4ea7712f12e5b07f454f1ec194d154b96fddc9ba9ff00467b57fa4cd4e",
+      "rootKeyInHex": "a0dded00acf265711fe58e40fd0a126dac365167718a250c2375465e0a59f6fe",
+      "rootKeyOutHex": "ecced6c047bc2121873eb829ca67dda6b5df6a79e49322da2656c26dff133feb",
+      "chainKeyHex": "2a218ead937a44e812a5d6a9e10e59b31d96c79595f3578918638882d8e02909"
+    }
+  ],
+  "messages": [
+    {
+      "id": "m0",
+      "sender": "A",
+      "chain": "chain-0",
+      "plaintext": {
+        "text": "alice first",
+        "replyTo": null,
+        "timestamp": "2026-01-01T00:00:01.000Z"
+      },
+      "chainKeyInHex": "5bce4ae2ebcbdf573a66c3a681d77280d9c312d98ae093264bed65fcd200d0bd",
+      "chainKeyOutHex": "50fe43a83550c024e93bb1bcd371be509981f56a52607b29dd5159cb53c87ee9",
+      "messageKeyHex": "261faab7fcc1e207467ae288f52d394c97d83d5654849ca3303d31d67652d597",
+      "payload": {
+        "ephemeralPK": "19653c33ffd8130b6e1b722fdab379a0ef999841779168d446c79a832e44812c",
+        "messageIndex": 0,
+        "previousChainLength": 0,
+        "ciphertext": "dc21d32571d3ad58adece925149ac285f7b07efa8a9faa9c2be7b6884b55d8199e52c17d59664449861cabed6bf999c94544cbf35f1fae48de87a89252b29f6c329abd76e36768ad3da88fd62b566647d239745c4c7e3d38c0d4e6e7",
+        "nonce": "f6bf3e9edc94661db6d5c93b16c0eb0c0e1a30e18ac3b540"
+      }
+    },
+    {
+      "id": "m1",
+      "sender": "A",
+      "chain": "chain-0",
+      "plaintext": {
+        "text": "alice second",
+        "replyTo": null,
+        "timestamp": "2026-01-01T00:00:02.000Z"
+      },
+      "chainKeyInHex": "50fe43a83550c024e93bb1bcd371be509981f56a52607b29dd5159cb53c87ee9",
+      "chainKeyOutHex": "043902214b1e9a7a4f3a9cf108c474dae3fc4bbafe61f066ae28fe57a20f6e84",
+      "messageKeyHex": "46441f9d244a44acda7417b55c4d4bfdb5ea539f54c782fbfd36e09ca84bbb4c",
+      "payload": {
+        "ephemeralPK": "19653c33ffd8130b6e1b722fdab379a0ef999841779168d446c79a832e44812c",
+        "messageIndex": 1,
+        "previousChainLength": 0,
+        "ciphertext": "46a0a01a654a73118c5bc4997e108a1b9982de8593021609bb8bd064dfbeb5835c04bb89b6aff234e32b8b1d56e2c48d77f0a8aac2ff9fde0c97ef30d989526e55be481cd29e0e07d0c9e7e17f5270de7b4aed6782358cc400f38e9407",
+        "nonce": "276ed9b7af188390f88c65bc407157a6bb50e7e12d3a1d38"
+      }
+    },
+    {
+      "id": "m2",
+      "sender": "A",
+      "chain": "chain-0",
+      "plaintext": {
+        "text": "alice third",
+        "replyTo": null,
+        "timestamp": "2026-01-01T00:00:03.000Z"
+      },
+      "chainKeyInHex": "043902214b1e9a7a4f3a9cf108c474dae3fc4bbafe61f066ae28fe57a20f6e84",
+      "chainKeyOutHex": "0feefd8e0af5c7469e7fa9b5c64350d3cd56b893398eac488fe61d24f3c80d51",
+      "messageKeyHex": "8eec7d6e7a20ad688ef0f30f5129c29ec52ee30a202558a9b40b0e9157873dac",
+      "payload": {
+        "ephemeralPK": "19653c33ffd8130b6e1b722fdab379a0ef999841779168d446c79a832e44812c",
+        "messageIndex": 2,
+        "previousChainLength": 0,
+        "ciphertext": "7c27620b85b323a078ee72057287a681cdf7009554162a2a03dac44951ab3d04136cd915721ce3372af064c4be8fd1830fab31db7c5f28adf0211920fa89a0cf63fbe5eb021501a87ed5fac6ba13290d3c8d7e7a4bd40aacdc515cb9",
+        "nonce": "2f393bcd2be4c6e1e874f00e5caa8bfcb6c1aaa49fa8e14d"
+      }
+    },
+    {
+      "id": "r0",
+      "sender": "B",
+      "chain": "chain-1",
+      "plaintext": {
+        "text": "bob first",
+        "replyTo": "m0",
+        "timestamp": "2026-01-01T00:00:04.000Z"
+      },
+      "chainKeyInHex": "81dbacd961ee5edf7e5944f96c5291623837054eaec7147bd79a2f07cc7f3e0b",
+      "chainKeyOutHex": "68625b77c6ad1d3e609a06f685296926e1cb9ffbfec4bca5448a4502d925a330",
+      "messageKeyHex": "f296b20644dd29912a1c8658e940f0e550156991f0f3198d1b59796262daad85",
+      "payload": {
+        "ephemeralPK": "e1bdaedc40ca62b438ab4ea544a0fff05591950e8de9a5df942cf70a4f7e9e26",
+        "messageIndex": 0,
+        "previousChainLength": 0,
+        "ciphertext": "891111a7c5f72a803f9d18729cee993f68b7ce2e7de94e9684a1896b46374f9a6433e12f2464d596d931c2dbdc5b75336e0ffd2e5b017be955848f6dce8d097a4e3c7b875aa151bbfc93f3e4be113a52ac5ecadc720eb3f135ed",
+        "nonce": "067b3a1bbb86168805ab928a9cd22e71c9c3e844547f7f57"
+      }
+    },
+    {
+      "id": "r1",
+      "sender": "B",
+      "chain": "chain-1",
+      "plaintext": {
+        "text": "bob second",
+        "replyTo": "m0",
+        "timestamp": "2026-01-01T00:00:05.000Z"
+      },
+      "chainKeyInHex": "68625b77c6ad1d3e609a06f685296926e1cb9ffbfec4bca5448a4502d925a330",
+      "chainKeyOutHex": "9de6bccb117df2979559d637fa4ba925c0d98abc9b5d1a071dcffdfb59c087dd",
+      "messageKeyHex": "c99f3a7ce05d80020838108dc2f7f33f5a54dc00f42b26ba77e844b40ae85cf7",
+      "payload": {
+        "ephemeralPK": "e1bdaedc40ca62b438ab4ea544a0fff05591950e8de9a5df942cf70a4f7e9e26",
+        "messageIndex": 1,
+        "previousChainLength": 0,
+        "ciphertext": "ce8c42486f5a99c26ee2bded5e7b1916a466b2aa9a63c601c7eda8eedf4523c99a70e2de39b80ac7bf1d904e3c552a1571e0ff8e5a5d3d8d442ad7ce84d7ddb108ea9c91e4ed48fc4eab70278cec22617138e8e730b7486901a272",
+        "nonce": "cf27e3d4b2eab63c0379418975d951a8c7c5c0c4b21d0739"
+      }
+    },
+    {
+      "id": "m3",
+      "sender": "A",
+      "chain": "chain-2",
+      "plaintext": {
+        "text": "alice after bob",
+        "replyTo": "r1",
+        "timestamp": "2026-01-01T00:00:06.000Z"
+      },
+      "chainKeyInHex": "69285d6c5eb3f61b864b3e0b2cf537b3832941fc0410b55cfe5c2fedd7d99000",
+      "chainKeyOutHex": "718515c3a724456f6c0cfb956dbf93e274dd3ca99897c4ae2c74cc94913f498c",
+      "messageKeyHex": "27af06cccd3aed24d3ba723e633d98b5d03c8d99d58ce4727d9bea862acc384b",
+      "payload": {
+        "ephemeralPK": "0d900683783861fdebd1b88dde73c81073168c70d7e676d66d34288b9fca3808",
+        "messageIndex": 0,
+        "previousChainLength": 3,
+        "ciphertext": "15d31697d11da36bc7a1bde9c5e2aa53aa1a2e899fd08f62a39a32110330930edee0f37339004833fa8ce466315547dfd553c07a6789d8d5be89ba4a2545118ae7509e46c85ce7d5bd7b76e55288eab01c9b6bdf099c90a5164c3accf7a70b5f",
+        "nonce": "10d53bee0b92ad48ff3091d2eced88b6c00d8f22aaac9ac1"
+      }
+    },
+    {
+      "id": "r2",
+      "sender": "B",
+      "chain": "chain-3",
+      "plaintext": {
+        "text": "bob after alice",
+        "replyTo": "m3",
+        "timestamp": "2026-01-01T00:00:07.000Z"
+      },
+      "chainKeyInHex": "2a218ead937a44e812a5d6a9e10e59b31d96c79595f3578918638882d8e02909",
+      "chainKeyOutHex": "6e5fa82559fc592a34b62f4f94e79a5b96e71d0d0fa389e1ae8ca5757b1b359c",
+      "messageKeyHex": "c3b00e13cbb0d156985639e0d4193fb7fa3c8e10553d48ecf81d0c44ced34ddc",
+      "payload": {
+        "ephemeralPK": "1822c7e3ffddcc6666734fca162a6432557f230989dab422d02916bab771c37f",
+        "messageIndex": 0,
+        "previousChainLength": 2,
+        "ciphertext": "13413da098a1b1acd53c11462ff7d88d9493648647f8f036a050d1412bd19ab84980366c82cd932784c4cf19bc99cc22da53a13d09f2bef553757ce92b85fa2a0122012db465ed3cc25b4a7b530c1de624acd60f4d7f5bc9ab6e42b79633ec16",
+        "nonce": "0862838f33daa4c5ec3e2d0f39d997f8a428ae143e0f009b"
+      }
+    }
+  ],
+  "deliveries": [
+    {
+      "id": "d1",
+      "receiver": "B",
+      "message": "m0",
+      "expected": {
+        "plaintext": {
+          "text": "alice first",
+          "replyTo": null,
+          "timestamp": "2026-01-01T00:00:01.000Z"
+        }
+      },
+      "skippedKeysAfter": []
+    },
+    {
+      "id": "d2",
+      "receiver": "B",
+      "message": "m2",
+      "expected": {
+        "plaintext": {
+          "text": "alice third",
+          "replyTo": null,
+          "timestamp": "2026-01-01T00:00:03.000Z"
+        }
+      },
+      "skippedKeysAfter": [
+        "19653c33ffd8130b6e1b722fdab379a0ef999841779168d446c79a832e44812c:1"
+      ]
+    },
+    {
+      "id": "d3",
+      "receiver": "B",
+      "message": "m1",
+      "expected": {
+        "plaintext": {
+          "text": "alice second",
+          "replyTo": null,
+          "timestamp": "2026-01-01T00:00:02.000Z"
+        }
+      },
+      "skippedKeysAfter": []
+    },
+    {
+      "id": "d4",
+      "receiver": "A",
+      "message": "r1",
+      "expected": {
+        "plaintext": {
+          "text": "bob second",
+          "replyTo": "m0",
+          "timestamp": "2026-01-01T00:00:05.000Z"
+        }
+      },
+      "skippedKeysAfter": [
+        "e1bdaedc40ca62b438ab4ea544a0fff05591950e8de9a5df942cf70a4f7e9e26:0"
+      ]
+    },
+    {
+      "id": "d5",
+      "receiver": "A",
+      "message": "r0",
+      "expected": {
+        "plaintext": {
+          "text": "bob first",
+          "replyTo": "m0",
+          "timestamp": "2026-01-01T00:00:04.000Z"
+        }
+      },
+      "skippedKeysAfter": []
+    },
+    {
+      "id": "d6",
+      "receiver": "B",
+      "message": "m3",
+      "expected": {
+        "plaintext": {
+          "text": "alice after bob",
+          "replyTo": "r1",
+          "timestamp": "2026-01-01T00:00:06.000Z"
+        }
+      },
+      "skippedKeysAfter": []
+    },
+    {
+      "id": "d7",
+      "receiver": "A",
+      "message": "r2",
+      "expected": {
+        "plaintext": {
+          "text": "bob after alice",
+          "replyTo": "m3",
+          "timestamp": "2026-01-01T00:00:07.000Z"
+        }
+      },
+      "skippedKeysAfter": []
+    }
+  ],
+  "rejected": [
+    {
+      "id": "ratchet-neg-replayed-message",
+      "description": "m0 delivered to Bob a second time after m0, m2 and m1 were consumed",
+      "afterDeliveries": [
+        "d1",
+        "d2",
+        "d3"
+      ],
+      "receiver": "B",
+      "message": "m0",
+      "alteration": {
+        "op": "none"
+      },
+      "wire": {
+        "ephemeralPK": "19653c33ffd8130b6e1b722fdab379a0ef999841779168d446c79a832e44812c",
+        "messageIndex": 0,
+        "previousChainLength": 0,
+        "ciphertext": "dc21d32571d3ad58adece925149ac285f7b07efa8a9faa9c2be7b6884b55d8199e52c17d59664449861cabed6bf999c94544cbf35f1fae48de87a89252b29f6c329abd76e36768ad3da88fd62b566647d239745c4c7e3d38c0d4e6e7",
+        "nonce": "f6bf3e9edc94661db6d5c93b16c0eb0c0e1a30e18ac3b540"
+      },
+      "expected": {
+        "error": "E_RATCHET_DESYNC: message index too old"
+      }
+    },
+    {
+      "id": "ratchet-neg-modified-header",
+      "description": "messageIndex of m2 raised from 2 to 3 after m0 was delivered: the header is not authenticated by the secretbox, the derived message key is the one of index 3 and the box does not open",
+      "afterDeliveries": [
+        "d1"
+      ],
+      "receiver": "B",
+      "message": "m2",
+      "alteration": {
+        "path": "messageIndex",
+        "op": "set",
+        "value": 3
+      },
+      "wire": {
+        "ephemeralPK": "19653c33ffd8130b6e1b722fdab379a0ef999841779168d446c79a832e44812c",
+        "messageIndex": 3,
+        "previousChainLength": 0,
+        "ciphertext": "7c27620b85b323a078ee72057287a681cdf7009554162a2a03dac44951ab3d04136cd915721ce3372af064c4be8fd1830fab31db7c5f28adf0211920fa89a0cf63fbe5eb021501a87ed5fac6ba13290d3c8d7e7a4bd40aacdc515cb9",
+        "nonce": "2f393bcd2be4c6e1e874f00e5caa8bfcb6c1aaa49fa8e14d"
+      },
+      "expected": {
+        "error": "E_RATCHET_DESYNC: decryption failed"
+      }
+    },
+    {
+      "id": "ratchet-neg-modified-ciphertext",
+      "description": "One hex character of the ciphertext of m0 changed",
+      "afterDeliveries": [],
+      "receiver": "B",
+      "message": "m0",
+      "alteration": {
+        "path": "ciphertext",
+        "op": "flipHexChar",
+        "index": 40
+      },
+      "wire": {
+        "ephemeralPK": "19653c33ffd8130b6e1b722fdab379a0ef999841779168d446c79a832e44812c",
+        "messageIndex": 0,
+        "previousChainLength": 0,
+        "ciphertext": "dc21d32571d3ad58adece925149ac285f7b07efa0a9faa9c2be7b6884b55d8199e52c17d59664449861cabed6bf999c94544cbf35f1fae48de87a89252b29f6c329abd76e36768ad3da88fd62b566647d239745c4c7e3d38c0d4e6e7",
+        "nonce": "f6bf3e9edc94661db6d5c93b16c0eb0c0e1a30e18ac3b540"
+      },
+      "expected": {
+        "error": "E_RATCHET_DESYNC: decryption failed"
+      }
+    }
+  ]
+}
