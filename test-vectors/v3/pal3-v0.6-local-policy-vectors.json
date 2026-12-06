@@ -1,5 +1,5 @@
 {
-  "specVersion": "0.6.22",
+  "specVersion": "0.7.0",
   "section": "12.3, 12.4",
   "description": "Local policy: the extension source linter decisions (12.3, a linter and not a security boundary) and the local swarm limits (12.4), whose refusals are always E_BUSY with the text \"E_BUSY: retry after <n> ms\" and never carry a reason.",
   "generatedBy": "bin/generate-v0.6-local-policy-vectors.mjs",
@@ -220,8 +220,8 @@
     "pieceBytes": 262144,
     "shareA": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "shareB": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    "peer1": "1111111111111111111111111111111111111111111111111111111111111111",
-    "peer2": "2222222222222222222222222222222222222222222222222222222222222222",
+    "peer1": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
+    "peer2": "222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
     "busyMinMs": 100,
     "busyMaxMs": 60000
   },
@@ -235,7 +235,7 @@
         {
           "atMs": 0,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "release": 262144,
@@ -257,7 +257,7 @@
         {
           "atMs": 0,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "expected": {
@@ -283,7 +283,7 @@
         {
           "atMs": 0,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "expected": {
@@ -297,7 +297,7 @@
         {
           "atMs": 1,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
           "bytes": 262144,
           "release": 262144,
@@ -319,7 +319,7 @@
         {
           "atMs": 0,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "expected": {
@@ -330,7 +330,7 @@
         {
           "atMs": 1,
           "op": "acquire",
-          "peer": "2222222222222222222222222222222222222222222222222222222222222222",
+          "peer": "222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "expected": {
@@ -353,7 +353,7 @@
         {
           "atMs": 3,
           "op": "acquire",
-          "peer": "2222222222222222222222222222222222222222222222222222222222222222",
+          "peer": "222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "release": 262144,
@@ -375,7 +375,7 @@
         {
           "atMs": 0,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "expected": {
@@ -399,7 +399,7 @@
         {
           "atMs": 0,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "release": 262144,
@@ -411,7 +411,7 @@
         {
           "atMs": 1,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "release": 262144,
@@ -423,7 +423,7 @@
         {
           "atMs": 2,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "release": 262144,
@@ -435,7 +435,7 @@
         {
           "atMs": 3,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "release": 262144,
@@ -447,7 +447,7 @@
         {
           "atMs": 4,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "expected": {
@@ -461,7 +461,7 @@
         {
           "atMs": 5,
           "op": "acquire",
-          "peer": "2222222222222222222222222222222222222222222222222222222222222222",
+          "peer": "222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "release": 262144,
@@ -483,7 +483,7 @@
         {
           "atMs": 0,
           "op": "acquire",
-          "peer": "0000000000000000000000000000000000000000000000000000000000000000",
+          "peer": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "release": 262144,
@@ -495,7 +495,7 @@
         {
           "atMs": 1,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "release": 262144,
@@ -507,7 +507,7 @@
         {
           "atMs": 2,
           "op": "acquire",
-          "peer": "2222222222222222222222222222222222222222222222222222222222222222",
+          "peer": "222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "release": 262144,
@@ -519,7 +519,7 @@
         {
           "atMs": 3,
           "op": "acquire",
-          "peer": "3333333333333333333333333333333333333333333333333333333333333333",
+          "peer": "333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "release": 262144,
@@ -531,7 +531,7 @@
         {
           "atMs": 4,
           "op": "acquire",
-          "peer": "4444444444444444444444444444444444444444444444444444444444444444",
+          "peer": "444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "release": 262144,
@@ -543,7 +543,7 @@
         {
           "atMs": 5,
           "op": "acquire",
-          "peer": "5555555555555555555555555555555555555555555555555555555555555555",
+          "peer": "555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "release": 262144,
@@ -555,7 +555,7 @@
         {
           "atMs": 6,
           "op": "acquire",
-          "peer": "6666666666666666666666666666666666666666666666666666666666666666",
+          "peer": "666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "release": 262144,
@@ -567,7 +567,7 @@
         {
           "atMs": 7,
           "op": "acquire",
-          "peer": "7777777777777777777777777777777777777777777777777777777777777777",
+          "peer": "777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "release": 262144,
@@ -579,7 +579,7 @@
         {
           "atMs": 9,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "expected": {
@@ -593,7 +593,7 @@
         {
           "atMs": 1100,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "release": 262144,
@@ -613,7 +613,7 @@
         {
           "atMs": 0,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "device": {
@@ -630,7 +630,7 @@
         {
           "atMs": 1,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "device": {
@@ -655,7 +655,7 @@
         {
           "atMs": 0,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 800,
           "release": 800,
@@ -670,7 +670,7 @@
         {
           "atMs": 1,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 300,
           "release": 300,
@@ -682,7 +682,7 @@
         {
           "atMs": 2,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 1,
           "expected": {
@@ -696,7 +696,7 @@
         {
           "atMs": 86400000,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 500,
           "release": 500,
@@ -716,7 +716,7 @@
         {
           "atMs": 0,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "device": {
@@ -734,7 +734,7 @@
         {
           "atMs": 1,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "release": 262144,
@@ -760,7 +760,7 @@
         {
           "atMs": 0,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "device": {
@@ -777,7 +777,7 @@
         {
           "atMs": 1,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "release": 262144,
@@ -800,7 +800,7 @@
         {
           "atMs": 0,
           "op": "acquire",
-          "peer": "1111111111111111111111111111111111111111111111111111111111111111",
+          "peer": "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
           "shareId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bytes": 262144,
           "device": {

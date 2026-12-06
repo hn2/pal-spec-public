@@ -1,22 +1,24 @@
 // Generates test-vectors/v3/pal3-v0.6-nat-traversal-vectors.json (spec section 4.1: N1 global unicast, N3 observations, N6 relay reservation, buddy.intro start times).
 // Run: node bin/generate-v0.6-nat-traversal-vectors.mjs --pal-core <path to the hn2/pal-core checkout> [--out <file>]
-// The relay reservation body comes from the reference and is signed in the deterministic FIPS 204 mode (bin/vector-signing.mjs); the reference decides every case.
+// Draft 0.7.0: the relay reservation is built here from the specification text (PAL-CBOR { body, sigMldsa87 }, ML-DSA-87, context pal3-relay-v2, deterministic mode
+// of bin/cnsa2-reference.mjs) and its decisions come from the model in this file; the pure non-crypto parts (addresses, observations, punch plans, pacing,
+// ports, DHT address rule, quota meter) still come from the pal-core reference.
 import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadReference, deterministicSigner } from './vector-signing.mjs';
+import { createHash } from 'node:crypto';
+import { loadCnsa2 } from './cnsa2-reference.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
 const palCore = opt('--pal-core');
 if (!palCore) { console.error('usage: node bin/generate-v0.6-nat-traversal-vectors.mjs --pal-core <path> [--out <file>]'); process.exit(2); }
 const out = opt('--out') || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.6-nat-traversal-vectors.json');
-const ref = await loadReference(palCore);
-const signer = deterministicSigner(ref);
+const cn = await loadCnsa2(palCore);
+const ref = { lib: cn.lib };
 const rv = await ref.lib('pal3/rendezvous.js');
 const mp = await ref.lib('pal3/multipath.js');
-const hs = await ref.lib('pal3/handshake.js');
-const { encodeValue, decodeValue } = await ref.lib('pal3/tlv.js');
+const { encodeValue, decodeValue } = cn;
 
 const hex = (b) => Buffer.from(b).toString('hex');
 const code = (fn) => { try { return { value: fn() }; } catch (err) { return { error: /^(E_[A-Z0-9_]+)/.exec(err.message)?.[1] ?? err.message }; } };
@@ -78,22 +80,41 @@ const punchWithoutRtt = (() => {
   return { hasStartInMs: 'startInMs' in p.forInitiator, punchAtMs: p.punchAtMs - T0 };
 })();
 
-// N6: relay reservation.
-const mk = (n) => hs.generateHybridSigningIdentity({ edSeed: Buffer.alloc(32, n), dsaSeed: Buffer.alloc(32, n + 1) });
-const relay = mk(0x61); const client = mk(0x63); const thief = mk(0x65);
-const pin = (i) => hs.pal3IdentityDigest(i.edPublicKey, i.dsaPublicKey);
+// N6: relay reservation (Draft 0.7.0): body { v: 2, sessionId, relayPk, clientDigest, issuedAtMs, expiresAtMs, maxBytes, maxBandwidthBps }, envelope { body, sigMldsa87 },
+// msg = ascii('pal3-relay-v2') || SHA-384(body), ML-DSA-87 with context pal3-relay-v2.
+const RELAY_CONTEXT = 'pal3-relay-v2';
+const mk = (label) => { const id = cn.identity(label); return { dsaSeed: id.signing.secretKey, dsaPublicKey: Buffer.from(id.signing.publicKey), identityDigest: Buffer.from(id.identityDigest), seedHex: hex(cn.seed(`identity-${label}`)) }; };
+const relay = mk('nat-relay'); const client = mk('nat-client'); const thief = mk('nat-thief');
+const pin = (i) => i.identityDigest;
 const SESSION = Buffer.alloc(16, 0x5e);
 const NOW = T0;
 function token({ sessionId = SESSION, issuedAtMs = NOW - 1000, durationMs = 15 * 60 * 1000, maxBytes = 256 * 1024 * 1024, maxBandwidthBps = 2 * 1024 * 1024, clientId = client, signWith = relay } = {}) {
-  const body = encodeValue({
-    v: 2, sessionId: Buffer.from(sessionId), relayEdPk: Buffer.from(relay.edPublicKey), relayDsaPk: Buffer.from(relay.dsaPublicKey), clientDigest: pin(clientId),
+  const body = Buffer.from(encodeValue({
+    v: 2, sessionId: Buffer.from(sessionId), relayPk: relay.dsaPublicKey, clientDigest: pin(clientId),
     issuedAtMs: BigInt(issuedAtMs), expiresAtMs: BigInt(issuedAtMs + durationMs), maxBytes: BigInt(maxBytes), maxBandwidthBps: Number(maxBandwidthBps),
-  });
-  const { sigEd25519, sigMldsa65 } = signer({ domain: 'pal3-relay-v2', dsaContext: rv.DSA_CONTEXT_RELAY, body, edSecretKey: signWith.edSecretKey, dsaSecretKey: signWith.dsaSecretKey });
-  return { body, sigEd25519, sigMldsa65 };
+  }));
+  const msg = Buffer.concat([Buffer.from(RELAY_CONTEXT, 'ascii'), createHash('sha384').update(body).digest()]);
+  return { body, sigMldsa87: cn.sign(msg, signWith.dsaSeed, RELAY_CONTEXT) };
 }
-const encoded = (t) => encodeValue({ body: t.body, sigEd25519: t.sigEd25519, sigMldsa65: t.sigMldsa65 });
-const flip = (b) => { const c = Buffer.from(b); c[c.length - 1] ^= 1; return c; };
+const encoded = (t) => Buffer.from(encodeValue({ body: t.body, sigMldsa87: t.sigMldsa87 }));
+const flip = (bytes) => { const c = Buffer.from(bytes); c[c.length - 1] ^= 1; return c; };
+
+// The verification of N6, written from the specification: the checks run in this order.
+function verifyReservation(tokenBytes, { expectedRelay, presenter, sessionId, now }) {
+  const fail = (code) => { throw new Error(code); };
+  if (!sessionId || sessionId.length !== 16) fail('E_PAL3_RELAY_INVALID');
+  const env = decodeValue(tokenBytes);
+  const body = decodeValue(env.body);
+  if (body.v !== 2 || !Buffer.isBuffer(body.relayPk) || body.relayPk.length !== 2592 || !Buffer.isBuffer(body.clientDigest) || body.clientDigest.length !== 48 || !Buffer.isBuffer(env.sigMldsa87)) fail('E_PAL3_RELAY_INVALID');
+  if (!Buffer.from(cn.crypto.identityDigest(body.relayPk)).equals(pin(expectedRelay))) fail('E_PAL3_RELAY_ISSUER_MISMATCH');
+  if (!body.clientDigest.equals(pin(presenter))) fail('E_PAL3_RELAY_CLIENT_MISMATCH');
+  if (!Buffer.from(body.sessionId).equals(sessionId)) fail('E_PAL3_RELAY_SESSION_MISMATCH');
+  if (BigInt(now) >= body.expiresAtMs) fail('E_PAL3_RELAY_EXPIRED');
+  if (body.issuedAtMs > BigInt(now + 300000)) fail('E_PAL3_RELAY_INVALID');
+  const msg = Buffer.concat([Buffer.from(RELAY_CONTEXT, 'ascii'), createHash('sha384').update(env.body).digest()]);
+  if (!cn.crypto.verify(env.sigMldsa87, msg, body.relayPk, RELAY_CONTEXT)) fail('E_PAL3_RELAY_AUTH_FAILED');
+  return body;
+}
 const reservationCases = [
   ['valid', encoded(token()), {}],
   ['wrongPresentingClient', encoded(token()), { presenter: thief }],
@@ -105,21 +126,21 @@ const reservationCases = [
   ['expiresExactlyNow', encoded(token({ issuedAtMs: NOW - 900000 })), {}],
   ['issuedMoreThanFiveMinutesAhead', encoded(token({ issuedAtMs: NOW + 5 * 60 * 1000 + 1 })), {}],
   ['issuedExactlyFiveMinutesAhead', encoded(token({ issuedAtMs: NOW + 5 * 60 * 1000 })), {}],
-  ['bodyChangedAfterSigning', encodeValue({ ...decodeValue(encoded(token())), body: token({ maxBytes: 2 ** 30 }).body }), {}],
-  ['versionChangedAfterSigning', encodeValue({ ...decodeValue(encoded(token())), body: flip(token().body) }), {}],
-  ['edSignatureChanged', encodeValue({ ...decodeValue(encoded(token())), sigEd25519: flip(token().sigEd25519) }), {}],
-  ['mlDsaSignatureChanged', encodeValue({ ...decodeValue(encoded(token())), sigMldsa65: flip(token().sigMldsa65) }), {}],
+  ['bodyChangedAfterSigning', Buffer.from(encodeValue({ ...decodeValue(encoded(token())), body: token({ maxBytes: 2 ** 30 }).body })), {}],
+  ['versionChangedAfterSigning', Buffer.from(encodeValue({ ...decodeValue(encoded(token())), body: flip(token().body) })), {}],
+  ['signatureChanged', Buffer.from(encodeValue({ ...decodeValue(encoded(token())), sigMldsa87: flip(token().sigMldsa87) })), {}],
   ['signedByAnotherKeyButNamingTheRelay', encoded(token({ signWith: thief })), {}],
+  ['signedWithContextOfDraft06', Buffer.from(encodeValue({ body: token().body, sigMldsa87: cn.sign(Buffer.concat([Buffer.from('pal3-relay-v1', 'ascii'), createHash('sha384').update(token().body).digest()]), relay.dsaSeed, 'pal3-relay-v1') })), {}],
 ].map(([name, tokenBytes, over]) => {
   const opts = { expectedRelay: relay, presenter: client, sessionId: SESSION, now: NOW, ...over };
-  const r = code(() => rv.verifyRelayReservation(tokenBytes, opts));
+  const r = code(() => verifyReservation(tokenBytes, opts));
   return {
     name, tokenHex: hex(tokenBytes), nowMs: NOW,
     expectedRelayIdentity: opts.expectedRelay === relay ? 'relay' : 'thief', presenter: opts.presenter === client ? 'client' : 'thief',
     sessionIdHex: opts.sessionId ? hex(opts.sessionId) : null, expected: r.error ? { error: r.error } : { accepted: true },
   };
 });
-const bodyOfValid = rv.verifyRelayReservation(encoded(token({ maxBytes: 1000, maxBandwidthBps: 600 })), { expectedRelay: relay, presenter: client, sessionId: SESSION, now: NOW });
+const bodyOfValid = verifyReservation(encoded(token({ maxBytes: 1000, maxBandwidthBps: 600 })), { expectedRelay: relay, presenter: client, sessionId: SESSION, now: NOW });
 const meterSteps = [[0, 500], [0, 500], [0, 1], [1000, 100], [1000, 100], [1000, 500], [20 * 60 * 1000, 1]];
 let clockNow = NOW;
 const meter = new rv.RelayQuotaMeter(bodyOfValid, { now: () => clockNow });
@@ -182,9 +203,9 @@ const dhtScenarios = [
 });
 
 const doc = {
-  specVersion: '0.6.22',
+  specVersion: '0.7.0',
   section: '4.1',
-  description: 'N1 global unicast classification, N3 observation table, buddy.intro start times (clock-skew-free punch start), N6 hybrid-signed relay reservation (pinned relay, bound client and session, quota and rate).',
+  description: 'N1 global unicast classification, N3 observation table, buddy.intro start times (clock-skew-free punch start), N6 ML-DSA-87-signed relay reservation (pinned relay, bound client and session, quota and rate).',
   generatedBy: 'bin/generate-v0.6-nat-traversal-vectors.mjs',
   limits: { observerTtlMs: 600000, maxObservers: 64, punchMarginMs: 50, rttClampMs: 2000, clockSkewMs: 300000, reservationDefaults: { durationMs: 900000, maxBytes: 268435456, maxBandwidthBps: 2097152 } },
   addresses,
@@ -196,8 +217,8 @@ const doc = {
   punchPlans: punch,
   punchWithoutRtt,
   relay: {
-    identities: { relayPin: hex(pin(relay)), clientPin: hex(pin(client)), thiefPin: hex(pin(thief)), relayEdPk: hex(relay.edPublicKey), relayDsaPk: hex(relay.dsaPublicKey), clientEdPk: hex(client.edPublicKey), clientDsaPk: hex(client.dsaPublicKey), thiefEdPk: hex(thief.edPublicKey), thiefDsaPk: hex(thief.dsaPublicKey) },
-    domain: 'pal3-relay-v2', dsaContext: rv.DSA_CONTEXT_RELAY,
+    identities: { relayPin: hex(pin(relay)), clientPin: hex(pin(client)), thiefPin: hex(pin(thief)), relaySeedHex: relay.seedHex, clientSeedHex: client.seedHex, thiefSeedHex: thief.seedHex, relayPk: hex(relay.dsaPublicKey), clientPk: hex(client.dsaPublicKey), thiefPk: hex(thief.dsaPublicKey) },
+    domain: RELAY_CONTEXT, dsaContext: RELAY_CONTEXT,
     reservations: reservationCases,
     quota: { maxBytes: 1000, maxBandwidthBps: 600, steps: quota },
   },

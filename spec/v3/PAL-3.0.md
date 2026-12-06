@@ -1,7 +1,7 @@
 # PAL/3.0 Post-Quantum Peer-to-Peer Wire Protocol Specification
 
 > **Copyright © 2026 Palexplorer. All rights reserved.**
-> Canonical Specification: `hn2/pal-spec` · Status: **Draft 0.6.24** (2026-11-30)
+> Canonical Specification: `hn2/pal-spec` · Status: **Draft 0.7.6** (2026-12-06)
 > Permission is granted to read, copy, and cite this unmodified specification for security auditing, regulatory review, and interoperable extension development per the LICENSE. All rights to the Palexplorer runtime engine and trademarks are reserved.
 
 PAL/3.0 is an integrated, zero-TCP, post-quantum peer-to-peer protocol. It carries peer discovery, mutual identity authentication with identity protection, capability permissions, Merkle-verified file transfer, low-latency media streaming, delta synchronization, encrypted messaging, and network diagnostics over UDP carriers. A small mandatory core is extended by signed, capability-negotiated extensions (§12).
@@ -20,6 +20,32 @@ PAL/3.0 is an integrated, zero-TCP, post-quantum peer-to-peer protocol. It carri
   - Authenticated PEX (§8.4).
   - Commit-then-reveal SAS (§10.5).
   - Extension sandbox requirements (§12.3).
+
+**Changes in Draft 0.7.6** (2026-12-06): the specification matches the finished CNSA 2.0 implementation, `@hn2/protocol` 11.2.0 (hn2/pal-spec#143, epic hn2/pal-core#657; hn2/pal-core#696, #697, #698, #699). No PAL/3 wire change.
+- New §16: the sync envelope v2, the PAL/2 message layer on suite `0x0004` (ML-DSA-87 signature, context `pal2-envelope-v2`, ML-KEM-1024 sealed payloads). Its wire form carries `from`, `sig` and a sealed `_cipher` as unpadded canonical base64url (`payload._b64 = true`); the hexadecimal wire form is `E_INVALID`; the signature still covers the in-memory hexadecimal form. Vectors: `pal3-v0.7-envelope-vectors.json` (2 positive, 16 rejected), generated with `@hn2/protocol` 11.2.0 and checked by `validators/envelope.mjs`.
+- §4.4: a pin is exactly a 48-byte identity digest or the full key. The legacy-pin behaviours of the reference (`rejectLegacyEd25519Pin`, the legacy pin options, `expectedResponderIdentityPk`) are removed in hn2/pal-core#699; no mode accepts or specially recognises a Draft 0.6.x pin.
+- §4 signaling blobs: a receiver with no ML-KEM-1024 signaling key to open a blob refuses it with `E_PAL3_SIGNAL_INVALID` (a local misconfiguration, stated as a note); the replay cache key is unchanged.
+- A.6: the PBKDF2 salt is at least 16 bytes (the reference rule), not exactly 16. §11.1: the FIPS mode of the reference implementation (`PAL3_FIPS=1`). Implemented by `@hn2/protocol` 11.2.0.
+
+**Changes in Draft 0.7.5** (2026-12-04): the identity rollover from Draft 0.6.x is removed (hn2/pal-spec#138, epic hn2/docs#191, hn2/pal-core#657). The network is pre-beta and has no users, so there is nothing to migrate and no compatibility with Draft 0.6.x is kept: former §4.6 (the rollover statement signed by the 0.6.x identity and the new identity, accepted until 2027-03-31), its errors `E_PAL3_ROLLOVER_INVALID`, `E_PAL3_ROLLOVER_PIN_MISMATCH`, `E_PAL3_ROLLOVER_EXPIRED` and `E_PAL3_ROLLOVER_AUTH_FAILED`, and the vector file `pal3-stored-state-migration-vectors.json` are deleted. A Draft 0.6.x identity, pin or object is rejected and is never carried into this draft; a contact of a 0.6.x identity pairs again. No PAL/3 text now refers to a withdrawn algorithm except to reject it. Wire compatible with 0.7.4: yes (only the rollover statement is gone). Stored-state compatible with 0.7.4: yes.
+
+**Changes in Draft 0.7.4** (2026-12-04): the §4.4 legacy-import exception needs a separate confirmation, an audit-log entry and a one-time prompt recommending a new BIP39 phrase (hn2/pal-spec#136, hn2/palexplorer-mobile#340). No wire change and no vector change.
+
+**Changes in Draft 0.7.3** (2026-12-04): §4.4 names one legacy-import exception for pre-0.7 mobile accounts (hn2/pal-spec#134, hn2/palexplorer-mobile#340). No wire change and no vector change.
+
+**Changes in Draft 0.7.2** (2026-12-04): application frames (hn2/pal-spec#132, hn2/pal-core#680). Wire change, additive: a new record type `0x1E FRAME` and the capability `frame.v1`, both optional. §6.3: a caller-chosen kind and a payload of up to 1 MiB in canonical 64 KiB records, with strict reassembly limits. Nothing in 0.7.0 or 0.7.1 changes for a peer that does not use `frame.v1`.
+
+**Changes in Draft 0.7.1** (2026-12-04): the phrase seed rule is specified for every BIP39 length (hn2/pal-spec#130). No wire change. §4.4: 24 words use the 32-byte entropy as the seed; 12, 15, 18 and 21 words use the first 32 bytes of SHA-384 of the entropy; no BIP39 seed or PBKDF2; invalid phrases and entropy under 16 bytes MUST be rejected. Vectors: `pal3-v0.7-phrase-identity-vectors.json` (cases for 12, 15, 18, 21 and 24 words, rejected inputs).
+
+**Changes in Draft 0.7.0** (2026-12-03): one cipher suite for everyone, at NSA CNSA 2.0 strength (hn2/pal-spec#119, epic hn2/pal-core#657). The basis is the NSA CNSA 2.0 FAQ v2.2 (October 2026; copy in `references/nsa/`, with NSA advisory PP-26-4956): hybrid is not required, and a hybrid that NSA has not published guidance for is not compliant, so the suite is pure CNSA 2.0 with no classical half. The network is pre-beta and a breaking change is accepted, as in Draft 0.6.18. **Not wire compatible with 0.6.x. Not stored-state compatible with 0.6.x.**
+- A.6 and D3: the registry holds one suite, `0x0004` `PAL3-CNSA2`: ML-KEM-1024 (FIPS 203), ML-DSA-87 (FIPS 204, pure mode, a context string per use), AES-256-GCM, AES-256-ECB header protection, AES-256-CTR, SHA-384, HMAC-SHA-384, HKDF-SHA-384 and PBKDF2-HMAC-SHA-384. Suite `0x0001` is withdrawn and `0x0002`, `0x0003` are not assigned. No classical public-key algorithm is used anywhere in PAL/3. The suite identifier, sizes and labels are those of `@hn2/protocol/crypto` (hn2/pal-core#658), the only crypto module of the reference implementation.
+- §4.4: the identity key is one ML-DSA-87 public key (2,592 bytes) and the pin is `identity_digest = SHA-384("pal3-identity-v2" || mldsa87_pk)`. The identity keys derive from the 24-word phrase with HKDF-SHA-384 (§4.4 table); the signaling key is ML-KEM-1024. Every signed object of the protocol carries one ML-DSA-87 signature (`sigMldsa87`) in place of the two signatures of 0.6.x, and every object that carried two public keys carries one (`...Pk`, 2,592 bytes). Fields that named a peer by its 32-byte classical key now name it by its 48-byte identity digest (§4.1 `buddy.intro`, §7.1, §8.4, §8.5, §10 item 5, §14.3, §14.5).
+- §4: signaling blob v2 is specified byte for byte (outer envelope, AAD, sealed plaintext, receiver order, replay cache) with vectors, as implemented in `@hn2/protocol` 11.0.0 (hn2/pal-spec#122). No byte changes. Receivers never decompress signaling input and apply the A.3 float rule (hn2/pal-core#665, hn2/pal-spec#121). §4: the first-contact pair key is version 2, derived from the two identity beacon keys and the two identity digests, with an inbox location for a first message when only one beacon key is known. §4.5: a prekey is one ML-KEM-1024 key pair. The BEP44 / Mainline DHT bridge is removed; the PAL-DHT is the only DHT.
+- §5: HELLO carries one ML-KEM-1024 encapsulation key, ACCEPT one ciphertext; the key schedule starts from the ML-KEM shared secret; the identity, the records (§6), the C2 packets (§3.2), tickets (§5.5) and private shares (§8.3) use AES-256-GCM; C2 header protection is an AES-256-ECB mask. `SEALED_HELLO` (§5.1) is a sealed box v2.
+- §11.4, §13, §14.6, §14.10: device encryption keys, wraps, device lists, private network profiles (v5) and handovers (v3), mailbox blobs (v3) and sealed relay reservations (v2) use ML-KEM-1024 and ML-DSA-87.
+- §15: the sealed box is version 2 (ML-KEM-1024, HKDF-SHA-384, AES-256-GCM with a zero nonce, 1,584 bytes of overhead). The multi-hop cells `onion/2` and `onion/3` are removed and replaced by `onion/4`, one ML-KEM-1024 ciphertext per hop, AES-256-CTR layers and an HMAC-SHA-384 per hop.
+- §9 and §11.1: password-only shares use PBKDF2-HMAC-SHA-384 with at least 600,000 iterations.
+- Vectors: every file in `test-vectors/v3/` is regenerated with `@hn2/protocol/crypto`. The file names keep their `v0.6` series prefix so that implementations find them where they were; their `specVersion` is `0.7.0`. `pal3-v0.6-onion2-vectors.json` and `pal3-v0.6-onion3-vectors.json` are removed and `pal3-v0.7-onion4-vectors.json` is added.
 
 **Changes in Draft 0.6.24** (2026-11-30): editorial, from the Part B observations (hn2/pal-spec#110, hn2/pal-spec#56). The text now states what the reference implementation (`@hn2/protocol` 9.1.0, hn2/pal-core) does. No byte, label or vector changes. Wire compatible with 0.6.24: yes. Stored-state compatible with 0.6.24: yes.
 - §5.3: a `rekey_init` whose epoch is not `current + 1` closes the session with `E_PAL3_INVALID_EPOCH`; a sequential one above 65,535 closes with `E_PAL3_EPOCH_EXHAUSTED`; the rate window boundary is stated exactly (an init exactly 60,000 ms old still counts).
@@ -141,7 +167,7 @@ PAL/3.0 is an integrated, zero-TCP, post-quantum peer-to-peer protocol. It carri
 
 ## Conventions
 
-The key words **MUST**, **MUST NOT**, **REQUIRED**, **SHALL**, **SHALL NOT**, **SHOULD**, **SHOULD NOT**, **RECOMMENDED**, **MAY**, and **OPTIONAL** in this document are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in all capitals. `||` is byte concatenation; `u16be`/`u32be`/`u64be` are big-endian unsigned integers; `HKDF-Extract`/`HKDF-Expand` are RFC 5869 with SHA-384 (HMAC-SHA-384), the hash of every registered suite (A.6).
+The key words **MUST**, **MUST NOT**, **REQUIRED**, **SHALL**, **SHALL NOT**, **SHOULD**, **SHOULD NOT**, **RECOMMENDED**, **MAY**, and **OPTIONAL** in this document are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in all capitals. `||` is byte concatenation; `u16be`/`u32be`/`u64be` are big-endian unsigned integers; `HKDF-Extract`/`HKDF-Expand` are RFC 5869 with SHA-384 (HMAC-SHA-384), the hash of suite `0x0004` (A.6). `HKDF-SHA-384(ikm, salt, info, L)` is Extract then Expand, and an empty salt is 48 zero bytes. ML-KEM-1024 is FIPS 203 and ML-DSA-87 is FIPS 204 in pure mode (never HashML-DSA); every ML-DSA-87 signature uses the context string given where it is defined. A secret ML-KEM-1024 key is its 64-byte seed `d || z` and a secret ML-DSA-87 key is its 32-byte seed (FIPS 203 and FIPS 204 `KeyGen_internal`). AES-256-GCM has a 32-byte key, a 12-byte nonce and a 16-byte tag appended to the ciphertext.
 
 ## 0. Architectural Decisions
 
@@ -149,13 +175,13 @@ The key words **MUST**, **MUST NOT**, **REQUIRED**, **SHALL**, **SHALL NOT**, **
 |---|---|
 | D1 | Legacy BitTorrent/WebTorrent protocols (BEP 3, BEP 10, torrents, trackers, PEX, LSD, magnet links) are completely replaced by PAL/3.0. |
 | D2 | **No raw TCP and no HTTP** in the P2P stack (`net`, `tls`, `http`, `http2` are forbidden in core). All peer traffic is UDP-based. |
-| D3 | Post-quantum cryptography is mandatory: hybrid `X25519 + ML-KEM-768` (FIPS 203) key establishment and hybrid `Ed25519 + ML-DSA-65` (FIPS 204) authentication, verified strict-AND. Classical-only modes, classical-only pins and silent fallbacks are forbidden. |
+| D3 | **CNSA 2.0 only.** Every PAL/3 operation uses the algorithms of suite `0x0004` (A.6) and nothing else: ML-KEM-1024 (FIPS 203) key establishment, ML-DSA-87 (FIPS 204) authentication, AES-256, SHA-384 and the HMAC, HKDF and PBKDF2 constructions built on SHA-384. Classical public-key algorithms are forbidden in PAL/3, and so are hybrids and silent fallbacks. |
 | D4 | Granular capability permissions and byte-range media streaming are core protocol operations. Authorization is default-deny. |
 | D5 | Core works with zero central servers (LAN multicast + endpoint cache + mutual-peer introducer + serverless WAN mailbox). Servers (TURN, rendezvous, discovery, `@handles`) remain optional extensions. |
 | D6 | Portable cross-platform file-system metadata across Windows, macOS, and Linux is first-class (§10). |
 | D7 | PAL/3.0 is a clean-slate binary wire protocol. Handshake frames use deterministic binary TLV (Appendix A); operation bodies use a deterministic binary codec (PAL-CBOR subset) with strict pre-allocation bounds. |
 | D8 | Long-term identities never appear in cleartext on the wire, and rendezvous metadata is unlinkable without a contact's secret beacon key. |
-| D9 | The core is small and closed. New features are extensions: comprehension-bit TLV tags, capability-negotiated operations and streams, hybrid-signed extension bundles, all outside the core codebase (§12). |
+| D9 | The core is small and closed. New features are extensions: comprehension-bit TLV tags, capability-negotiated operations and streams, signed extension bundles, all outside the core codebase (§12). |
 
 ---
 
@@ -164,10 +190,10 @@ The key words **MUST**, **MUST NOT**, **REQUIRED**, **SHALL**, **SHALL NOT**, **
 | ID | Objective | Acceptance Target | Verification Method |
 |---|---|---|---|
 | O1 | Zero TCP in P2P | Zero TCP sockets during any P2P operation; WebRTC ICE with `enableIceTcp: false` | Static import gate and packet capture. A runtime socket guard is not implemented yet. |
-| O2 | Mandatory hybrid PQC | 100% of sessions use hybrid KEM + hybrid signatures (or a PSK derived from such a session, §5.5). Downgrade, replay, reflection, unknown-key-share, truncation, identity-misbinding and forged-block attacks are rejected | Deterministic vectors (Appendix A), adversarial fault-injection suite |
+| O2 | Mandatory CNSA 2.0 | 100% of sessions use ML-KEM-1024 and ML-DSA-87 (or a PSK derived from such a session, §5.5). Downgrade, replay, reflection, unknown-key-share, truncation, identity-misbinding and forged-block attacks are rejected | Deterministic vectors (Appendix A), adversarial fault-injection suite |
 | O3 | High-throughput, low-latency | The handshake is 1-RTT before the initiator may send. Cold time-to-first-byte is ≤ 500 ms on a LAN, and a resumed session is ≤ 1 RTT plus one KEM. A single large file on 1 GbE reaches ≥ 100 MB/s over C2 | Multi-platform benchmark harness (loopback + LAN) |
 | O4 | Serverless NAT traversal | ≥ 90% direct UDP across consumer/SOHO NAT pairings, and ≥ 99% with the end-to-end encrypted peer relay (N6) | Network-namespace NAT matrix |
-| O5 | Cryptographic block integrity | Every 256 KiB block is verified against a hybrid-signed Merkle root before any disk write. No partially written file is ever visible under its final name | Bit-flip, leaf/interior swap, proof forgery, truncation tests |
+| O5 | Cryptographic block integrity | Every 256 KiB block is verified against a signed Merkle root before any disk write. No partially written file is ever visible under its final name | Bit-flip, leaf/interior swap, proof forgery, truncation tests |
 | O6 | Granular capability grants | Default deny. Every operation is authorized against server-derived resources before the first byte and re-checked at every 256 KiB block. Revocation halts streams within one block | Permission matrix and mid-stream revocation tests |
 | O7 | Low-latency media seek | Byte-range seek to first verified bytes is ≤ 300 ms on a LAN, and ≤ 1.5 s on a 20 Mbit/s, 50 ms RTT link | Media seek profiles |
 | O8 | Cross-OS file-system fidelity | The portable metadata set (§10) round-trips. Incoming files receive quarantine / Mark-of-the-Web | 3-OS round-trip |
@@ -183,8 +209,8 @@ Extensions     signed bundles · capability-gated ops/streams · comprehension-b
 Application    shares · permissions · file.read · media.stream · sync · chat · groups · receipts · MFT
 Content        signed manifests · SHA-384 Merkle trees (256 KiB blocks) · resume bitmaps
 Operations     request/response + streams · credit flow control · priorities · cancel
-Records        ChaCha20-Poly1305 (IETF) per channel, direction and epoch · strict sequence numbers
-Session        PAL/3 handshake (hybrid KEM + hybrid signatures, identity-protected SIGMA-I) · epochs · PSK resumption
+Records        AES-256-GCM per channel, direction and epoch · strict sequence numbers
+Session        PAL/3 handshake (ML-KEM-1024 + ML-DSA-87, identity-protected SIGMA-I) · epochs · PSK resumption
 Carrier        C1 WebRTC data channels (UDP: ICE/DTLS/SCTP) · C2 PAL-UDP (authenticated packets, congestion control)
 Rendezvous     R1 LAN multicast · R2 endpoint cache · R3 serverless WAN mailbox · R4 mutual peer · R5 extensions
 ```
@@ -200,7 +226,7 @@ Both carriers deliver four independent, ordered, reliable byte channels per peer
 ### 3.1 C1 — WebRTC DataChannels (Required)
 - **Single-port UDP multiplexing:** Implementations SHOULD bind one UDP socket (`enableIceUdpMux`, default port `52474`, falling back to an OS-assigned port) with `enableIceTcp: false`.
 - **Channels:** `pal3/ctl` (ID 0) carries the handshake, control, chat, permission events and diagnostics. `pal3/media` (ID 1) has a small send high-water mark of `clamp(RTT × bandwidth, 256 KiB, 1 MiB)` so seeks are never queued behind bulk data. `pal3/bulk/0..1` (IDs 2–3) use `clamp(RTT × bandwidth, 512 KiB, 4 MiB)`. All are ordered and reliable.
-- **End-to-end security independent of DTLS:** DTLS is classical and terminates at relays, so every record is authenticated and encrypted end-to-end at the Record layer.
+- **End-to-end security independent of DTLS:** the browser chooses the DTLS algorithms, which are not CNSA 2.0, and DTLS terminates at relays. DTLS is a carrier only: every record is authenticated and encrypted end-to-end at the Record layer under suite `0x0004`, and PAL/3 never trusts DTLS for authentication.
 
 ### 3.2 C2 — PAL-UDP (Normative)
 C2 is a QUIC-style datagram transport over `dgram`.
@@ -225,9 +251,9 @@ type (u8: 0x02, or 0x03 with c2-key-update) || conn_id (u32be) || protected_pn (
   - **Switching.** The rekey initiator switches its send direction to epoch `e + 1` as soon as it has derived `prk_{e+1}`. The rekey responder derives the same keys but keeps sending under epoch `e` until it receives the first authenticated packet of the new phase, because `rekey_resp` and the `REKEY` markers (§5.3) can still be queued and the peer cannot read them under keys it derives only after it has received them. That first authenticated packet also moves the responder's receive direction to epoch `e + 1`.
   - **Receiving.** A receiver holds the keys of at most three epochs: previous, current and next. A packet whose phase bit matches the current epoch is opened with the current keys. A packet with the other phase bit is tried against epoch `current + 1` if it is installed (a successful open advances the receive epoch) and then against epoch `current - 1` (a packet delayed across the change).
   - **Retirement.** After the receive epoch advances, the keys of the previous epoch are kept for `max(3 × PTO, 2 s)` so that delayed packets still open, and are then erased. Installing a fourth epoch erases the oldest at once. A sender erases the keys of its previous send epoch when it switches. A packet key update that fails closes the session.
-- A connection closes after more than 2^36 packets that fail authentication (the RFC 9001 section 6.6 forgery limit for ChaCha20-Poly1305). The counter restarts at zero whenever the receive epoch advances.
-- The nonce is `iv XOR (0^4 || u64be(pn))`. The AEAD is ChaCha20-Poly1305, with the unprotected header (the 1-byte type, the connection identifier and the unprotected `pn`, u32be low bits) as AAD. The connection identifier is `conn_id` in the 4-byte form and `dcid` in the 8-byte form below.
-- Header protection follows the QUIC model. `hp_key = HKDF-Expand(prk_0, "pal3-c2-hp-v1" || u16be(0) || dir, 32)`, `sample` is the first 16 bytes of `ciphertext || tag`, and `mask = ChaCha20(hp_key, counter = u32le(sample[0..4]), nonce = sample[4..16])[0..4]`. The packet number is XORed with this mask.
+- A connection closes after more than 2^36 packets that fail authentication, well below the RFC 9001 section 6.6 integrity limit of 2^52 for AES-256-GCM. The counter restarts at zero whenever the receive epoch advances.
+- The nonce is `iv XOR (0^4 || u64be(pn))`. The AEAD is AES-256-GCM, with the unprotected header (the 1-byte type, the connection identifier and the unprotected `pn`, u32be low bits) as AAD. The connection identifier is `conn_id` in the 4-byte form and `dcid` in the 8-byte form below.
+- Header protection follows the QUIC model. `hp_key = HKDF-Expand(prk_0, "pal3-c2-hp-v1" || u16be(0) || dir, 32)`, `sample` is the first 16 bytes of `ciphertext || tag`, and `mask = AES-256-ECB(hp_key, sample)[0..4]`, one AES block encryption of the sample (RFC 9001 §5.4.3). The packet number is XORed with this mask.
 - Packet numbers are 62-bit per direction and strictly increasing. The receiver reconstructs them from the low 32 bits around the largest acknowledged.
 - Any packet that fails authentication is dropped silently. A single spoofed packet never tears down the connection and cannot acknowledge anything. Spoofed packets can close a connection only by exceeding the limit above.
 - **Minimum datagram.** A `PROTECTED` datagram is at least the header (9 bytes in the 4-byte `conn_id` form, 13 bytes in the 8-byte `dcid` form) plus the 16-byte tag plus 1 byte of ciphertext. A receiver MUST drop a shorter datagram, so a packet whose plaintext is zero bytes is never accepted, and a sender MUST NOT send one.
@@ -267,7 +293,7 @@ type (u8: 0x02, or 0x03 with c2-key-update) || conn_id (u32be) || protected_pn (
 
 ## 4. Rendezvous & NAT Traversal
 
-A peer is identified by its **Identity Key** (`Ed25519` 32 B + `ML-DSA-65` 1,952 B), and each machine by a **Device Key** certified by the Identity Key. Each pair of peers shares a secret 32-byte **Pair Beacon Key**, derived on both sides from their own authenticated session: `pair_beacon_key = HKDF-Expand(exporter_secret_0, "pal3-pair-beacon-v1", 32)`, where `exporter_secret_0` is the epoch-0 exporter secret of §5.2. A full handshake replaces the stored key, and a resumed session (§5.5) keeps it. Because every pair has its own key, no contact can compute the tags that belong to another pair, and removing a contact deletes one key locally without involving anyone else. Draft 0.6.4 and earlier used a single **Beacon Key** shared with all contacts (version 2); see "Transition from version 2" below.
+A peer is identified by its **Identity Key** (one `ML-DSA-87` public key, 2,592 B, §4.4), and each machine by a **Device Key** certified by the Identity Key. Each pair of peers shares a secret 32-byte **Pair Beacon Key**, derived on both sides from their own authenticated session: `pair_beacon_key = HKDF-Expand(exporter_secret_0, "pal3-pair-beacon-v1", 32)`, where `exporter_secret_0` is the epoch-0 exporter secret of §5.2. A full handshake replaces the stored key, and a resumed session (§5.5) keeps it. Because every pair has its own key, no contact can compute the tags that belong to another pair, and removing a contact deletes one key locally without involving anyone else. Draft 0.6.4 and earlier used a single **Beacon Key** shared with all contacts (version 2); see "Transition from version 2" below.
 
 | ID | Mechanism | Normative Behavior |
 |---|---|---|
@@ -277,23 +303,28 @@ A peer is identified by its **Identity Key** (`Ed25519` 32 B + `ML-DSA-65` 1,952
 | R4 | Mutual peer introducer | Forwards sealed blobs over `pal3/ctl` (`rendezvous.forward`). It cannot decrypt or forge them. |
 | R5 | Optional server extensions | Self-hosted rendezvous, `@handle` discovery, TURN. |
 
-**First-contact pair key (normative).** Two pals that have never held a session have no `pair_beacon_key`. Each identity has a secret 32-byte **identity beacon key** `beacon = HKDF-SHA-384(ikm = ed25519_seed, salt = empty, info = "palexplorer-rendezvous-beacon-v1", 32)`, the same on every device of the identity, which it gives to a pal only in a pal code, an invite or a sealed blob. With `lo || hi` the two Ed25519 public keys sorted bytewise, `bLo || bHi` the two beacon keys sorted bytewise, and `X25519(own, pal)` computed from the X25519 forms of the own Ed25519 secret key and the pal's Ed25519 public key:
+**First-contact pair key v2 (normative).** Two pals that have never held a session have no `pair_beacon_key`. There is no static key agreement for ML-KEM, so the first-contact key comes from secrets the pals gave each other. Each identity has a secret 32-byte **identity beacon key** `beacon`, derived from the phrase (§4.4 table, `info = "pal3-cnsa2-beacon-v1"`) and therefore the same on every device of the identity. An identity gives its beacon key to a pal only inside a pal code, an invite or a sealed blob, which also carry its identity key. With `digestLo || digestHi` the two identity digests (§4.4) sorted bytewise and `bLo || bHi` the two beacon keys sorted bytewise:
 
-- `base = HKDF-SHA-384(ikm = X25519(own, pal), salt = lo || hi, info = "palexplorer-pair-rendezvous-v1", 32)`
-- `full = HKDF-SHA-384(ikm = base || bLo || bHi, salt = lo || hi, info = "palexplorer-pair-rendezvous-beacon-v1", 32)`
+- `pair_key = HKDF-SHA-384(ikm = bLo || bHi, salt = digestLo || digestHi, info = "pal3-cnsa2-pair-v1", 32)`
 
-Both pals compute the same keys; a third party who knows both public keys and both beacon keys cannot, because it lacks either X25519 secret. Until the first full handshake a pal uses `full` as the pair key of R1 and R3 when it holds the other beacon key, and `base` otherwise, and polls the locations of every pair key it holds. In these derivations the recipient and announcer are identified by their 32-byte Ed25519 public key, because the ML-DSA-65 key may not be known before the first session. After a full handshake the `pair_beacon_key` above replaces them. An X25519 result of 32 zero bytes MUST be rejected. Vector: `test-vectors/v3/pal3-v0.6-pair-rendezvous-vectors.json` (`base` = `de2f0a8d251b6494970ce3e4b53340d7d362d439d9b6649cb195b610383009e3`).
+Both pals compute the same key once each holds the other's beacon key; a third party that knows both identity keys but neither beacon key cannot. Until the first full handshake a pal uses `pair_key` as the pair key of R1 and R3 and polls its locations. After a full handshake the `pair_beacon_key` above replaces it.
+
+**Inbox location (normative).** A pal that holds the recipient's beacon key and identity key but has not given its own beacon key yet (for example right after scanning a pal code) has no `pair_key`. It writes its first blob to the recipient's inbox: `inbox_key = HKDF-SHA-384(ikm = beacon_R, salt = empty, info = "pal3-cnsa2-inbox-v1", 32)` and the location is `HMAC-SHA-384(inbox_key, recipient_identity_digest || u64be(floor(unix_sec / 900)))`. The blob is a signaling blob (below) sealed to the recipient's signaling key, so a party that learns `beacon_R` can find the inbox but cannot read it; the first blob carries the sender's beacon key, after which both pals use `pair_key`. Every identity polls its own inbox for the current and the previous epoch. The first full handshake replaces both keys. Vector: `test-vectors/v3/pal3-v0.6-pair-rendezvous-vectors.json` (`pairKey`, `inboxLocations`).
 
 **DHT node identifiers (normative).** A PAL-DHT node identifier is derived from the node's source address and fresh random bytes (BEP 42 adapted to SHA-384) and is new on every start. It MUST NOT be derived from an identity key, a device key, a handle or any other long-term value.
 
-**BEP44 / Mainline DHT (normative).** BEP44 storage nodes may reject values whose bencoded form exceeds 1,000 bytes; mutable items use Ed25519 signatures, while immutable items are identified by hash. An ML-DSA-65 signature alone is 3,309 bytes and does not fit in one interoperable BEP44 value. Any BEP44 / Mainline-DHT bridge MUST carry only opaque sealed pointers signed by beacon-derived Ed25519 keys and MUST NOT be treated as an authentication source. Post-quantum authentication happens inside the PAL/3 session. The 30 KiB bound in R3 limits the PAL-DHT value; hybrid signatures and message overhead are additional.
+**One DHT (normative).** The PAL-DHT is the only DHT of PAL/3. An implementation MUST NOT publish to, read from or bridge to the BitTorrent Mainline DHT (BEP 5, BEP 44), whose mutable items require a classical signature (D3). The 30 KiB bound in R3 limits a PAL-DHT value; it holds one ML-DSA-87 public key and signature (7,219 bytes) with room for the record.
 
 **Signaling blobs.**
 - Replay-cache capacity is partitioned: senders the receiver does not know may use at most 25%, so free Sybil identities cannot lock out contacts.
-- Every blob MUST be hybrid-sealed to the recipient's signaling keys and hybrid-signed by the sender. The sender seals to a current signed prekey of the recipient (§4.5) when it holds one, and to the static signaling keys otherwise. A blob sealed to a prekey carries an additional outer field `prekeyId` (8 bytes); a blob without it is sealed to the static keys, exactly as in Draft 0.6.4.
+- Every blob MUST be sealed with the sealed box v2 (§15.4) to the recipient's ML-KEM-1024 signaling key and signed with ML-DSA-87 by the sender (context `pal3-signal-v2`). The sender seals to a current signed prekey of the recipient (§4.5) when it holds one, and to the static signaling key otherwise. A blob sealed to a prekey carries an additional outer field `prekeyId` (8 bytes); a blob without it is sealed to the static key.
+- **Outer envelope.** A PAL-CBOR map (A.3) `{ v: 2, sessionId (16 B), timestampMs (u64), mlkemCt (1,568 B), ciphertext (at least 16 B), prekeyId? (8 B) }`. `mlkemCt || ciphertext` is the sealed box of §15.4, with `aad = ascii("pal3-signal-v2") || sessionId || u64be(timestampMs)`, so the outer `sessionId` and `timestampMs` are authenticated by the AEAD. A blob is at most 32,768 bytes. Bytes that do not decode, a map with another key, `v` other than 2, or a field of the wrong type or size is `E_PAL3_SIGNAL_INVALID`. A receiver never decompresses the outer envelope: input that carries the compression magic of A.3 is `E_PAL3_SIGNAL_INVALID`. A float is held to the A.3 rule (finite non-integers only), so `v` encoded as the float `2.0` is `E_PAL3_SIGNAL_INVALID`.
+- **Sealed plaintext.** The PAL-CBOR map `{ inner, sigMldsa87 }`. `inner` is the encoded map `{ senderDsaPk (2,592 B), sessionId (16 B), signalSeq (u64), timestampMs (u64), payload }`, and `sigMldsa87` is the ML-DSA-87 signature of the sender over `ascii("pal3-signal-v2") || SHA-384(inner)` (A.5 item 4) with the context `pal3-signal-v2`. `payload` is any PAL-CBOR value (candidate addresses and session parameters). The plaintext map has exactly the keys `inner` and `sigMldsa87` (both byte strings) and the inner map exactly the keys above; a plaintext that does not decode or does not have this shape is `E_PAL3_SIGNAL_INVALID`, not a decoder error. The sealed plaintext and `inner` are never decompressed either: one that carries the compression magic of A.3 is `E_PAL3_SIGNAL_INVALID`.
+- **Receiver order.** (1) Size and outer shape (`E_PAL3_SIGNAL_INVALID`). (2) The outer `timestampMs` is within ±5 minutes of the receiver clock (`E_PAL3_SIGNAL_EXPIRED`), before any ML-KEM or ML-DSA work. (3) With `prekeyId`, the receiver looks up the unexpired prekey (one with `expiresAtMs` after the receiver clock), and an unknown or expired id is `E_PAL3_SIGNAL_INVALID`; without it, the static signaling key is used. (4) The AEAD opens (`E_PAL3_SIGNAL_DECRYPT_FAILED`). (5) The plaintext and inner map have the exact shape above, with `senderDsaPk` the size of an ML-DSA-87 key (`E_PAL3_SIGNAL_INVALID`). (6) The signature verifies against `senderDsaPk` (`E_PAL3_SIGNAL_AUTH_FAILED`). (6a) When the receiver expects a sender, its identity digest equals the pin (`E_PAL3_SIGNAL_SENDER_MISMATCH`). The pin is compared only after the signature verifies, so a sender who cannot sign learns nothing about the pin. Steps 2 and 3 do tell a sender whether a timestamp is in the window and whether a prekey id is current; both are public to anyone who can seal to the recipient. (7) The inner `sessionId` and `timestampMs` equal the outer values (`E_PAL3_SIGNAL_INVALID`). (8) The replay cache accepts the blob. All intermediate plaintext MUST be zeroized after use.
 - A blob carries an outer `timestamp_ms`, bound into the AEAD AAD. Receivers MUST reject a blob outside ±5 min **before** any ML-KEM decapsulation or ML-DSA verification.
 - The inner `(session_id, timestamp_ms)` MUST equal the outer values.
-- The replay cache keyed on `(sender, session_id, signal_seq)` MUST NOT evict an entry while it is still live, and MUST cap entries per sender. When it is full of live entries, new blobs are refused (fail closed).
+- **Local key (implementation note).** A receiver that has no usable ML-KEM-1024 signaling key to open a blob (no static key configured, or a prekey entry without its secret key) refuses the blob with `E_PAL3_SIGNAL_INVALID`, after step 3 and before any decapsulation. This is a local misconfiguration, not a statement about the sender, and it is not `E_PAL3_SIGNAL_DECRYPT_FAILED`. A sender that is given no valid recipient ML-KEM-1024 key of 1,568 bytes (or a `sessionId` or `prekeyId` of the wrong size) refuses to build the blob with the same code.
+- The replay cache is keyed on `(sender identity digest, sessionId, signalSeq)`. An entry recorded at time `t` is live through `t` plus twice the ±5 minute window, inclusive, so a blob accepted at the earliest valid clock cannot be replayed at the latest valid clock, and it MUST NOT be evicted while it is live. A duplicate key is `E_PAL3_SIGNAL_REPLAY`. The cache MUST cap entries per sender and in total (reference defaults 1,024 per sender and 65,536 in total), and MUST limit senders that are not known contacts (identities are free to create) to a share of the total (reference default 25%) so that a flood of new identities cannot lock out contacts; when a cap or the unknown-sender share is reached by live entries, new blobs are refused (`E_PAL3_SIGNAL_REPLAY_CACHE_FULL`, fail closed). The cache checks for a duplicate before it checks the caps. Vectors: `test-vectors/v3/pal3-v0.7-signaling-vectors.json` (`positive`, `rejected`, `replay`).
 
 ### 4.1 NAT Traversal Hierarchy (N1–N7)
 1. **N1, IPv6 direct:** Use global unicast candidates (`2000::/3`, excluding the documentation prefixes `2001:db8::/32` and `3fff::/20`). An IPv4 address is global unicast unless it is in `0.0.0.0/8`, `10.0.0.0/8`, `100.64.0.0/10`, `127.0.0.0/8`, `169.254.0.0/16`, `172.16.0.0/12`, `192.168.0.0/16` or `224.0.0.0/4` and above; the IPv4 documentation ranges are not filtered. IPv6 link-local, unique-local and multicast addresses are not global unicast.
@@ -302,13 +333,13 @@ Both pals compute the same keys; a third party who knows both public keys and bo
 4. **N4, simultaneous open:** Paced connectivity checks at 20 ms intervals; an implementation MUST NOT send them faster (at most 50 per second), whatever interval a caller asks for.
 5. **N5, symmetric NAT port prediction:** Bounded probing with max 64 sockets (at most 64 distinct ports, each between 1024 and 65535, whatever bound a caller asks for) and ≤ 50 probes/s for 3 s.
 6. **N6, end-to-end encrypted peer relay:**
-   - The relay issues a hybrid-signed `RelayReservation`. Its fields are session ID, relay keys, the client's hybrid identity digest, issue and expiry times, byte quota and bandwidth cap (defaults: 15 min, 256 MiB, 2 MiB/s).
-   - Verification MUST pin the relay identity and MUST bind the presenting client and session. The id of the presenting session is an input; a verification without a 16-byte session id fails (`E_PAL3_RELAY_INVALID`). The checks run in this order: session id given, token form (`E_PAL3_RELAY_INVALID`), relay pin (`E_PAL3_RELAY_ISSUER_MISMATCH`), client (`E_PAL3_RELAY_CLIENT_MISMATCH`), session (`E_PAL3_RELAY_SESSION_MISMATCH`), expiry (`E_PAL3_RELAY_EXPIRED`; a token is expired at `expires_at`), issue time more than 5 minutes ahead (`E_PAL3_RELAY_INVALID`), then both signatures (`E_PAL3_RELAY_AUTH_FAILED`). The relay MUST meter the quota and the rate per token, shared across all connections that present it.
+   - The relay issues an ML-DSA-87-signed `RelayReservation`: the PAL-CBOR map `{ body, sigMldsa87 }` with `body = { v: 2, sessionId (16 B), relayPk (2592 B), clientDigest (48 B), issuedAtMs, expiresAtMs, maxBytes, maxBandwidthBps }`, signed as in A.5 item 4 with context `pal3-relay-v2`. Its fields are session ID, the relay identity key, the client's identity digest, issue and expiry times, byte quota and bandwidth cap (defaults: 15 min, 256 MiB, 2 MiB/s).
+   - Verification MUST pin the relay identity and MUST bind the presenting client and session. The id of the presenting session is an input; a verification without a 16-byte session id fails (`E_PAL3_RELAY_INVALID`). The checks run in this order: session id given, token form (`E_PAL3_RELAY_INVALID`), relay pin (`E_PAL3_RELAY_ISSUER_MISMATCH`), client (`E_PAL3_RELAY_CLIENT_MISMATCH`), session (`E_PAL3_RELAY_SESSION_MISMATCH`), expiry (`E_PAL3_RELAY_EXPIRED`; a token is expired at `expires_at`), issue time more than 5 minutes ahead (`E_PAL3_RELAY_INVALID`), then the signature (`E_PAL3_RELAY_AUTH_FAILED`). The relay MUST meter the quota and the rate per token, shared across all connections that present it.
    - The relay forwards opaque `RELAY{session_id, opaque_record}` frames.
    - The path upgrades to direct through authenticated `path.challenge`/`path.response` (an HMAC under the exporter secret that binds the candidate address) and `PATH_SWITCH{switch_id, last_seq}`.
 7. **N7, TURN and UDP 443 fallback:** Optional (off by default).
 
-**Clock-skew-free punch start (`buddy.intro`).** An introducer MUST NOT rely on the two peers' wall clocks agreeing. It measures its round-trip time to each peer (smallest of three `ping` round trips) and computes `lead = max(rtt)/2 + 50 ms` and, per side, `startInMs = lead - rtt_side/2` (RTTs clamped to 2,000 ms). Wire form: the initiator sends `buddy.intro { targetPk }` (64-hex identity key) and receives its plan as the response; the introducer sends the target `buddy.punch { sessionId, peerPk, dialHost, dialPort, punchAtMs, punchToken, startInMs }` at the same moment. Each side starts its probe burst `startInMs` after it *received* the plan, measured on its own clock; `punchAtMs` is the fallback for peers that do not send `startInMs`. `startInMs` is capped at 5,000 ms by the receiver.
+**Clock-skew-free punch start (`buddy.intro`).** An introducer MUST NOT rely on the two peers' wall clocks agreeing. It measures its round-trip time to each peer (smallest of three `ping` round trips) and computes `lead = max(rtt)/2 + 50 ms` and, per side, `startInMs = lead - rtt_side/2` (RTTs clamped to 2,000 ms). Wire form: the initiator sends `buddy.intro { targetId }` (96-hex identity digest, §4.4) and receives its plan as the response; the introducer sends the target `buddy.punch { sessionId, peerId, dialHost, dialPort, punchAtMs, punchToken, startInMs }` at the same moment. Each side starts its probe burst `startInMs` after it *received* the plan, measured on its own clock; `punchAtMs` is the fallback for peers that do not send `startInMs`. `startInMs` is capped at 5,000 ms by the receiver.
 
 ### 4.2 Reachability Tiers & AutoNAT
 - **High ID:** Inbound reachability is verified by port mapping or `autonat.dialback`. These peers can act as introducers (`buddy.intro`).
@@ -319,7 +350,24 @@ Both pals compute the same keys; a third party who knows both public keys and bo
 Candidates are raced in this order: `lan` > `direct_udp` > `stun_punch` > `udp_443` > `buddy_relay` > `turn_relay`. A relay-bound session migrates to a validated direct path with zero dropped bytes.
 
 ### 4.4 Identity Pins
-A pin is `identity_digest = SHA-384("pal3-identity-v1" || ed25519_pk || mldsa65_pk)` (48 bytes). Every place that pins a peer MUST compare the full hybrid digest. This covers handshake target identities, manifest owners, grant issuers, signaling senders, diagnostic signers, relays and extension roots. Ed25519-only pins are forbidden (D3), because they would let a party that can forge Ed25519 substitute its own ML-DSA key.
+An identity key is one ML-DSA-87 public key `mldsa87_pk` (2,592 bytes). A pin is `identity_digest = SHA-384("pal3-identity-v2" || mldsa87_pk)` (48 bytes). Every place that pins a peer MUST compare the full digest, or the full key. This covers handshake target identities, manifest owners, grant issuers, signaling senders, diagnostic signers, relays and extension roots. A pin of a Draft 0.6.x identity (`"pal3-identity-v1"`) is not an identity of this draft and MUST NOT be accepted or carried over: a pin that is neither a 48-byte digest nor an identity key is refused, and there is no legacy-pin mode or option.
+
+**Keys from the phrase.** An identity has one root secret, the BIP39 entropy of its recovery phrase. There is no other backup. The 32-byte `seed` comes from the entropy by length, and by nothing else:
+
+- 24 words (32 bytes of entropy): `seed` = the entropy, as it is.
+- 12, 15, 18 or 21 words (16, 20, 24 or 28 bytes of entropy): `seed` = the first 32 bytes of `SHA-384(entropy)`. The two paths are never mixed: the 32 bytes `0x09...09` give a different identity as the entropy of a 24-word phrase than the 16-byte `0x09...09` of a 12-word phrase gives.
+- An implementation MUST NOT use `mnemonicToSeed` or PBKDF2 (the BIP39 seed), and MUST reject input that is not a valid BIP39 phrase (word list, word count, checksum) and any entropy shorter than 16 bytes. An implementation that accepts a phrase MUST NOT turn a rejected phrase into a seed by any other way, except by the legacy import exception below.
+- **Legacy import exception (pre-0.7 mobile).** The only exception to the rule above is a legacy import of an *existing* pre-0.7 Palexplorer mobile account whose recovery text fails this section's validation (it is not a valid BIP39 phrase). A valid BIP39 phrase never uses this path: it always follows the rules above. For that import only, the seed is `PBKDF2-HMAC-SHA-256(password = UTF-8 recovery text, salt = UTF-8 "palexplorer-mobile-v1", iterations = 100000, dkLen = 32)`; no other KDF, salt or iteration count is permitted. The import MUST be an explicit action chosen by the user ("import legacy account") and MUST need a separate explicit confirmation before the seed is derived; it MUST NOT run as an automatic fallback after a rejected phrase, and MUST NOT be offered when creating an identity, restoring a phrase, or in any other flow. The implementation MUST write an audit-log entry for each legacy import (the event, the time and the identity digest, never the text or the seed). The resulting identity MUST be stored as `legacy`, and the implementation MUST show a one-time prompt recommending a move to a new BIP39 phrase (24 words). This derivation is outside the SHA-384 rule of D3 and is not covered by the conformance vectors; it changes no wire format.
+
+Domain separation comes from the `info` strings below. Two phrases of different lengths can give the same identity only if one phrase's entropy is the SHA-384 prefix of the other's, which needs the first entropy; this aliasing is expected and has no security effect. A 12-word phrase gives 128 bits and a 15-word phrase 160 bits of entropy, below the 256 bits of CNSA 2.0: they are accepted so that existing phrases can be recovered, and an implementation SHOULD create new identities with 24 words. Every key below is `HKDF-SHA-384(ikm = seed, salt = empty, info, L)`:
+
+| Key | `info` | Output |
+|---|---|---|
+| ML-DSA-87 identity key | `pal3-cnsa2-mldsa87-v1` | 32-byte seed for FIPS 204 `ML-DSA.KeyGen_internal` |
+| ML-KEM-1024 signaling key | `pal3-cnsa2-mlkem1024-v1` | 64-byte seed `d \|\| z` for FIPS 203 `ML-KEM.KeyGen_internal` |
+| Identity beacon key (§4) | `pal3-cnsa2-beacon-v1` | 32 bytes |
+
+**Device keys.** A device certificate (A.1) is signed with the identity ML-DSA-87 key and carries the device ML-DSA-87 key and, in tag `0xC010`, the device ML-KEM-1024 encryption key (§11.4). Device keys are random, never derived from the phrase. Vectors: `pal3-v0.5-vectors.json` (`identityDigest`, `phraseKeys`).
 
 ---
 
@@ -327,27 +375,27 @@ A pin is `identity_digest = SHA-384("pal3-identity-v1" || ed25519_pk || mldsa65_
 
 Sealing only to a static signaling key gives no forward secrecy: if that key is stolen later, every recorded `SEALED_HELLO` and signaling blob opens, and with them the candidate addresses and the record of who contacted whom. A device therefore publishes short-lived signed prekeys and keeps the static key as a fallback.
 
-- **Prekey.** An X25519 key pair and an ML-KEM-768 key pair. The public part is the TLV `0x0001 x25519_pk (32 B)`, `0x0002 mlkem_ek (1,184 B)`, `0x0003 created_at_ms (u64be)`, `0x0004 expires_at_ms (u64be)`. `prekey_id = SHA-384(public TLV)[0..8]`.
-- **Signed form.** A PAL-CBOR map `{ pub, sigEd25519, sigMldsa65 }`, where `pub` is the public TLV and both signatures are made by the device keys, verified strict-AND (D3), over `"pal3-prekey-v1" || SHA-384(pub)` with the ML-DSA context `pal3-prekey-v1`. A signed prekey is at most 16 KiB.
-- **Lifetime.** A device creates a new prekey every 7 days. A prekey is valid for at most 14 days: a verifier rejects a prekey whose lifetime exceeds 14 days, that was created more than 5 minutes in the future, or that has expired. A device erases the secret keys of an expired prekey. A sender does not use a cached prekey in the last hour of its validity, so that it cannot expire while a message is in flight.
+- **Prekey.** An ML-KEM-1024 key pair. The public part is the TLV `0x0002 mlkem_ek (1,568 B)`, `0x0003 created_at_ms (u64be)`, `0x0004 expires_at_ms (u64be)`; tag `0x0001` is not used and MUST be rejected. `prekey_id = SHA-384(public TLV)[0..8]`. The encapsulation key MUST pass the FIPS 203 modulus check (§11.2 item 7).
+- **Signed form.** A PAL-CBOR map `{ pub, sigMldsa87 }`, where `pub` is the public TLV and the signature is made by the device ML-DSA-87 key over `"pal3-prekey-v1" || SHA-384(pub)` with the context `pal3-prekey-v1`. A signed prekey is at most 16 KiB (about 6.3 KB in practice).
+- **Lifetime.** A verifier checks, in this order: the TLV form and lengths (`E_PAL3_PREKEY_INVALID`), the modulus check of `mlkem_ek` (`E_PAL3_KEM_INVALID_KEY`), the signature (`E_PAL3_PREKEY_INVALID`), the lifetime and creation time (`E_PAL3_PREKEY_INVALID`), then expiry (`E_PAL3_PREKEY_EXPIRED`). A device creates a new prekey every 7 days. A prekey is valid for at most 14 days: a verifier rejects a prekey whose lifetime exceeds 14 days, that was created more than 5 minutes in the future, or that has expired. A device erases the secret keys of an expired prekey. A sender does not use a cached prekey in the last hour of its validity, so that it cannot expire while a message is in flight.
 - **Distribution.** The core operation `signaling.prekey` (§7.1) is available to authenticated peers only and returns the device's newest signed prekey, or fails with `E_PAL3_UNSUPPORTED_OP` when the device has none. A sender verifies the prekey against the device certificate of the session and caches it per device.
-- **Use.** A sender seals a `SEALED_HELLO` (§5.1) or a signaling blob to the prekey in place of the static signaling key, with the same key derivation, and names the prekey with its `prekey_id`. The responder looks the prekey up by id and rejects an unknown or expired id. Sealing without a prekey is byte-identical to Draft 0.6.4.
+- **Use.** A sender seals a `SEALED_HELLO` (§5.1) or a signaling blob to the prekey in place of the static signaling key, with the same sealed box (§15.4), and names the prekey with its `prekey_id`. The responder looks the prekey up by id and rejects an unknown or expired id. Vector: `pal3-v0.6-prekey-vectors.json`.
 
-## 5. Session Handshake (1-RTT, Identity-Protected Hybrid SIGMA-I)
+## 5. Session Handshake (1-RTT, Identity-Protected SIGMA-I)
 
 ### 5.1 Wire Messages (on `pal3/ctl`, Deterministic Binary TLV)
 
 ```
 HELLO   I→R (clear):  version_list, suite_list, nonce_I (32B), cookie (0|48B),
-                      x25519_eph_I (32B), mlkem_ek_I (1184B), capabilities_I, [extensions]
-ACCEPT  R→I (clear):  version (u16), suite (u16), nonce_R (32B), x25519_eph_R (32B), mlkem_ct (1088B),
-                      encrypted_identity_R = ChaCha20-Poly1305(k_id, nonce = 0^12, aad = th_hs,
+                      mlkem_ek_I (1568B), capabilities_I, [extensions]
+ACCEPT  R→I (clear):  version (u16), suite (u16), nonce_R (32B), mlkem_ct (1568B),
+                      encrypted_identity_R = AES-256-GCM(k_id, nonce = 0^12, aad = th_hs,
                           TLV{ device_cert_R, capabilities_R, revocation_version_R (u64), [extensions],
-                               sig_ed25519_R (64B), sig_mldsa65_R (3309B) })
+                               sig_mldsa87_R (4627B) })
         sig_R signs "pal3-hs-v2-responder" || SHA-384(HELLO || ACCEPT_clear || identity_body_R)
 FINISH  I→R (first encrypted record on pal3/ctl, epoch 0, seq 0, type CTRL):
                       device_cert_I, revocation_version_I (u64), expected_id_R (0|48B identity digest),
-                      [extensions], sig_ed25519_I, sig_mldsa65_I
+                      [extensions], sig_mldsa87_I (4627B)
         sig_I signs "pal3-hs-v2-initiator" || SHA-384(HELLO || ACCEPT || finish_body_I)
 READY   R→I (first encrypted record R→I on pal3/ctl): CTRL{op: "ready"}
 ```
@@ -356,44 +404,35 @@ READY   R→I (first encrypted record R→I on pal3/ctl): CTRL{op: "ready"}
 - `suite_list` lists the initiator's suites in preference order. The responder selects the first entry it supports and echoes it in ACCEPT `suite`. If no entry is supported, it aborts with `E_PAL3_DOWNGRADE`.
 - The initiator MUST abort with `E_PAL3_DOWNGRADE` if ACCEPT names a suite it did not offer.
 - Both signatures cover HELLO, so a stripped or reordered `suite_list` breaks authentication.
-- Every suite in the registry is hybrid (A.6). No negotiation outcome can produce a classical-only session.
+- The registry holds one suite, `0x0004` (A.6). An initiator offers `suite_list = [0x0004]`; a responder that finds no `0x0004` aborts with `E_PAL3_DOWNGRADE`. The withdrawn and unassigned identifiers are never supported, even if an implementation is configured with them, so a `suite_list` that holds only them also ends with `E_PAL3_DOWNGRADE`. No negotiation outcome can produce a session outside suite `0x0004`.
 
 **Capability `c2-key-update`.** A peer advertises it by default. It takes effect only when both peers list it, and only on carrier C2: the C2 packet keys then rotate with every record-layer rekey (§3.2, §5.3).
 
-Here `ACCEPT_clear` is the TLV of tags `0x0001..0x0006` of ACCEPT, `identity_body_R` is the encrypted identity TLV without its signature tags, and `finish_body_I` is the FINISH TLV without its signature tags.
+In every transcript hash, `HELLO` and `ACCEPT` are the TLV payloads of those records, without the 20-byte record header (§6.1). Here `ACCEPT_clear` is the TLV of the tags below `0x000B` of ACCEPT (`0x0001`, `0x0002`, `0x0003`, `0x0006` and, when resumed, `0x0007`), `identity_body_R` is the encrypted identity TLV without its signature tags, and `finish_body_I` is the FINISH TLV without its signature tags.
 
 **Identity protection.**
 - A passive observer learns neither identity.
 - The initiator reveals its identity only after it has authenticated the responder, so its identity is protected even against an active attacker.
 - The responder reveals its identity to any initiator that completes the KEM. This is the same exposure as TLS 1.3 and Noise XX, and responders that need more SHOULD accept only `SEALED_HELLO` from known contacts.
-- `SEALED_HELLO` (type `0x04`) hybrid-seals the HELLO to the responder's signaling keys, so it travels opaquely through relays. Its payload is the TLV `0x0001 eph_x25519_pk (32 B)`, `0x0002 mlkem_ct (1,088 B)`, `0x0003 ciphertext` (the HELLO and a 16-byte tag), and optionally `0x0004 prekey_id (8 B)`. The responder resolves the recipient keys by `prekey_id` when tag `0x0004` is present (§4.5) and uses the static signaling keys otherwise. A responder that accepts only known contacts and holds signaling keys SHOULD refuse a plain `HELLO` and accept only `SEALED_HELLO`.
-- **`SEALED_HELLO` construction.** The initiator generates a fresh X25519 key pair (`eph_x25519_pk`) and encapsulates to the recipient's ML-KEM-768 key, giving `mlkem_ct` and `ss_pq`. The recipient keys are the prekey named by tag `0x0004`, or the static signaling keys when the tag is absent. Then:
-  1. `ss_x = X25519(eph_sk, recipient_x25519_pk)`. An all-zero result MUST be rejected.
-  2. `kem_context = eph_x25519_pk || recipient_x25519_pk || SHA-384(recipient_mlkem_ek) || SHA-384(mlkem_ct)` (160 bytes).
-  3. `ikm = ss_x || ss_pq || kem_context` (224 bytes).
-  4. `key || nonce = HKDF-SHA-384(salt = empty, ikm, info = "pal3-sealed-hello-v1", 44 bytes)`, where an empty salt means a string of 48 zero bytes (RFC 5869). `key` is the first 32 bytes and `nonce` the last 12.
-  5. `ciphertext = ChaCha20-Poly1305-IETF(key, nonce, aad = eph_x25519_pk || SHA-384(mlkem_ct), plaintext = HELLO record)`, followed by the 16-byte tag. Tag `0x0003` carries it.
-  The key and nonce are used once, because `eph_x25519_pk` and `mlkem_ct` are fresh for every message. A recipient that cannot open the record, or that does not hold the named prekey, drops it (`E_PAL3_HANDSHAKE_AUTH_FAILED`, `E_PAL3_HANDSHAKE_INVALID`). All intermediate secrets MUST be zeroized after use. The vectors are in `test-vectors/v3/pal3-v0.6-sealed-hello-vectors.json`.
+- `SEALED_HELLO` (type `0x04`) seals the HELLO to the responder's ML-KEM-1024 signaling key, so it travels opaquely through relays. Its payload is the TLV `0x0002 mlkem_ct (1,568 B)`, `0x0003 ciphertext` (the HELLO and a 16-byte tag), and optionally `0x0004 prekey_id (8 B)`. Tag `0x0001` is not used and MUST be rejected (`E_PAL3_HANDSHAKE_INVALID`). The responder resolves the recipient key by `prekey_id` when tag `0x0004` is present (§4.5) and uses the static signaling key otherwise. A responder that accepts only known contacts and holds a signaling key SHOULD refuse a plain `HELLO` and accept only `SEALED_HELLO`.
+- **`SEALED_HELLO` construction.** The initiator computes the sealed box v2 (§15.4) of the HELLO record to the recipient key `ek` (the prekey named by tag `0x0004`, or the static signaling key) with `aad = ascii("pal3-sealed-hello-v2")`. Its first 1,568 bytes, the ML-KEM-1024 ciphertext, are tag `0x0002`, and the rest (the AES-256-GCM ciphertext and tag) is tag `0x0003`. The responder decapsulates, derives the key as in §15.4 with the `ek` it resolved, and opens tag `0x0003` with the same AAD. The key is used once, because `mlkem_ct` is fresh for every message. A recipient that cannot open the record, or that does not hold the named prekey, drops it (`E_PAL3_HANDSHAKE_AUTH_FAILED`, `E_PAL3_HANDSHAKE_INVALID`). All intermediate secrets MUST be zeroized after use. The vectors are in `test-vectors/v3/pal3-v0.6-sealed-hello-vectors.json`.
 
 ### 5.2 Cryptographic Rules & Key Schedule
-- **Strict-AND hybrid signatures:** Both `Ed25519` and `ML-DSA-65` (FIPS 204 context `"pal3-hs-v2"`) MUST verify, or the handshake aborts.
-- **Device certificate:** Certifies the device Ed25519 and ML-DSA keys under the identity keys over `"pal3-devcert-v1" || SHA-384(cert_body)`, with FIPS 204 context `"pal3-devcert-v1"`. Self-bound single-device identities MAY use `flags = 0x01` (no duplicate device keys). The issue and expiry times are verified against the local clock, with ±5 min skew allowed for issue.
-- **Key schedule (suite `0x0001`):**
-  1. `ss_x = X25519(eph_sk, peer_eph_pk)`. An all-zero result MUST be rejected.
-  2. `ss_pq = ML-KEM-768.Decaps(dk_I, mlkem_ct)` on the initiator, or `Encaps(ek_I)` on the responder.
-  3. `kem_context = x25519_eph_I || x25519_eph_R || SHA-384(mlkem_ek_I) || SHA-384(mlkem_ct)` (160 bytes).
-  4. `ikm = ss_x || ss_pq || kem_context` (224 bytes).
-  5. `th_hs = SHA-384(HELLO || ACCEPT_clear)`, then `prk_hs = HKDF-Extract(salt = th_hs, ikm)`.
-  6. `k_id = HKDF-Expand(prk_hs, "pal3-hs-id-v2", 32)`.
-  7. `th = SHA-384(HELLO || ACCEPT)`, then `prk_0 = HKDF-Extract(salt = th, ikm = prk_hs)`.
-  8. For each channel `ch_id` (0–3) and direction `dir` (`"i2r"` or `"r2i"`):
+- **Signatures:** `sig_R` and `sig_I` are ML-DSA-87 with context `"pal3-hs-v2"`, made by the device key of the signer's certificate (the identity key for a self-certified certificate). Each MUST verify, or the handshake aborts. The responder signs with hedged randomness (FIPS 204 default).
+- **Device certificate:** Certifies the device ML-DSA-87 key under the identity ML-DSA-87 key over `"pal3-devcert-v1" || SHA-384(cert_body)`, with context `"pal3-devcert-v1"`. Self-bound single-device identities MAY use `flags = 0x01` (no duplicate device key). The issue and expiry times are verified against the local clock, with ±5 min skew allowed for issue.
+- **Key schedule (suite `0x0004`):**
+  1. The initiator generates a fresh ML-KEM-1024 key pair and sends `mlkem_ek_I`. The responder checks it (FIPS 203 modulus check, §11.2 item 7), computes `(mlkem_ct, mlkem_ss) = ML-KEM-1024.Encaps(mlkem_ek_I)` and sends `mlkem_ct`. The initiator computes `mlkem_ss = ML-KEM-1024.Decaps(dk_I, mlkem_ct)` (32 bytes).
+  2. `th_hs = SHA-384(HELLO || ACCEPT_clear)`, which covers `mlkem_ek_I` and `mlkem_ct`. Then `prk_hs = HKDF-Extract(salt = th_hs, ikm = mlkem_ss)`.
+  3. `k_id = HKDF-Expand(prk_hs, "pal3-hs-id-v2", 32)`.
+  4. `th = SHA-384(HELLO || ACCEPT)`, then `prk_0 = HKDF-Extract(salt = th, ikm = prk_hs)`.
+  5. For each channel `ch_id` (0–3) and direction `dir` (`"i2r"` or `"r2i"`):
      - `key = HKDF-Expand(prk_e, "pal3-k-v1" || u16be(e) || u8(ch_id) || dir, 32)`
      - `salt = HKDF-Expand(prk_e, "pal3-s-v1" || u16be(e) || u8(ch_id) || dir, 4)`
-  9. `exporter_secret_e = HKDF-Expand(prk_e, "pal3-exp-v1" || u16be(e), 32)`.
+  6. `exporter_secret_e = HKDF-Expand(prk_e, "pal3-exp-v1" || u16be(e), 32)`.
 
   `HKDF-Expand` is applied directly to the PRK, with no second Extract. All intermediate secrets MUST be zeroized after use.
 
-- **Handshake SAS.** After a handshake, both sides can show a short authentication string for first-contact verification, derived from `exporter_secret_0` (step 9, epoch 0):
+- **Handshake SAS.** After a handshake, both sides can show a short authentication string for first-contact verification, derived from `exporter_secret_0` (step 6, epoch 0):
   1. `okm = HKDF-SHA-384(salt = "pal3-handshake-sas-v1", ikm = exporter_secret_0, info = "sas", 16 bytes)`.
   2. `digits` is `u64be(okm[0..8]) mod 10^8` written as 8 decimal digits with leading zeros.
   3. Word `i` (0 to 3) is `wordlist[okm[8 + i] & 0x3f]`. The phrase is the four words joined by `-`.
@@ -406,7 +445,7 @@ Here `ACCEPT_clear` is the TLV of tags `0x0001..0x0006` of ACCEPT, `identity_bod
   - 40 to 47: `jasper`, `juniper`, `kestrel`, `lagoon`, `lantern`, `laurel`, `legend`, `lotus`
   - 48 to 55: `magnet`, `maple`, `marble`, `meadow`, `mercury`, `meteor`, `mirage`, `monarch`
   - 56 to 63: `nebula`, `nectar`, `nimbus`, `nomad`, `obsidian`, `ocean`, `olive`, `onyx`
-  Two people compare the digits or the phrase out of band. The SAS is bound to the session keys, so a machine in the middle that holds two sessions shows two different codes. The code is a display value: it MUST NOT be used as a key or an identifier. Vectors: `pal3-v0.6-sas-vectors.json`, `handshakeSas`.
+  An `exporter_secret_0` that is not 32 bytes is refused (`E_PAL3_HANDSHAKE_INVALID`). Two people compare the digits or the phrase out of band. The SAS is bound to the session keys, so a machine in the middle that holds two sessions shows two different codes. The code is a display value: it MUST NOT be used as a key or an identifier. Vectors: `pal3-v0.6-sas-vectors.json`, `handshakeSas`.
 
 ### 5.3 Rekey (`REKEY`)
 **Triggers.**
@@ -416,8 +455,8 @@ Here `ACCEPT_clear` is the TLV of tags `0x0001..0x0006` of ACCEPT, `identity_bod
 **Who may trigger.** Only application records may trigger an automatic rekey. A pending exchange that gets no answer is abandoned after 30 s.
 
 **Exchange.**
-- The exchange is `rekey_init{epoch, x25519_eph, mlkem_ek}` / `rekey_resp{epoch, x25519_eph, mlkem_ct}` on `pal3/ctl`.
-- It derives `prk_{e+1} = HKDF-Extract(salt = exporter_secret_e, ikm = ss_x' || ss_pq' || kem_context')`.
+- The exchange is `rekey_init{epoch, mlkem_ek}` / `rekey_resp{epoch, mlkem_ct}` on `pal3/ctl`, with a fresh ML-KEM-1024 key pair of the rekey initiator (1,568-byte `mlkem_ek`, checked as in §5.2 step 1; 1,568-byte `mlkem_ct`).
+- It derives `prk_{e+1} = HKDF-Extract(salt = exporter_secret_e, ikm = mlkem_ss' || kem_context')`, where `kem_context' = SHA-384(mlkem_ek') || SHA-384(mlkem_ct')` (96 bytes), so `ikm` is 128 bytes. No transcript covers the rekey keys, so `kem_context'` binds them. Vectors: `pal3-v0.6-rekey-vectors.json`.
 - **Limits.** A responder accepts at most 16 peer-initiated rekeys in any 60-second window; it checks the limit before any key generation, and the 17th closes the session (`E_PAL3_REKEY_RATE`). Only rekeys initiated by the peer count. The key epoch is a u16. A receiver checks the epoch first: a `rekey_init` whose epoch is not `current + 1` closes the session with `E_PAL3_INVALID_EPOCH`. A sequential `rekey_init` whose epoch would exceed 65,535 closes the session with `E_PAL3_EPOCH_EXHAUSTED`, and a side that has reached epoch 65,535 closes the session with the same code instead of sending a further `rekey_init`. The window is measured as the reference does (`REKEY_MAX_PEER_INITS_PER_WINDOW` = 16, `REKEY_PEER_INIT_WINDOW_MS` = 60,000): when a `rekey_init` arrives, earlier inits that arrived at most 60,000 ms before it, including one exactly 60,000 ms before, still count, and the init is refused when 16 of them are already counted. An init exactly at the window edge therefore counts; one more than 60,000 ms old does not. At 1 Gbit/s and the 32 GiB trigger the epoch space lasts about 200 days; a peer then reconnects.
 - A rekey is authenticated by the current session keys only. It restores secrecy against an attacker who obtained keys and then only observes, but not against one who stays active.
 
@@ -431,12 +470,12 @@ Here `ACCEPT_clear` is the TLV of tags `0x0001..0x0006` of ACCEPT, `identity_bod
 
 ### 5.4 Address Validation & DoS Shield
 1. **Stateless cookies (mandatory for non-loopback sources).**
-   - The cookie is `cookie = HMAC-SHA-384(secret_epoch, "pal3-cookie-v1:" || ip || ":" || port || ":" || conn_id || ":" || floor(unix_ms / 60000) || ":" || pow_bits)[0..14] || u8(pow_bits)`. It is carried in a 28-byte `PKT_COOKIE_CHALLENGE` (`0x06`) and echoed in the client's next INITIAL packets.
+   - The cookie is `cookie = HMAC-SHA-384(secret_epoch, "pal3-cookie-v1:" || ip || ":" || port || ":" || conn_id || ":" || floor(unix_ms / 60000) || ":" || pow_bits)[0..15] || u8(pow_bits)` (the first 15 bytes of the HMAC and the difficulty byte, 16 bytes). It is carried in a 28-byte `PKT_COOKIE_CHALLENGE` (`0x06`) and echoed in the client's next INITIAL packets.
    - The difficulty is authenticated inside the cookie, so the server verifies the puzzle at exactly the difficulty it issued.
    - `secret_epoch` rotates every 2 minutes. The previous epoch is accepted.
    - Cookies are single-use per `(port, conn_id)`.
    - No session state or post-quantum operation is performed for an unvalidated source.
-   - **Handshake budget.** After cookie validation and the capacity check, a responder counts handshakes per source prefix (IPv4 /24, IPv6 /48). The default budget is 30 handshakes per minute per prefix, and 0 disables it. A `HELLO` over budget is dropped silently and is not a violation. A `SEALED_HELLO` that opens under the responder's signaling keys is exempt, so known contacts are served first under load. The budget exists because a responder spends an ML-KEM encapsulation and an ML-DSA signature on every source that returns a valid cookie.
+   - **Handshake budget.** After cookie validation and the capacity check, a responder counts handshakes per source prefix (IPv4 /24, IPv6 /48). The default budget is 30 handshakes per minute per prefix, and 0 disables it. A `HELLO` over budget is dropped silently and is not a violation. A `SEALED_HELLO` that opens under the responder's signaling keys is exempt, so known contacts are served first under load. The budget exists because a responder spends an ML-KEM-1024 encapsulation and an ML-DSA-87 signature on every source that returns a valid cookie.
    - The HELLO-level `COOKIE_REQ` (`0x03`, 48-byte cookie over `SHA-384(HELLO without cookie)`) is an equivalent stateless retry for carriers without a pre-handshake packet exchange, such as C1.
    - **Address token.** After every completed handshake, the responder sends the initiator an address token in the `ticket` record (`CTRL{op: "resumption_ticket", ticket, addressToken}`). On its next connection to the same responder the initiator MAY present the token in the cookie slot of its first INITIAL packets instead of a cookie, which saves the cookie round trip. The token proves return-routability of the address, as a cookie does, so it does not weaken the rule above; it is not a way to skip it.
      - Format: 16 bytes, `token = HMAC-SHA-384(token_key, "pal3-addrtoken-v1:" || ip || ":" || bucket || ":" || nonce)[0..11] || nonce (4 bytes) || 0x80`, where `ip` is the normalised source address, `bucket = floor(unix_ms / 21,600,000)` (6 hours) and `nonce` is 4 random bytes. The last byte `0x80` is a value no cookie can have, because the last byte of a cookie is `pow_bits` (at most 16).
@@ -465,20 +504,21 @@ Here `ACCEPT_clear` is the TLV of tags `0x0001..0x0006` of ACCEPT, `identity_bod
 ### 5.5 PSK Resumption
 After a full handshake, the responder MAY issue a `ticket` on `pal3/ctl`:
 ```
-ticket = nonce (12) || AEAD(ticket_key, aad = "pal3-ticket-v1",
+ticket = nonce (12) || AES-256-GCM(ticket_key, nonce, aad = "pal3-ticket-v1",
                             TLV{ 0x0001 resumption_secret (32B), 0x0003 issued_at (u64be ms), 0x0004 expires_at (u64be ms),
                                  0x0005 certificate hash (48B), 0x0006 resumption_count (u8) })
 certificate hash = SHA-384(the initiator's full `device_cert`, A.1)
 resumption_secret = HKDF-Expand(prk_0, "pal3-res-v1", 32)
 ```
+- `nonce` is 12 random bytes. `ticket_key` is a 32-byte responder secret that seals at most 2^32 tickets before it rotates (it rotates every 24 hours, below).
 - The ticket carries the SHA-384 hash of the initiator's certificate, not the certificate. The responder keeps the full certificates of initiators that completed a full handshake in a bounded cache keyed by that hash (at most 4096 entries, least recently used evicted first, each held for 24 hours from the full handshake). A ticket whose certificate is not in the cache is ignored, and the responder completes a full handshake.
 - `expires_at` is at most 24 hours after `issued_at`, whatever lifetime the issuer asks for.
 - The plaintext holds exactly the tags `0x0001`, `0x0003`, `0x0004`, `0x0005` and `0x0006`, with lengths 32, 8, 8, 48 and 1 bytes. A responder MUST ignore (and complete a full handshake for) a ticket with another tag set, with a certificate instead of its hash, without a count, or whose `expires_at` is not after `issued_at` or is more than 24 hours after it. The cap is checked when a ticket is opened, not only when it is issued.
 - `resumption_count` is 0 in a ticket issued after a full handshake. A ticket issued after a resumed handshake carries the count of the ticket that was used, plus one. A responder MUST ignore a ticket whose count is 7 or more and complete a full handshake, so at most 7 consecutive resumptions follow one full handshake.
-A resuming initiator sends a `HELLO` carrying `psk_ticket` (tag `0x0009`) and `psk_binder` (tag `0x000A`), with fresh `x25519_eph_I` and `mlkem_ek_I`. `psk_binder` is `HMAC-SHA-384(HKDF-Expand(resumption_secret, "pal3-binder-v1", 32), SHA-384(HELLO without binder))`.
+A resuming initiator sends a `HELLO` carrying `psk_ticket` (tag `0x0009`) and `psk_binder` (tag `0x000A`), with a fresh `mlkem_ek_I`. `psk_binder` is `HMAC-SHA-384(HKDF-Expand(resumption_secret, "pal3-binder-v1", 32), SHA-384(HELLO without binder))`.
 
 On a valid binder for an unexpired, unused ticket, the responder answers with a resumed ACCEPT. It carries `psk_accepted` (tag `0x0007`, u8 `1`) in the clear part and no certificate or signatures. Any other ticket is ignored, and the responder completes a full handshake from the same HELLO. The resumed schedule uses:
-- `prk_hs = HKDF-Extract(salt = th_hs, ikm = ikm || resumption_secret)`, where `th_hs` covers ACCEPT_clear including `psk_accepted`.
+- `prk_hs = HKDF-Extract(salt = th_hs, ikm = mlkem_ss || resumption_secret)`, where `th_hs` covers ACCEPT_clear including `psk_accepted`.
 - `encrypted_identity_R` carries `capabilities_R`, `revocation_version_R` and `confirm` (tag `0x0004`) `= HMAC(k_id, th_hs)`.
 - FINISH carries `revocation_version_I` and `finished` (tag `0x0004`) `= HMAC(HKDF-Expand(prk_hs, "pal3-res-fin-v1", 32), SHA-384(HELLO || ACCEPT))`, with no certificate or signatures.
 - Each side uses the peer certificate from the original session: the initiator keeps it, and the responder looks it up by the hash in the ticket. The certificate is re-checked for expiry.
@@ -487,9 +527,9 @@ On a valid binder for an unexpired, unused ticket, the responder answers with a 
 - A resumed handshake has no signatures. The ticket key and the resumption secret are therefore as sensitive as a device signing key for the ticket lifetime.
 
 **Properties.**
-- Fresh hybrid KEM shares keep forward secrecy and post-quantum confidentiality.
+- A fresh ML-KEM-1024 exchange keeps forward secrecy and post-quantum confidentiality.
 - Resumption remains visible to an observer: the `HELLO` carries `psk_ticket` and `psk_binder`, and the clear `ACCEPT` carries `psk_accepted`. Hashing the certificate in the ticket and counting resumptions do not hide that a resumption happened.
-- Authentication carries over from the original hybrid-signed session.
+- Authentication carries over from the original signed session.
 - There is no 0-RTT data, so a replayed HELLO cannot produce a usable session. Data keyed only by `resumption_secret` would have no forward secrecy: a leaked ticket key or resumption secret would expose every recorded payload. Implementations MUST NOT add early data, including as an extension.
 - Tickets are single-use. A responder that issues tickets MUST keep a bounded used-ticket cache until expiry, and MUST NOT accept tickets without one.
 
@@ -513,11 +553,11 @@ On a valid binder for an unexpired, unused ticket, the responder answers with a 
 +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
 |                   ciphertext (payload_length bytes)          ...
 +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-|                        poly1305_tag (16 bytes)                |
+|                        gcm_tag (16 bytes)                     |
 +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
 ```
-- **AAD:** The 20-byte header. **AEAD:** ChaCha20-Poly1305 (RFC 8439).
-- **Nonce:** `salt (4) || u64be(channel_seq)`. Keys and salts are distinct per (epoch, channel, direction).
+- **AAD:** The 20-byte header. **AEAD:** AES-256-GCM.
+- **Nonce:** `salt (4) || u64be(channel_seq)`. Keys and salts are distinct per (epoch, channel, direction), and `channel_seq` never repeats within an epoch, so a nonce never repeats under a key. The rekey limits of §5.3 (at most 64 GiB per epoch) keep each key well within the AES-GCM usage bounds.
 - **Strict monotonicity:** `channel_seq` MUST equal the expected value before any decryption or state change. Any gap or repeat aborts the session. Carriers are reliable and ordered, and C2 drops unauthenticated packets below this layer.
 - **Bounds:** `MAX_DATA_PAYLOAD = MAX_CONTROL_PAYLOAD = 65,536` bytes and `MAX_HANDSHAKE_WIRE = 32,768` bytes. Lengths are checked before allocation.
 - **Types:**
@@ -542,6 +582,23 @@ This capability lets a sender omit the record AEAD on bulk data when the path is
 - With this mode, bulk data is protected only by the C2 packet keys. When `c2-key-update` is negotiated, which this mode requires, those keys rotate with every session rekey (§5.3). Keys of an earlier epoch are erased after the retirement window in §3.2, so a later compromise of the current keys does not expose bulk data that was sent under erased keys. Bulk data sent between two rekeys shares one set of packet keys, so the rekey triggers of §5.3 bound the amount.
 - The mode MUST NOT be used on carrier C1 or on any relayed path.
 
+### 6.3 Application Frames (`FRAME`, capability `frame.v1`)
+
+An application that keeps its own message kinds and sends payloads larger than one record uses `FRAME` records, so that fragmentation is a protocol rule and not application framing. A frame is a kind (`u8`, chosen by the application and opaque to the protocol), a stream identifier (`stream_id`, `u32`, chosen by the application) and a payload of 0 to `MAX_FRAME_PAYLOAD = 1,048,576` bytes. Both peers MUST have advertised `frame.v1` (§A.6) before either sends a `FRAME` record; it is optional and not advertised by default.
+
+- **Record:** type `0x1E FRAME`, AES-256-GCM with the header, nonce, epoch and `channel_seq` rules of §6.1 and the rekey limits of §5.3. A `FRAME` record MUST NOT carry `FLAG_PLAINTEXT`. `FRAME` records MAY be used on channels 0 to 3 (§6.1); a peer that does not implement the type closes the session (`E_PAL3_INVALID_RECORD_TYPE`).
+- **Header flags:** bit `0x01` `CONT` marks a continuation record. Every other bit MUST be zero, and a receiver that sees one closes the session (`E_PAL3_FRAME_INVALID`). `0x80` is `FLAG_PLAINTEXT` (§6.2) and is never allowed on a `FRAME` record (`E_PAL3_PLAINTEXT_FORBIDDEN`).
+- **First record** (`CONT` clear): the plaintext is `kind (u8) || total_length (u32be) || data`. `total_length` is the payload length of the whole frame. `data` is the first `min(total_length, 65,531)` bytes of the payload.
+- **Continuation records** (`CONT` set): the plaintext is the next `min(65,536, remaining)` payload bytes, with `stream_id` equal to that of the first record.
+- **Canonical split:** every record except the last of a frame carries the maximum (65,536 plaintext bytes), so a payload has exactly one encoding. A payload of up to 65,531 bytes is one record, a 256 KiB Merkle block is five. The sender emits the records of a frame in order. Records of different streams MAY be interleaved by a sender that seals them one at a time; `channel_seq` is shared by all of them and a receiver reassembles each stream on its own. An implementation that seals a whole frame at once sends its records in that order.
+- **Receiver:** it keeps at most one open frame per `stream_id` and at most `MAX_OPEN_FRAMES = 8` open frames per channel, so it never buffers more than 8 MiB. A frame of one record is delivered at once and is not an open frame. It checks `total_length` against `MAX_FRAME_PAYLOAD` (a local limit MAY be lower, never higher) before it allocates, and it checks every record's length against the canonical split. It delivers `(kind, stream_id, payload)` when the last record arrives.
+- **Idle frames:** a receiver SHOULD close the session (`E_PAL3_FRAME_IDLE`) when an open frame has received no record for 30 seconds, so that a peer cannot hold the reassembly buffers indefinitely. A receiver MAY allocate the buffer of a frame as its data arrives. Open frames stay open across a rekey (§5.3); the epoch is authenticated per record.
+- **Order of checks (the session closes at the first that fails):** (1) unknown flag bits; (2) for a first record, a frame already open on the stream, then a plaintext shorter than 5 bytes, then `total_length` above the limit, then a data length that is not canonical, then a ninth open frame; (3) for a continuation, no open frame, then a length that is not canonical.
+- **Errors (the session closes):** `E_PAL3_FRAME_TOO_LARGE` for a `total_length` above the limit; `E_PAL3_FRAME_LIMIT` for a ninth open frame; `E_PAL3_FRAME_INVALID` for a continuation with no open frame, a first record on a stream that has an open frame, a first record shorter than 5 bytes, unknown flag bits, or a record that is not the canonical length. A lost or repeated record is a `channel_seq` gap and closes the session (`E_PAL3_SEQ_MISMATCH`, §6.1), so a frame is never delivered with a missing part.
+- **Flow control:** `FRAME` records are not part of the credit-controlled operations of §7; the application bounds what it sends.
+
+Vectors: `pal3-v0.7-frame-vectors.json` (record sequences of a 256 KiB and a 1 MiB frame, rejected sequences).
+
 ---
 
 ## 7. Operations & Credit-Controlled Streams
@@ -557,17 +614,17 @@ Request bodies and response results are PAL-CBOR maps (A.3). The machine-readabl
 | Operation | Request | Response | Rules |
 |---|---|---|---|
 | `grant.request` | `resource` (text ≤ 256), `operations` (1–8 permission verbs), optional `note` (≤ 256) | `requestId` (16 B), `status = "pending"` | Any authenticated peer. The node queues at most 8 pending requests per identity and 256 in total (`E_BUSY` beyond), and answers a repeat of the same resource and verbs with the same `requestId`. A request never grants anything. |
-| `grant.issue` | `grant` (signed grant, A.5, ≤ 16 KiB) | `grantId`, `accepted` | The grant MUST verify (`E_PAL3_GRANT_AUTH_FAILED`), MUST be signed by the identity of this session (`E_PAL3_GRANT_ISSUER_MISMATCH`), MUST name this identity or `identity_key ‖ device_id` of this device (`E_PAL3_GRANT_INVALID`), and MUST NOT be expired (`E_PAL3_ACCESS_EXPIRED`). |
+| `grant.issue` | `grant` (signed grant, A.5, ≤ 16 KiB) | `grantId`, `accepted` | The grant MUST verify (`E_PAL3_GRANT_AUTH_FAILED`), MUST be signed by the identity of this session (`E_PAL3_GRANT_ISSUER_MISMATCH`), MUST name this identity (its 48-byte identity digest) or this device (the identity digest followed by its 16-byte `device_id`, 64 bytes) (`E_PAL3_GRANT_INVALID`), and MUST NOT be expired (`E_PAL3_ACCESS_EXPIRED`). |
 | `grant.revoke` | `grantId` (16 B) | `revoked` | Only the identity that issued the grant may revoke it (`E_PAL3_ACCESS_DENIED`). Revocation aborts active streams under the grant immediately (§9). An unknown `grantId` answers `revoked = false`. |
-| `identity.state` | empty | `revocationVersion` (u64), `devices` (≤ 64 of `deviceId`, `name`, `addedAtMs`, `revoked`) | Only the same hybrid identity digest (§4.4) may ask (`E_PAL3_ACCESS_DENIED`). |
-| `rendezvous.forward` | `to` (32 B identity key), `blob` (1–32768 B sealed signaling blob, §4) | `forwarded`, `duplicate` | The introducer (R4) forwards only to a mutual peer (`E_PAL3_ACCESS_DENIED`), never opens the blob, drops a blob it forwarded in the last 5 minutes (`duplicate = true`) and accepts at most 30 forwards per identity per minute (`E_BUSY`). |
+| `identity.state` | empty | `revocationVersion` (u64), `devices` (≤ 64 of `deviceId`, `name`, `addedAtMs`, `revoked`) | Only the same identity digest (§4.4) may ask (`E_PAL3_ACCESS_DENIED`). |
+| `rendezvous.forward` | `to` (48 B identity digest), `blob` (1–32768 B sealed signaling blob, §4) | `forwarded`, `duplicate` | The introducer (R4) forwards only to a mutual peer (`E_PAL3_ACCESS_DENIED`), never opens the blob, drops a blob it forwarded in the last 5 minutes (`duplicate = true`) and accepts at most 30 forwards per identity per minute (`E_BUSY`). |
 | `signaling.prekey` | none | `prekey`: the newest signed signaling prekey of this device (§4.5), at most 16 KiB | Authenticated peers only (`E_PAL3_ACCESS_DENIED` otherwise). `E_PAL3_UNSUPPORTED_OP` when the device publishes no prekey. |
 | `device.revocation.push` | `statement` (base64 text of a `revocation_statement`, A.1, at most 64 KiB) | `ok = true`, `applied` (bool), `version` (decimal text of the stored version) | Pals only. The statement MUST be signed by the identity that is trusted for this session and MUST verify (`E_PAL3_REVOCATION_ISSUER_MISMATCH`, `E_PAL3_REVOCATION_INVALID`). A version lower than or equal to the stored one is not applied (`applied = false`, `version` is the stored one). The table is bounded and answers `E_BUSY` for a new identity when full, and never evicts a statement. |
-| `device.revocation.get` | empty, or `identity` (64 lowercase hexadecimal characters of an Ed25519 identity key) | `ok = true`, `statement` (base64 text, or null when none is held) | Pals only. An empty body returns the responder's own statement. |
+| `device.revocation.get` | empty, or `identity` (96 lowercase hexadecimal characters of an identity digest, §4.4) | `ok = true`, `statement` (base64 text, or null when none is held) | Pals only. An empty body returns the responder's own statement. |
 | `device.list.push` | `list` (base64 text of a `device_list`, 11.4, at most 88 KiB) | `ok = true`, `applied` (bool), `revision` (decimal text of the stored revision) | Pals only, capability `seal.v1`. The sender MUST be the identity that signed the list. The list MUST verify against the identity trusted for this session (`E_PAL3_DEVICE_LIST_ISSUER_MISMATCH`, `E_PAL3_DEVICE_LIST_INVALID`, `E_PAL3_DEVICE_LIST_STALE`, `E_PAL3_DEVICE_LIST_ENCKEY_CHANGED`). A revision lower than or equal to the stored one is not applied. The table is bounded and answers `E_BUSY` for a new identity when full. |
-| `device.list.get` | empty, or `identity` (64 lowercase hexadecimal characters of an Ed25519 identity key) | `ok = true`, `list` (base64 text, or null when none is held) | Pals only, capability `seal.v1`. An empty body returns the responder's own list. The caller verifies the answer as in 11.4 item 6 and does not trust the responder. |
-| `receipt.delivery` | `receiptId` (16 B), `messageId` (≤ 64 B), `deliveredAtMs` (u64), `sigEd25519`, `sigMldsa65` | `accepted`, `duplicate` | The receipt is a hybrid-signed object (A.5, domain and ML-DSA context `pal3-receipt-v1`) over the PAL-CBOR map `{v: 1, receiptId, messageId, deliveredAtMs, recipientEdPk, recipientDsaPk}` with the keys of the session identity. `deliveredAtMs` may be at most 5 minutes in the future (`E_PAL3_INVALID_INPUT`). A bad signature answers `E_PAL3_AUTH_FAILED`. A repeated `receiptId` from the same identity is accepted once. |
-| `swarm.prove`, `swarm.have`, `swarm.leaves`, `swarm.sources`, `live.join`, `live.leave`, `live.rejoin` | see §8.5 and the JSON file (`live.*` name the station with `stationId`) | see the JSON file (`live.join` and `live.rejoin` answer `{ depth, parent: { edPk, dsaPk } }` as in §8.5) | Require `swarm.v1` on both sides (`E_SWARM_NOT_NEGOTIATED`). Every operation except `swarm.prove` needs a proven session (`E_SWARM_PROOF_REQUIRED`). `swarm.leaves` returns at most 1024 leaf hashes per request. `swarm.sources` from a peer with `serve = true` opts that peer into the membership list under its session identity, never one named in the body. |
+| `device.list.get` | empty, or `identity` (96 lowercase hexadecimal characters of an identity digest, §4.4) | `ok = true`, `list` (base64 text, or null when none is held) | Pals only, capability `seal.v1`. An empty body returns the responder's own list. The caller verifies the answer as in 11.4 item 6 and does not trust the responder. |
+| `receipt.delivery` | `receiptId` (16 B), `messageId` (≤ 64 B), `deliveredAtMs` (u64), `sigMldsa87` | `accepted`, `duplicate` | The receipt is a signed object (A.5, domain and ML-DSA-87 context `pal3-receipt-v1`) over the PAL-CBOR map `{v: 1, receiptId, messageId, deliveredAtMs, recipientPk}` with the key of the session identity. `deliveredAtMs` may be at most 5 minutes in the future (`E_PAL3_INVALID_INPUT`). A bad signature answers `E_PAL3_AUTH_FAILED`. A repeated `receiptId` from the same identity is accepted once. |
+| `swarm.prove`, `swarm.have`, `swarm.leaves`, `swarm.sources`, `live.join`, `live.leave`, `live.rejoin` | see §8.5 and the JSON file (`live.*` name the station with `stationId`) | see the JSON file (`live.join` and `live.rejoin` answer `{ depth, parent: { identityDigest } }` as in §8.5) | Require `swarm.v1` on both sides (`E_SWARM_NOT_NEGOTIATED`). Every operation except `swarm.prove` needs a proven session (`E_SWARM_PROOF_REQUIRED`). `swarm.leaves` returns at most 1024 leaf hashes per request. `swarm.sources` from a peer with `serve = true` opts that peer into the membership list under its session identity, never one named in the body. |
 
 - **Extensions:** All other operations (for example `diag.*`, `buddy.relay`, `sign.*`, `msg.deliver`, `drop.offer`) are extension operations (§12), and each is registered with a capability and a permission verb.
 
@@ -587,13 +644,13 @@ Request bodies and response results are PAL-CBOR maps (A.3). The machine-readabl
 Receivers MAY verify at 16 KiB granularity. This is additive: `pal3:s3t` content IDs and leaf hashes are unchanged, and receivers without a `chunkRoot` verify whole blocks as in 8.1.
 - Chunks are 16 KiB; each 256 KiB block has a sub-tree over up to 16 chunk-leaf hashes, giving `blockChunkRoot_i`. `chunkRoot` is a binary Merkle tree over all `blockChunkRoot_i` (unpaired nodes promoted, as in 8.1).
 - SHA-384 with domain bytes `0x10` chunk leaf (`0x10 || u64be(global_chunk_index) || u32be(len) || chunk`), `0x11` chunk node (`0x11 || u8(level) || left || right`), `0x12` block-chunk node (same layout). The empty-file `chunkRoot` is `SHA-384(0x12 || 0x00 || u64be(0))`.
-- `chunkRoot` (48 B) is an optional field of a file entry in the hybrid-signed manifest (8.2), so the publisher signature binds it.
+- `chunkRoot` (48 B) is an optional field of a file entry in the signed manifest (8.2), so the publisher signature binds it.
 - Per block the sender supplies an outboard: the chunk-leaf hashes (up to 16 x 48 B) followed by the inclusion proof of `blockChunkRoot_i` in `chunkRoot` (about 0.2% overhead). The receiver MUST authenticate the outboard against the signed `chunkRoot` before using it, MUST verify each chunk's length, index and hash, and still verifies the completed block against its 8.1 leaf hash.
 
 **Wire form.** Operation `file.outboard` (requires the same read permission as `file.read`): request `{ contentId, blockIndex }`, response `{ outboard }` where `outboard` is the chunk-leaf hashes (`ceil(blockLen / 16 KiB)` x 48 B) followed by the proof siblings of `blockChunkRoot_i` in `chunkRoot` (48 B each; counts are implied by the content size and block index). A sender without an outboard answers `E_PAL3_NO_OUTBOARD` (or `E_PAL3_UNSUPPORTED_OP` if it predates the operation); the receiver then falls back to whole-block verification. A receiver that holds a signed `chunkRoot` fetches the outboards of the requested block range before the `file.read`, rejects the read with `E_PAL3_CHUNK_OUTBOARD_INVALID` if any outboard does not authenticate against `chunkRoot`, and aborts the stream with `E_PAL3_CORRUPT_CHUNK` at the first 16 KiB chunk that fails, before the rest of the block is received.
 
-### 8.2 Hybrid-Signed Manifests, Rollback & Equivocation
-- **Signing:** Manifests are signed by the owner's hybrid identity under context `"pal3-manifest-v1"`. Each carries `revision_counter (u64)` and `author_device_id (48B)`. `author_device_id` is 48 opaque bytes chosen by the authoring device and kept constant for that device. It is not the 16-byte certificate `device_id` (§11.3) and a verifier does not check it against a certificate; it is compared bytewise only to detect equivocation and to order equal counters (below). RECOMMENDED: `SHA-384` of the author device's `device_cert`, so two devices of an identity never share one.
+### 8.2 Signed Manifests, Rollback & Equivocation
+- **Signing:** Manifests are signed by the owner's ML-DSA-87 identity key under context `"pal3-manifest-v1"`. Each carries `revision_counter (u64)` and `author_device_id (48B)`. `author_device_id` is 48 opaque bytes chosen by the authoring device and kept constant for that device. It is not the 16-byte certificate `device_id` (§11.3) and a verifier does not check it against a certificate; it is compared bytewise only to detect equivocation and to order equal counters (below). RECOMMENDED: `SHA-384` of the author device's `device_cert`, so two devices of an identity never share one.
 - **Rollback state:** Receivers MUST persist `(revision_counter, author_device_id, manifest_hash = SHA-384(body))` per share, and verification MUST be given this state, with "none" allowed only for a share seen for the first time.
 - **Revision rules:**
   - A lower counter is a rollback.
@@ -605,7 +662,7 @@ Receivers MAY verify at 16 KiB granularity. This is additive: `pal3:s3t` content
 ### 8.3 Private Encrypted Shares (Encrypt-Then-Merkle)
 - **File key:** `file_key = HKDF(share_key, salt = file_id, info = "pal3-file-key-v1", 32)`.
 - **`file_id` uniqueness:** `file_id` is 16 random bytes and MUST be freshly generated for **every content version**. Block nonces are deterministic per `(file_id, index)`, so reusing a `file_id` for different content reuses nonces. Encrypted manifests MUST give every file entry a unique `file_id`. Receivers SHOULD track `file_id → content root` and reject reuse.
-- **Block encryption:** Plaintext is split into `PRIVATE_PLAIN_BLOCK_BYTES = BLOCK_BYTES − 16` chunks. Chunk `i` is encrypted with `ChaCha20-Poly1305(file_key, nonce = "pal3" || u64be(i), aad = file_id || u64be(i))`, so each full ciphertext block is exactly one Merkle block. The Merkle tree is computed over the ciphertext, which lets holders verify blocks without the key.
+- **Block encryption:** Plaintext is split into `PRIVATE_PLAIN_BLOCK_BYTES = BLOCK_BYTES − 16` chunks. Chunk `i` is encrypted with `AES-256-GCM(file_key, nonce = "pal3" || u64be(i), aad = file_id || u64be(i))`, so each full ciphertext block is exactly one Merkle block. The Merkle tree is computed over the ciphertext, which lets holders verify blocks without the key.
 
 ### 8.4 Swarm, Deduplication, Preview, Upload Queue & PEX
 1. **Swarm pieces:**
@@ -616,10 +673,10 @@ Receivers MAY verify at 16 KiB granularity. This is additive: `pal3:s3t` content
 3. **Preview priority:** Piece 0 and piece N−1 are fetched first for media containers.
 4. **Upload queue:** Requests are ranked by `wait × clamp(credit, 0.5, 10) × priority × (friend ? 5 : 1)`, with reserved friend slots.
 5. **PEX (`pex.exchange`):**
-   - A peer is registered by `peerPk` alone. A peer MUST NOT announce, and a receiver MUST NOT accept or store, a host or port from peer exchange. Third-party entries may add unknown peers; their self-reported High-ID and piece counts MUST be ignored for ranking.
+   - A peer is registered by `peerId` alone. A peer MUST NOT announce, and a receiver MUST NOT accept or store, a host or port from peer exchange. Third-party entries may add unknown peers; their self-reported High-ID and piece counts MUST be ignored for ranking.
    - Tables are bounded with a TTL.
-   - **Wire form:** request `{ rootHash }` (64 hex), response `{ peers: [{ peerPk }] }` with at most 32 entries and no address fields (§14.3); `peerPk` is the peer's 64-hex identity Ed25519 key. Entries learned this way are unverified and attributed to the responding peer.
-   - **Quota and promotion:** a table keeps at most 16 live unverified entries per reporter per swarm (extra reports are dropped). An entry is promoted to verified only after an authenticated session whose identity equals `peerPk` succeeds; an entry is dropped after 2 failed dials, timeouts or identity mismatches.
+   - **Wire form:** request `{ rootHash }` (96 hex), response `{ peers: [{ peerId }] }` with at most 32 entries and no address fields (§14.3); `peerId` is the peer's identity digest (§4.4) as 96 lowercase hexadecimal characters. Entries learned this way are unverified and attributed to the responding peer.
+   - **Quota and promotion:** a table keeps at most 16 live unverified entries per reporter per swarm (extra reports are dropped). An entry is promoted to verified only after an authenticated session whose identity digest equals `peerId` succeeds; an entry is dropped after 2 failed dials, timeouts or identity mismatches.
 
 ### 8.5 Swarm Offloading (`swarm.v1`)
 
@@ -630,14 +687,14 @@ Peers that hold verified pieces of a share MAY serve them to other peers, so the
    - Defaults: a private (encrypted, §8.3) share is `none`; a share readable only by named pals or groups is `pals`; a public link share or a station is `link-holders`. The owner MAY lower the rule; it MUST NOT be wider than who may read the share.
    - The rule in force is the one in the newest manifest revision the seeder verified (§8.2). A peer MUST NOT serve pieces of, announce itself for, or list sources of a `none` share.
 2. **Proof of access.** A non-owner seeder sends no byte of a share to a peer that has not proved access on the same session.
-   - `swarm.pass` (owner → reader): the owner issues a swarm pass only to a peer its §9 rules allow to read the share. The pass is a hybrid-signed object (A.5) bound to the reader's full hybrid handshake identity (both holder public keys), valid for at most 10 minutes (60 s clock skew allowed).
-   - `swarm.prove { shareId, kind, proof }` (requester → seeder): `kind` is `pass` or `ticket`. The seeder verifies the proof against the owner keys in its own verified manifest of that share — never keys supplied by the requester. A pass MUST carry both holder public keys and both MUST equal the session's authenticated handshake keys (§4.4); a pass naming only the Ed25519 key is invalid, because an Ed25519-only identity pin is forbidden. A `pals` share accepts only a pass; a `link-holders` share accepts a pass, or a valid unexpired ticket (§8.6) whose own `redistribution` is `link-holders`. The owner can therefore mint links that do not open the swarm.
+   - `swarm.pass` (owner → reader): the owner issues a swarm pass only to a peer its §9 rules allow to read the share. The pass is a signed object (A.5) bound to the reader's handshake identity (its identity key), valid for at most 10 minutes (60 s clock skew allowed).
+   - `swarm.prove { shareId, kind, proof }` (requester → seeder): `kind` is `pass` or `ticket`. The seeder verifies the proof against the owner keys in its own verified manifest of that share — never keys supplied by the requester. A pass MUST carry the holder identity key and it MUST equal the session's authenticated identity key (§4.4). A `pals` share accepts only a pass; a `link-holders` share accepts a pass, or a valid unexpired ticket (§8.6) whose own `redistribution` is `link-holders`. The owner can therefore mint links that do not open the swarm.
    - A proof is bound to the session until its expiry or the end of the session. When the rule in force narrows, proofs that no longer qualify are dropped.
    - Swarm reads — `swarm.have`, `swarm.leaves`, `swarm.sources` and pieces via `media.stream` with resource `swarm:<shareId>:<contentId>` — without a proven session fail with `E_SWARM_PROOF_REQUIRED`. The owner keeps answering under §9 as before.
-   - A seeder MUST rate-limit `swarm.prove` (at most 8 attempts per session per minute), because each attempt costs a hybrid signature check.
+   - A seeder MUST rate-limit `swarm.prove` (at most 8 attempts per session per minute), because each attempt costs an ML-DSA-87 signature check.
 3. **Swarm membership (`swarm.sources`).**
    - Request `{ shareId, serve }`. `serve: true` announces that the requester serves this share; `serve: false` withdraws at once. Only peers that announced `serve: true` within the last 3 minutes are listed. A peer that only listens or downloads is never listed.
-   - The answer holds at most 16 entries `{ edPk, dsaPk }`, drawn at random from the opted-in peers. It never contains the requester. A table holds at most 256 peers per share (LRU and TTL, §11.2).
+   - The answer holds at most 16 entries `{ identityDigest }` (48 B, §4.4), drawn at random from the opted-in peers. It never contains the requester. A table holds at most 256 peers per share (LRU and TTL, §11.2).
    - A node answers a given (peer, share) at most once every 20 s; earlier requests get `E_BUSY` (item 4). A list therefore cannot be used to enumerate a station's listeners.
    - Answering requires the same authorisation as reading the share: §9 on the owner, a proven session (item 2) on a seeder. The PEX rules of §8.4 apply to the entries.
 4. **Busy signal.**
@@ -646,7 +703,7 @@ Peers that hold verified pieces of a share MAY serve them to other peers, so the
    - Source ranking MUST use only values the requester measured itself: throughput of completed, verified pieces and the session RTT. Self-reported speeds, piece counts and High-ID claims are ignored. A requester SHOULD try the owner or station server only after the peers that have the piece.
 5. **Live relay tree** (`live.join`, `live.leave`, `live.rejoin`, live stations).
    - `live.join { stationId, relay, capacity }`. The root assigns the joiner the shallowest node that opted in to relay (`relay: true`) and has a free slot. A node's fan-out is min(4, its offered `capacity`); the root's fan-out is its own choice. Depth is at most 8.
-   - The join answer names only the joiner's parent `{ edPk, dsaPk }` and its depth. The root MUST NOT return the tree topology or other listeners' identities.
+   - The join answer names only the joiner's parent `{ identityDigest }` and its depth. The root MUST NOT return the tree topology or other listeners' identities.
    - `live.leave`: the root moves the leaver's children, with their subtrees, to the shallowest free relays; a child that does not fit is told to join again later (`E_BUSY`).
    - Failover: a child that receives no chunk from its parent for 3 s sends `live.rejoin { lostParent }`. The root moves the child (and its subtree) under another parent and assigns the lost parent no new children for 30 s. Reports from two distinct children remove the lost parent. A node without a heartbeat for 15 s is removed.
    - A relay that cannot take a child answers it `E_BUSY`; the root then assigns another parent.
@@ -655,13 +712,13 @@ Peers that hold verified pieces of a share MAY serve them to other peers, so the
 
 ### 8.6 Share-Link Tickets
 
-A share link (`pal3://share/<token>`) carries an owner-signed ticket. `token` is the base64url (no padding) PAL-CBOR map `{ body, sigEd25519, sigMldsa65 }`, signed with context `pal3-share-ticket-v1` (A.5), at most 16 KiB. `body` is `{ v: 1, shareId (48B), ownerEdPk (32B), ownerDsaPk (1952B), manifestRoot (48B, or empty), issuedAtMs (u64), expiresAtMs (u64), redistribution }`. A reader verifies both signatures and the expiry, and pins the owner keys from the ticket when it fetches the manifest. An optional `#k=` fragment carries a share key and is never sent on the wire.
+A share link (`pal3://share/<token>`) carries an owner-signed ticket. `token` is the base64url (no padding) PAL-CBOR map `{ body, sigMldsa87 }`, signed with context `pal3-share-ticket-v1` (A.5), at most 16 KiB. `body` is `{ v: 1, shareId (48B), ownerPk (2592B), manifestRoot (48B, or empty), issuedAtMs (u64), expiresAtMs (u64), redistribution }`. A reader verifies the signature and the expiry, and pins the owner key from the ticket when it fetches the manifest. An optional `#k=` fragment carries a share key and is never sent on the wire.
 
 ---
 
 ## 9. Capability Permissions Engine
 
-- **Subjects:** `identity`, `device`, `group`, `link-capability` (bound to the first authenticated claimant), `password` (Argon2id-wrapped share key), `anonymous`.
+- **Subjects:** `identity`, `device`, `group`, `link-capability` (bound to the first authenticated claimant), `password` (share key wrapped under `PBKDF2-HMAC-SHA-384(password, salt, iterations ≥ 600,000, 32)` with a random 16-byte salt and AES-256-GCM), `anonymous`.
 - **Operations:** `list`, `read`, `stream`, `write`, `delete`, `reshare`, `chat`, `sync`, `relay`.
 - **Constraints:** `expires_at_ms`, `not_before_ms`, `max_reads`, `max_bytes`, `bandwidth_bps`, `devices_max`, `time_window_utc`, `watermark`.
   - `expires_at_ms`, `not_before_ms` and `time_window_utc` are enforced at every block boundary, and a stream blocked on credit is aborted when the grant expires or its time window closes.
@@ -696,8 +753,8 @@ A share link (`pal3://share/<token>`) carries an owner-signed ticket. `token` is
    - The receiver replies with `nonce_R` (32 random bytes).
    - The sender reveals `nonce_S`, and the receiver checks it against the commitment.
    - Both sides display `SAS = HKDF(exporter_secret, salt = "pal3-sas-v1", info = lp(sender_pk) || lp(receiver_pk) || lp(root) || lp(offer_id) || nonce_S || nonce_R, 8) mod 10^8`, where `lp` is a u32be length prefix. That is 8 digits.
-   - Encoding. `sender_pk`, `receiver_pk`, `root` and `offer_id` are raw bytes, never hexadecimal text: the 32-byte Ed25519 public keys, the 48-byte SHA-384 root and the 16-byte offer identifier, each preceded by its length as a u32be. `nonce_S` and `nonce_R` are 32 raw bytes each and are not length-prefixed. The `exporter_secret` is 32 bytes and is the HKDF input key material. The 8 output bytes are read as a big-endian unsigned 64-bit integer before `mod 10^8`, and the result is written with leading zeros to 8 digits.
-   - Errors. A revealed `nonce_S` that does not match the commitment is `E_PAL3_SAS_COMMITMENT_MISMATCH`. An `exporter_secret` that is not 32 bytes, a commitment that is not 48 bytes or a nonce that is not 32 bytes is `E_PAL3_SAS_INVALID`.
+   - Encoding. `sender_pk`, `receiver_pk`, `root` and `offer_id` are raw bytes, never hexadecimal text: the 48-byte identity digests (§4.4) of the sender and the receiver, the 48-byte SHA-384 root and the 16-byte offer identifier, each preceded by its length as a u32be. `nonce_S` and `nonce_R` are 32 raw bytes each and are not length-prefixed. The `exporter_secret` is 32 bytes and is the HKDF input key material. The 8 output bytes are read as a big-endian unsigned 64-bit integer before `mod 10^8`, and the result is written with leading zeros to 8 digits.
+   - Errors. A revealed `nonce_S` that does not match the commitment is `E_PAL3_SAS_COMMITMENT_MISMATCH`. An `exporter_secret` that is not 32 bytes, a `sender_pk` or `receiver_pk` that is not 48 bytes, a commitment that is not 48 bytes or a nonce that is not 32 bytes is `E_PAL3_SAS_INVALID`.
    - A MITM holds two sessions with different exporter secrets and must commit before seeing the other nonce, so it succeeds with probability 10^-8 per attempt.
 
 ---
@@ -706,19 +763,19 @@ A share link (`pal3://share/<token>`) carries an owner-signed ticket. `token` is
 
 ### 11.0 Diagnostics (`diag.v1`, extension)
 - Encrypted `PING`/`PONG` records give SRTT = 7/8·SRTT + 1/8·R, RFC 3550 jitter, a loss ratio, and a quality tier.
-- `diag.ping`, `diag.report` (hybrid-signed, context `"pal3-diag-v1"`) and `addr.observe` are `authenticatedOnly`.
+- `diag.ping`, `diag.report` (ML-DSA-87-signed, context `"pal3-diag-v1"`) and `addr.observe` are `authenticatedOnly`.
 - `diag.trace` forwards to other peers, so it requires a grant.
 
 ### 11.1 "Harvest Now, Decrypt Later" Threat Model
-- **Session keys:** Every session key depends on both `ss_x25519` and `ss_mlkem768`. Breaking X25519 with a quantum computer is insufficient, because ML-KEM-768 (FIPS 203, Category 3) must also be broken.
-- **Symmetric keys:** The 256-bit ChaCha20 keys keep about 128-bit security against Grover's algorithm.
-- **Ephemeral secrets:** Ephemeral secrets are zeroized after derivation, and automatic rekey mixes fresh hybrid entropy. A later compromise of long-term keys does not reveal recorded sessions.
+- **Session keys:** Every session key depends on an ML-KEM-1024 shared secret (FIPS 203, Category 5). There is no classical half: a flaw in the ML-KEM or ML-DSA implementation is not covered by a second algorithm, which is the trade-off NSA states for CNSA 2.0. The reference implementation mitigates it with two independent backends cross-checked on every operation in its tests, known-answer self-tests at load and the FIPS 203 and FIPS 204 input checks. **FIPS mode (reference implementation).** With `PAL3_FIPS=1` the reference runs only on the OpenSSL FIPS provider through `node:crypto` and refuses to start (`E_FIPS_UNAVAILABLE`) when that provider is not active or does not offer ML-KEM-1024 and ML-DSA-87, so it never falls back to the second backend or to a non-validated module. The mode changes no wire byte.
+- **Symmetric keys:** The 256-bit AES keys keep about 128-bit security against Grover's algorithm.
+- **Ephemeral secrets:** Ephemeral secrets are zeroized after derivation, and automatic rekey mixes a fresh ML-KEM-1024 exchange. A later compromise of long-term keys does not reveal recorded sessions.
 - **Identity metadata:** Identities and beacon tags are protected (§4, §5). Beacon tags and mailbox locations are derived per pair, so they cannot be linked across contacts, and signaling sealed to a prekey (§4.5) stays closed after the static signaling key is compromised, so recorded traffic does not reveal who talked to whom.
-- **Password-only shares:** Shares protected only by a password rely on Argon2id. Passphrases SHOULD have ≥ 75 bits of entropy.
+- **Password-only shares:** Shares protected only by a password rely on PBKDF2-HMAC-SHA-384 with at least 600,000 iterations (§9), which is weaker than a memory-hard function against GPU guessing. Passphrases SHOULD have ≥ 75 bits of entropy; the 24-word phrase, not a password, is the root of every identity.
 - **Limits:** PAL/3 hides identities and rendezvous tags. It does not hide that PAL/3 is in use, packet sizes, timing, or transfer sizes.
 
 ### 11.2 Normative Hardening Invariants
-1. **Low-order points:** Every X25519 operation rejects all-zero shared secrets.
+1. **Input checks:** Every ML-KEM-1024 encapsulation key received from a peer passes the FIPS 203 modulus check (item 7), and every ciphertext and public key has its exact length (1,568, 1,568 and 2,592 bytes) before use; a wrong length is rejected, never padded or truncated.
 2. **Caller binding:** All operations bind the acting identity to the handshake-verified certificate.
 3. **Datagram reassembly:**
    - State is keyed by `(source, message_id)`, with per-source (16) and global (128) caps. When a cap is reached, the oldest entry of that source (or of the table) is evicted. A frame of one fragment (`frag_total = 1`) needs no state. An identical retransmission of a stored fragment is ignored.
@@ -729,16 +786,16 @@ A share link (`pal3://share/<token>`) carries an owner-signed ticket. `token` is
 4. **Revocation and credit bounds:** Revocation (section 11.3) cuts off a device as soon as a peer holds the signed list; it does not stop a party that holds the identity key. Peer credit is clamped to 16 MiB, both in the credit of a request and in the credit a `CREDIT` record adds (a negative credit counts as 0); a responder sends a Merkle block (256 KiB) whole, so a block goes out only when the credit left covers it. Block lengths and ranges are validated: `startBlock` and `endBlock` MUST be whole numbers with `0 <= startBlock <= endBlock < block count`, otherwise the request ends with `E_PAL3_INVALID_RANGE` and no data.
 5. **URI validation and quarantine:** `pal://` parsers (the `pal3://share/<token>` link of §8.6 carries one base64url token and no path segments) reject decoded `/`, `\`, `:`, `.`, `..` and control bytes. Received executables are never launched directly, and they are stamped with Mark-of-the-Web.
 6. **Bounded state:** Every peer-influenced table is bounded with LRU and TTL. This covers shield sources, bans, cookies, the replay cache, mailboxes, PEX, reflexive observations and reassembly.
-7. **Constant-time long-term-key operations:** An operation that uses a long-term secret on input chosen by an unauthenticated remote party SHOULD run on a constant-time implementation. In this protocol those are ML-KEM decapsulation with a signaling key (`SEALED_HELLO`, signaling blobs) and the ML-DSA signature that a responder makes in every `ACCEPT`. An ML-KEM encapsulation key received from a peer MUST pass the FIPS 203 modulus check before use. The reference implementation uses the ML-KEM-768 and ML-DSA-65 of the platform runtime where the runtime provides them and a pure-JavaScript library otherwise.
+7. **Constant-time long-term-key operations:** An operation that uses a long-term secret on input chosen by an unauthenticated remote party SHOULD run on a constant-time implementation. In this protocol those are ML-KEM-1024 decapsulation with a signaling key (`SEALED_HELLO`, signaling blobs, inbox blobs, `onion/4` hops) and the ML-DSA-87 signature that a responder makes in every `ACCEPT`. An ML-KEM-1024 encapsulation key received from a peer MUST pass the FIPS 203 modulus check (every 12-bit coefficient of its first 1,536 bytes is below q = 3329) before use (`E_PAL3_KEM_INVALID_KEY`). The reference implementation (`@hn2/protocol/crypto`) uses the ML-KEM-1024 and ML-DSA-87 of `node:crypto` on OpenSSL 3.5 or later and a pure-JavaScript backend otherwise; both give the same bytes on these vectors.
 
 ### 11.3 Device Enrollment and Revocation
 
-An identity is the Ed25519 and ML-DSA-65 key pair that names it (handle, pals, shares). A *device* is one machine of that identity. This section is normative for implementations that let one identity run on several machines.
+An identity is the ML-DSA-87 key pair that names it (handle, pals, shares). A *device* is one machine of that identity. This section is normative for implementations that let one identity run on several machines.
 
-1. **Per-device keys.** Each device MUST generate its own Ed25519 and ML-DSA-65 key pair and a random 16-byte `device_id` (it MUST NOT derive the `device_id` from the identity key). The identity key signs a delegated `device_cert` (`flags = 0x00`, Appendix A.1) that binds the device keys and the `device_id` to the identity. The device signs the handshake with its device keys; peers verify the delegated certificate against the identity key they already trust for that peer. The identity key, and with it the peer's trust, does not change.
+1. **Per-device keys.** Each device MUST generate its own ML-DSA-87 key pair and a random 16-byte `device_id` (it MUST NOT derive the `device_id` from the identity key). The identity key signs a delegated `device_cert` (`flags = 0x00`, Appendix A.1) that binds the device keys and the `device_id` to the identity. The device signs the handshake with its device keys; peers verify the delegated certificate against the identity key they already trust for that peer. The identity key, and with it the peer's trust, does not change.
 2. **Enrollment and migration.** A device that has only used the self-certified form (`flags = 0x01`, `device_id` derived from the identity key) enrolls itself the first time it loads its identity: it generates device keys and a `device_id`, issues its own delegated certificate (the identity secret key is present on the device) and keeps the `device_id` for its lifetime. Certificates are renewed before `expires_at_ms` with the same `device_id`. Peers that have not been told about revocation continue to accept both forms.
-3. **Revocation statement.** The identity signs a statement (Appendix A.1, `revocation_statement`) over `{identity_ed25519_pk, identity_mldsa65_pk, revocation_version (u64), issued_at_ms, revoked_device_ids}` with both algorithms (domain `pal3-revocation-v1`). `revocation_version` strictly increases with every change and `revoked_device_ids` is the full set (a later statement supersedes an earlier one; devices are never un-revoked by omission within the same version).
-4. **Verification and storage.** A receiver MUST verify both signatures and that the statement issuer equals the identity key it already trusts for the sender (it MUST NOT accept a statement for another identity). It keeps, per identity, the statement with the highest valid version. A statement whose version is lower than or equal to the stored one MUST NOT be applied, so an old statement cannot roll a revocation back.
+3. **Revocation statement.** The identity signs a statement (Appendix A.1, `revocation_statement`) over `{identity_mldsa87_pk, revocation_version (u64), issued_at_ms, revoked_device_ids}` with ML-DSA-87 (domain and context `pal3-revocation-v1`). `revocation_version` strictly increases with every change and `revoked_device_ids` is the full set (a later statement supersedes an earlier one; devices are never un-revoked by omission within the same version).
+4. **Verification and storage.** A receiver MUST verify the signature and that the statement issuer equals the identity key it already trusts for the sender (it MUST NOT accept a statement for another identity). It keeps, per identity, the statement with the highest valid version. A statement whose version is lower than or equal to the stored one MUST NOT be applied, so an old statement cannot roll a revocation back.
 5. **Distribution.** The identity owner pushes its statement to connected peers (`device.revocation.push`, body `{ statement: base64 }`, the sender MUST be the identity itself) and answers `device.revocation.get` (body `{}` returns the statement of the responder's own identity; `{ identity }` returns the stored statement of that identity). A peer SHOULD request the statement of a peer identity when it connects, at most every ten minutes. Both operations require the caller to be a pal.
 6. **Enforcement.** After the certificate is verified, in both handshake roles and before any application request, a peer MUST close the session when the certificate's `device_id` is in the stored `revoked_device_ids` of its identity. The session ends with `E_PAL3_DEVICE_REVOKED` (an initiator learns it before it sends FINISH; a responder closes before READY), also when the handshake is a resumption. Open grant leases of that device abort at the next 256 KiB block check (section 9). Once a receiver holds any revocation statement for an identity it MUST also refuse that identity's self-certified certificates, because their `device_id` cannot be revoked separately.
 7. **`revocation_version` in the handshake.** A device advertises the highest revocation version it knows for its own identity in `revocation_version_R` / `revocation_version_I`; a receiver MAY refuse a lower value than it already holds for that identity (`E_PAL3_STALE_REVOCATION`).
@@ -746,16 +803,16 @@ An identity is the Ed25519 and ML-DSA-65 key pair that names it (handle, pals, s
 
 ### 11.4 Sealing to an Identity and Its Devices
 
-A device that was paired without the identity secret key (item 8 of 11.3) holds only its own device keys. Content that a sender seals to the identity key alone cannot be opened on that device, and a signature that the device makes with its device keys must not be weaker than one made with the identity key. This section defines one sealed object with one wrap per recipient, a signed list of the device encryption keys that a sender uses, and a hybrid signature made by a device. It is normative for implementations that advertise the capability `seal.v1` (A.6). The vector `test-vectors/v3/pal3-v0.6-multi-seal-vectors.json` holds the keys, sealed objects, lists, statements and signatures below and the rejected inputs.
+A device that was paired without the identity secret key (item 8 of 11.3) holds only its own device keys. Content that a sender seals to the identity key alone cannot be opened on that device, and a signature that the device makes with its device keys must not be weaker than one made with the identity key. This section defines one sealed object with one wrap per recipient, a signed list of the device encryption keys that a sender uses, and an ML-DSA-87 signature made by a device. It is normative for implementations that advertise the capability `seal.v1` (A.6). The vector `test-vectors/v3/pal3-v0.6-multi-seal-vectors.json` holds the keys, sealed objects, lists, statements and signatures below and the rejected inputs.
 
-1. **Device encryption keys.** A device MUST generate its own X25519 key pair and its own ML-KEM-768 key pair, separate from its signing keys and from the identity keys, and MUST NOT export the secret keys. The delegated certificate (A.1) carries the public keys in the optional extension tag `0xC010` (`x25519_pk || mlkem768_ek`, 32 + 1184 = 1216 bytes). The tag is in the comprehension-optional range (§12.1), so a verifier that does not know it still verifies the certificate. The identity has one more pair of encryption keys, which the identity owner publishes in the device list (item 5). The `key_id` of a pair is the first 16 bytes of SHA-384(`"pal3-enckey-v1"` || x25519_pk || mlkem768_ek). A sender MUST refuse an encryption key of the wrong length, an ML-KEM key with a coefficient not reduced modulo q (FIPS 203 modulus check, 11.2 item 7) and an X25519 key that is a low-order point (`E_PAL3_SEAL_KEY_INVALID`).
-2. **`sealed_content` (A.1).** The sender picks a random 32-byte content key `ck` and derives `aead_key = HKDF-SHA-384(ck, salt = empty, info = "pal3-seal-key-v1", 32)` and `commitment = HKDF-SHA-384(ck, salt = empty, info = "pal3-seal-commit-v1", 32)`. The object carries `version = 1`, a `context` label (1 to 64 characters of `a-z`, `0-9`, `.`, `_`, `-`, starting with a letter or digit) that names what is sealed, the `commitment`, the wraps (item 3) and the ciphertext. The ciphertext is ChaCha20-Poly1305 IETF of the plaintext (at most 32 KiB) under `aead_key`, a 12-byte zero nonce (the key is used once) and the additional data `header_digest = SHA-384("pal3-seal-header-v1" || u8 version || u8 len(context) || context || commitment)`. The `context` and the `commitment` are thus bound to every wrap and to the ciphertext.
-3. **One wrap per recipient.** Each wrap is `key_id (16) || x25519_eph (32) || mlkem_ct (1088) || wrapped_ck (48)`, 1184 bytes. The sender draws a fresh X25519 ephemeral key and encapsulates to the ML-KEM-768 key of the recipient, then derives `HKDF-SHA-384(ss_x25519 || ss_mlkem || kem_context, salt = empty, info = "pal3-seal-wrap-v1", 44)`, where `kem_context = x25519_eph || recipient_x25519_pk || SHA-384(recipient_mlkem_ek) || SHA-384(mlkem_ct)` (the pattern of 5.1). The first 32 bytes are the key and the last 12 the nonce of a ChaCha20-Poly1305 IETF seal of `ck` with the additional data `header_digest`. An all-zero X25519 shared secret MUST be refused. A sender MUST NOT reuse an ephemeral key or an encapsulation across wraps. Recipients are the identity key first, then devices in ascending `device_id` order, at most 16 and none twice (`E_PAL3_SEAL_TOO_MANY_RECIPIENTS`, `E_PAL3_SEAL_INVALID`).
-4. **Opening.** A receiver MUST find the wrap whose `key_id` equals the `key_id` of a key it holds (`E_PAL3_SEAL_NO_RECIPIENT` when none does), decapsulate, derive the wrap key, open `ck`, recompute `commitment` from `ck` and compare it with the object's `commitment` in constant time, and only then open the ciphertext. A wrap that was addressed to the receiver and does not open, a commitment that does not match and a ciphertext that does not open all end with `E_PAL3_SEAL_AUTH_FAILED`. The commitment is what stops a sender from giving different devices different plaintexts under the same object: all wraps carry the one `ck`, and `ck` determines the commitment. A `context` other than the one the caller expects ends with `E_PAL3_SEAL_CONTEXT_MISMATCH`. Tags below `0x8000` that are not defined, an unsupported version, a wrap count that is not a multiple of 1184 bytes or is above 16, and a malformed TLV end with `E_PAL3_SEAL_INVALID`; an unknown tag in the critical range ends with `E_PAL3_UNSUPPORTED_CRITICAL_EXTENSION`.
-5. **`device_list` (A.1).** The identity signs, with both algorithms (domain and ML-DSA context `pal3-devlist-v1`, strict AND), a list of `{identity keys, identity encryption keys, revision (u64), revocation_version (u64), issued_at_ms, expires_at_ms, capabilities, devices}`. Each device entry is `device_id (16) || x25519_pk (32) || mlkem768_ek (1184) || cert_expires_at_ms (u64)`, 1240 bytes, in strictly ascending `device_id` order, at most 15. `revision` starts at 1 and strictly increases with every change. A list is valid for at most 7 days, is refused when `issued_at_ms` is more than 5 minutes ahead of the receiver's clock (`E_PAL3_DEVICE_LIST_INVALID`) and is stale at `expires_at_ms` (`E_PAL3_DEVICE_LIST_STALE`). `capabilities` is the sorted, unique list of tokens that every listed device supports (for this section `seal.v1`). Only a device that holds the identity secret key can issue a list.
-6. **Learning the list.** The server, a relay and a paired device are couriers and are never trusted. A receiver MUST verify the list against the identity it already trusts for that sender: the issuer keys must hash (A.5 identity digest) to that identity (`E_PAL3_DEVICE_LIST_ISSUER_MISMATCH`; a list names its own issuer and anybody can sign a list for a key pair of their own) and both signatures MUST verify. It keeps, per identity, the list with the highest valid `revision`. A list with a revision lower than or equal to the stored one MUST NOT be applied (`applied = false`), so an old list cannot roll a device back in. The identity encryption keys are pinned from the first valid list, or from a contact record the receiver already holds, and a later list with other identity encryption keys MUST be rejected (`E_PAL3_DEVICE_LIST_ENCKEY_CHANGED`); changing them needs a new identity pin, as for any identity key. When the receiver already holds the certificate of a listed device, the entry MUST carry the same encryption keys as the certificate extension, otherwise the whole list is rejected. The table is bounded, answers `E_BUSY` for a new identity when full and never evicts a list.
-7. **Choosing recipients.** To seal, a sender uses the stored valid list of the receiving identity. The recipients are the identity encryption keys and each listed device whose `cert_expires_at_ms` is in the future and whose `device_id` is not in the revocation statement the sender holds for that identity (11.3 item 4). After `expires_at_ms` no device is added and the identity key alone is used. A sender MUST NOT add a device key that is not in a valid list, and MUST NOT take a key from a server answer that is not that list. A sender seals to a device only when the list `capabilities` include `seal.v1`. Otherwise it keeps the single-recipient form it used before.
-8. **`device_signed` (A.1).** A device signs an object with its device Ed25519 key and its device ML-DSA-65 key (domain and ML-DSA context `pal3-devsig-v1`) over `u8 len(context) || context || body`, and attaches its certificate or only SHA-384 of it. A signature without the ML-DSA part is not a device signature (`E_PAL3_DEVICE_SIG_INVALID`). A verifier MUST check that the certificate matches its hash, that it is unexpired and verifies (`E_PAL3_CERT_EXPIRED`, `E_PAL3_CERT_INVALID`), that it belongs to the identity trusted for the signer (`E_PAL3_DEVICE_SIG_ISSUER_MISMATCH`), that the device is not revoked (`E_PAL3_DEVICE_REVOKED`, and for a self-certified certificate once any statement is held, 11.3 item 6) and that both signatures verify. A hash with no certificate attached or known ends with `E_PAL3_DEVICE_CERT_UNKNOWN`.
+1. **Device encryption keys.** A device MUST generate its own ML-KEM-1024 key pair, separate from its signing key and from the identity keys, and MUST NOT export the secret key. The delegated certificate (A.1) carries the encapsulation key in the optional extension tag `0xC010` (`mlkem1024_ek`, 1,568 bytes). The tag is in the comprehension-optional range (§12.1), so a verifier that does not know it still verifies the certificate. The identity has one more encryption key, its ML-KEM-1024 signaling key (§4.4), which the identity owner publishes in the device list (item 5). The `key_id` of a key is the first 16 bytes of SHA-384(`"pal3-enckey-v2"` || mlkem1024_ek). A sender MUST refuse an encryption key of the wrong length and an ML-KEM key with a coefficient not reduced modulo q (FIPS 203 modulus check, 11.2 item 7) (`E_PAL3_SEAL_KEY_INVALID`).
+2. **`sealed_content` (A.1).** The sender picks a random 32-byte content key `ck` and derives `aead_key = HKDF-SHA-384(ck, salt = empty, info = "pal3-seal-key-v1", 32)` and `commitment = HKDF-SHA-384(ck, salt = empty, info = "pal3-seal-commit-v1", 32)`. The object carries `version = 2`, a `context` label (1 to 64 characters of `a-z`, `0-9`, `.`, `_`, `-`, starting with a letter or digit) that names what is sealed, the `commitment`, the wraps (item 3) and the ciphertext. The ciphertext is AES-256-GCM of the plaintext (at most 32 KiB) under `aead_key`, a 12-byte zero nonce (the key is used once) and the additional data `header_digest = SHA-384("pal3-seal-header-v1" || u8 version || u8 len(context) || context || commitment)`. The `context` and the `commitment` are thus bound to every wrap and to the ciphertext.
+3. **One wrap per recipient.** Each wrap is `key_id (16) || mlkem_ct (1568) || wrapped_ck (48)`, 1632 bytes. The sender encapsulates to the ML-KEM-1024 key of the recipient, then derives `HKDF-SHA-384(mlkem_ss || SHA-384(recipient_mlkem_ek) || SHA-384(mlkem_ct), salt = empty, info = "pal3-seal-wrap-v2", 44)`. The first 32 bytes are the key and the last 12 the nonce of an AES-256-GCM seal of `ck` with the additional data `header_digest`. A sender MUST NOT reuse an encapsulation across wraps. Recipients are the identity key first, then devices in ascending `device_id` order, at most 16 and none twice (`E_PAL3_SEAL_TOO_MANY_RECIPIENTS`, `E_PAL3_SEAL_INVALID`).
+4. **Opening.** A receiver MUST find the wrap whose `key_id` equals the `key_id` of a key it holds (`E_PAL3_SEAL_NO_RECIPIENT` when none does), decapsulate, derive the wrap key, open `ck`, recompute `commitment` from `ck` and compare it with the object's `commitment` in constant time, and only then open the ciphertext. A wrap that was addressed to the receiver and does not open, a commitment that does not match and a ciphertext that does not open all end with `E_PAL3_SEAL_AUTH_FAILED`. The commitment is what stops a sender from giving different devices different plaintexts under the same object: all wraps carry the one `ck`, and `ck` determines the commitment. A `context` other than the one the caller expects ends with `E_PAL3_SEAL_CONTEXT_MISMATCH`. Tags below `0x8000` that are not defined, an unsupported version, a wrap count that is not a multiple of 1632 bytes or is above 16, and a malformed TLV end with `E_PAL3_SEAL_INVALID`; an unknown tag in the critical range ends with `E_PAL3_UNSUPPORTED_CRITICAL_EXTENSION`.
+5. **`device_list` (A.1).** The identity signs, with ML-DSA-87 (domain and context `pal3-devlist-v1`), a list of `{identity key, identity encryption key, revision (u64), revocation_version (u64), issued_at_ms, expires_at_ms, capabilities, devices}`. Each device entry is `device_id (16) || mlkem1024_ek (1568) || cert_expires_at_ms (u64)`, 1592 bytes, in strictly ascending `device_id` order, at most 15. `revision` starts at 1 and strictly increases with every change. A list is valid for at most 7 days, is refused when `issued_at_ms` is more than 5 minutes ahead of the receiver's clock (`E_PAL3_DEVICE_LIST_INVALID`) and is stale at `expires_at_ms` (`E_PAL3_DEVICE_LIST_STALE`). `capabilities` is the sorted, unique list of tokens that every listed device supports (for this section `seal.v1`). Only a device that holds the identity secret key can issue a list.
+6. **Learning the list.** The server, a relay and a paired device are couriers and are never trusted. A receiver MUST verify the list against the identity it already trusts for that sender: the issuer key must hash (§4.4 identity digest) to that identity (`E_PAL3_DEVICE_LIST_ISSUER_MISMATCH`; a list names its own issuer and anybody can sign a list for a key pair of their own) and the signature MUST verify. It keeps, per identity, the list with the highest valid `revision`. A list with a revision lower than or equal to the stored one MUST NOT be applied (`applied = false`), so an old list cannot roll a device back in. The identity encryption key is pinned from the first valid list, or from a contact record the receiver already holds, and a later list with another identity encryption key MUST be rejected (`E_PAL3_DEVICE_LIST_ENCKEY_CHANGED`); changing it needs a new identity pin, as for any identity key. When the receiver already holds the certificate of a listed device, the entry MUST carry the same encryption key as the certificate extension (`E_PAL3_DEVICE_LIST_INVALID`), otherwise the whole list is rejected. The table is bounded, answers `E_BUSY` for a new identity when full and never evicts a list.
+7. **Choosing recipients.** To seal, a sender uses the stored valid list of the receiving identity. The recipients are the identity encryption key and each listed device whose `cert_expires_at_ms` is in the future and whose `device_id` is not in the revocation statement the sender holds for that identity (11.3 item 4). After `expires_at_ms` no device is added and the identity key alone is used. A sender MUST NOT add a device key that is not in a valid list, and MUST NOT take a key from a server answer that is not that list. A sender seals to a device only when the list `capabilities` include `seal.v1`. Otherwise it keeps the single-recipient form it used before.
+8. **`device_signed` (A.1).** A device signs an object with its device ML-DSA-87 key (domain and context `pal3-devsig-v1`) over `u8 len(context) || context || body`, and attaches its certificate or only SHA-384 of it. A signature that is missing or not 4,627 bytes is not a device signature (`E_PAL3_DEVICE_SIG_INVALID`). A verifier MUST check that the certificate matches its hash, that it is unexpired and verifies (`E_PAL3_CERT_EXPIRED`, `E_PAL3_CERT_INVALID`), that it belongs to the identity trusted for the signer (`E_PAL3_DEVICE_SIG_ISSUER_MISMATCH`), that the device is not revoked (`E_PAL3_DEVICE_REVOKED`, and for a self-certified certificate once any statement is held, 11.3 item 6) and that the signature verifies. A hash with no certificate attached or known ends with `E_PAL3_DEVICE_CERT_UNKNOWN`.
 9. **Distribution.** The identity owner pushes its list with `device.list.push` (7.1, body `{ list: base64 }`, the sender MUST be the identity) and a peer answers `device.list.get`. A client SHOULD refresh the list of a peer identity when it connects, at most every ten minutes, and the owner re-issues the list at the latest after half of its lifetime and after every enrollment or revocation. Both operations require the caller to be a pal.
 10. **Security considerations.** A malicious paired device holds no identity secret key, so it cannot issue a list or a revocation statement and cannot add itself or another device as recipient; it can only open what is sealed to its own key. A lying server can withhold or delay a list, in which case the sender uses an older valid list (until it expires) and then the identity key alone, which is the earlier behaviour; it cannot add a key, remove a revocation or roll a revision back. A revoked device keeps the keys it already had, so content sealed before the revocation stays readable on it; revocation protects content sealed after a sender holds the statement, and a revocation statement takes precedence over a list that still contains the device. Neither wire format reveals which recipient is which beyond the `key_id`, which is a hash of public keys.
 
@@ -771,12 +828,12 @@ PAL/3 keeps the core small and moves everything else into extensions. Extensions
 - **`0xC000..0xFFFF` — optional extension tags.** Unknown optional tags MUST be preserved in the transcript hash and signatures and surfaced to the application.
 - **Placement:** Extension tags are allowed in HELLO, in the encrypted ACCEPT identity, in FINISH, and in device certificates.
 
-### 12.2 Extension Registry & Hybrid Extension Signing (`PAL-EXT-SIG-V3`)
+### 12.2 Extension Registry & Extension Signing (`PAL-EXT-SIG-V4`)
 - **What an extension declares:** an ID, a capability, operations and stream handlers with permission verbs, handshake TLV tags, and lifecycle hooks. Operations are reachable only when the capability is negotiated, if declared, and the permission engine authorizes them (§9).
-- **Signing:** Bundles MUST be signed with both Ed25519 and ML-DSA-65 (context `"pal3-ext-sig-v1"`) by a trusted root, or by a publisher holding a delegated `publisherCert` (`"pal3-ext-cert-v1"`). The publisher certificate scopes `allowedExtensions`, `allowedPermissions` and `expiresAtMs`.
+- **Signing:** Bundles MUST be signed with ML-DSA-87 (context `"pal3-ext-sig-v1"`) by a trusted root, or by a publisher holding a delegated `publisherCert` (`"pal3-ext-cert-v1"`). The publisher certificate scopes `allowedExtensions`, `allowedPermissions` and `expiresAtMs`.
 - **Wildcards:** A bare `*` grant never matches any permission (least privilege), and wildcards never imply `exec:*` or `native:*`.
-- **Signed bytes.** A bundle and a publisher certificate are PAL-CBOR maps `{ body, sigEd25519, sigMldsa65 }` (A.5 item 7). The message is `ascii(prefix) || SHA-384(body)`. For a bundle the prefix is `pal3-ext-bundle-v1` and the ML-DSA context is `pal3-ext-sig-v1`; for a publisher certificate the prefix is `pal3-ext-publisher-cert-v1` and the context is `pal3-ext-cert-v1`. Prefix and context differ here, unlike the objects of A.5 item 4. Both signatures MUST verify.
-- **Trust.** A verifier accepts the signer when its keys equal a trusted root, or when `body.publisherCert` is a certificate issued by a trusted root whose subject keys equal the signer (`E_PAL3_EXT_CERT_MISMATCH` otherwise) and whose scope covers the bundle `id`, `name` and `permissions` (`E_PAL3_EXT_SCOPE_VIOLATION`, `E_PAL3_EXT_PERMISSION_VIOLATION`). A signer that is neither is refused (`E_PAL3_EXT_UNTRUSTED_SIGNER`); a bad signature gives `E_PAL3_EXT_AUTH_FAILED`.
+- **Signed bytes.** A bundle and a publisher certificate are PAL-CBOR maps `{ body, sigMldsa87 }` (A.5 item 7). The message is `ascii(prefix) || SHA-384(body)`. For a bundle the prefix is `pal3-ext-bundle-v1` and the ML-DSA-87 context is `pal3-ext-sig-v1`; for a publisher certificate the prefix is `pal3-ext-publisher-cert-v1` and the context is `pal3-ext-cert-v1`. Prefix and context differ here, unlike the objects of A.5 item 4. The signature MUST verify.
+- **Trust.** A verifier accepts the signer when its key equals a trusted root, or when `body.publisherCert` is a certificate issued by a trusted root whose subject key equals the signer (`E_PAL3_EXT_CERT_MISMATCH` otherwise) and whose scope covers the bundle `id`, `name` and `permissions` (`E_PAL3_EXT_SCOPE_VIOLATION`, `E_PAL3_EXT_PERMISSION_VIOLATION`). A signer that is neither is refused (`E_PAL3_EXT_UNTRUSTED_SIGNER`); a bad signature gives `E_PAL3_EXT_AUTH_FAILED`.
 
 ### 12.3 Extension Isolation
 - **Static analysis is not a boundary.** The static source analyzer is a linter. It rejects known escape patterns, such as `eval`, `Function`, computed imports, aliased `require`, module-loader internals and blocked modules, but it is **not** a security boundary.
@@ -791,7 +848,7 @@ A swarm peer (§8.5) typically offers these local limits; none is negotiated, an
 
 ### 12.5 Versioning and Compatibility
 
-This section is normative from the first version published as `1.0.0`. Drafts before `1.0.0` carry no compatibility promise: Draft 0.6.12 and Draft 0.6.18 each changed the wire incompatibly.
+This section is normative from the first version published as `1.0.0`. Drafts before `1.0.0` carry no compatibility promise: Draft 0.6.12, Draft 0.6.18 and Draft 0.7.0 each changed the wire incompatibly.
 
 1. **Specification version.** The specification version is `MAJOR.MINOR.PATCH`. A PATCH change is editorial and changes no byte, label, hash or requirement. A MINOR change is additive only: it adds capability-negotiated extensions (§12.2) or comprehension-bit tags (§12.1), and an implementation of the previous MINOR keeps interoperating with it. A MAJOR change, or a new cipher suite identifier (A.6), is any change to bytes on the wire, to a hash function, to a domain label, or to a key-schedule input.
 2. **Acceptance window.** After `1.0.0`, an implementation MUST accept peers that implement the previous MINOR for at least 90 days after a new MINOR is published.
@@ -818,39 +875,31 @@ A private network confines a client to one administrator's discovery servers, re
 
 ### 13.1 Profile Object
 
-A profile is a JSON object with these fields. A hybrid v4 profile carries `adminDsaPublicKey` and `signatureMldsa65`; a legacy v3 transition profile omits both. A profile that carries `adminDsaPublicKey` without `signatureMldsa65`, or `signatureMldsa65` without `adminDsaPublicKey`, MUST be rejected (`E_PRIVATE_NETWORK_UNSIGNED`).
+A profile (version 5) is a JSON object with these fields. A profile without `signature`, or with any field of an earlier profile version (`adminDsaPublicKey`, `signatureMldsa65`, `members[].dsaPublicKey`), MUST be rejected (`E_PRIVATE_NETWORK_UNSIGNED`).
 
 | Field | Type | Rule |
 |---|---|---|
 | `name` | string | At most 128 characters. |
-| `admin` | string | 64 hexadecimal characters: the administrator's Ed25519 public key. |
-| `adminDsaPublicKey` | string | Required in v4 (absent in v3): 3,904 hexadecimal characters (1,952-byte ML-DSA-65 public key of the administrator). |
+| `admin` | string | 5,184 lowercase hexadecimal characters: the administrator's ML-DSA-87 identity key (2,592 bytes, §4.4). |
 | `discoveryServers` | array of string | 1 to 64 `https://` URLs. |
 | `relays` | array of string | 0 to 64 entries, each `host:port` or an `https://` URL. |
-| `members` | array of object | 0 to 10000 entries `{ publicKey, name, revoked }` (v3) or `{ publicKey, dsaPublicKey, name, revoked }` (v4): `publicKey` is 64 hexadecimal characters, `dsaPublicKey` is 3,904 hexadecimal characters (required for every active unrevoked member in v4; `null` is permitted only for legacy revoked entries without an ML-DSA-65 key), `name` is a string of at most 128 characters or `null`, `revoked` is a boolean. |
+| `members` | array of object | 0 to 10000 entries `{ publicKey, name, revoked }`: `publicKey` is the member's ML-DSA-87 identity key as 5,184 lowercase hexadecimal characters, `name` is a string of at most 128 characters or `null`, `revoked` is a boolean. |
 | `privacyMode` | string | `normal`, `enhanced` or `maximum`. |
 | `issuedAt` | string | UTC time `YYYY-MM-DDTHH:MM:SS(.sss)Z`. |
 | `expiresAt` | string | UTC time in the same form. It MUST be later than `issuedAt` and at most 366 days after it. An administrator signs a validity of 1 to 365 days. |
 | `version` | integer | At least 1. |
-| `networkId`, `networkCreator`, `networkNonce`, `networkCreatedAtMs` | string, string, string, integer | Optional, all or none. `networkCreator` is 64 hexadecimal characters, `networkNonce` is 64 hexadecimal characters, `networkCreatedAtMs` is a non-negative integer and `networkId` is 96 hexadecimal characters and MUST equal the network identifier of §14.5 computed from them; a profile where it does not is refused (`BAD_NETWORK_ID`, §13.7) whatever its signature. Signed (§13.2). |
-| `signature` | string | 128 hexadecimal characters: Ed25519 signature by `admin` over the signed bytes (§13.2). |
-| `signatureMldsa65` | string | Required in v4 (absent in v3): 6,618 hexadecimal characters (3,309-byte ML-DSA-65 signature by `adminDsaPublicKey` over the v4 signed bytes with ML-DSA context `palexplorer-private-network-v4`, §13.2). |
+| `networkId`, `networkCreator`, `networkNonce`, `networkCreatedAtMs` | string, string, string, integer | Optional, all or none. `networkCreator` is the creator's identity digest (§4.4) as 96 hexadecimal characters, `networkNonce` is 64 hexadecimal characters, `networkCreatedAtMs` is a non-negative integer and `networkId` is 96 hexadecimal characters and MUST equal the network identifier of §14.5 computed from them; a profile where it does not is refused (`BAD_NETWORK_ID`, §13.7) whatever its signature. Signed (§13.2). |
+| `signature` | string | 9,254 lowercase hexadecimal characters: the 4,627-byte ML-DSA-87 signature by `admin` over the signed bytes (§13.2). |
 
-A profile file larger than 1 MiB MUST be rejected. While a profile is active its `privacyMode` takes precedence over the user's own setting.
+A `version` below 1 is `UNSIGNED`; an `expiresAt` that is not later than `issuedAt` or is more than 366 days after it is `BAD_DATE`. A profile file larger than 1 MiB MUST be rejected. While a profile is active its `privacyMode` takes precedence over the user's own setting.
 
 ### 13.2 Signed Bytes
 
-**Hybrid v4 (`palexplorer-private-network-v4`, required for new profiles).** The signed bytes are the UTF-8 encoding of the context string `palexplorer-private-network-v4` followed by one line feed (`0x0A`), followed by a JSON text with no whitespace and with exactly this key order: `name`, `admin`, `adminDsaPublicKey`, `discoveryServers`, `relays`, `members` (each member as `publicKey`, `dsaPublicKey`, `name`, `revoked`, with a missing `dsaPublicKey` or `name` written as `null`), `privacyMode`, `issuedAt`, `version`, `expiresAt`, `networkId`, `networkCreator`, `networkNonce`, `networkCreatedAtMs` (each `null` when the profile has no value). `signature` is Ed25519 (RFC 8032) by `admin` over these bytes, and `signatureMldsa65` is ML-DSA-65 (FIPS 204) by `adminDsaPublicKey` over these bytes with ASCII context `palexplorer-private-network-v4`. Both signatures MUST verify (strict-AND, D3); if either fails or is missing, the profile MUST be rejected (`E_PRIVATE_NETWORK_BAD_SIGNATURE`). The administrator's hybrid identity pin (§4.4) is `SHA-384("pal3-identity-v1" || unhex(admin) || unhex(adminDsaPublicKey))`.
-
-**Legacy v3 transition (`palexplorer-private-network-v3`) and no-downgrade rule.** For transition from Draft 0.6.22, a profile without `adminDsaPublicKey` and `signatureMldsa65` uses the context string `palexplorer-private-network-v3`, followed by one line feed (`0x0A`), followed by a JSON text with no whitespace and with key order `name`, `admin`, `discoveryServers`, `relays`, `members` (each member as `publicKey`, `name`, `revoked`, with a missing name written as `null`), `privacyMode`, `issuedAt`, `version`, `expiresAt`, `networkId`, `networkCreator`, `networkNonce`, `networkCreatedAtMs` (each `null` when absent), signed with Ed25519 by `admin`. A client that has never accepted a v4 profile for an administrator MAY accept a v3 profile during transition. Once a client has accepted a v4 profile for an administrator or network, it MUST record the administrator's hybrid identity `(admin, adminDsaPublicKey)` and MUST reject every subsequent v3 profile for that administrator or network (`E_PRIVATE_NETWORK_DOWNGRADE`), even if its `version` is higher; a subsequent v4 profile for the same `admin` MUST carry the same `adminDsaPublicKey` unless transferred by a valid v2 handover (§13.3). A change to any signed field, including `expiresAt`, invalidates the signature. Profiles signed with a context string earlier than `v3` MUST be rejected.
+The signed bytes are the UTF-8 encoding of the context string `palexplorer-private-network-v5` followed by one line feed (`0x0A`), followed by a JSON text with no whitespace and with exactly this key order: `name`, `admin`, `discoveryServers`, `relays`, `members` (each member as `publicKey`, `name`, `revoked`, with a missing `name` written as `null`), `privacyMode`, `issuedAt`, `version`, `expiresAt`, `networkId`, `networkCreator`, `networkNonce`, `networkCreatedAtMs` (each `null` when the profile has no value). `signature` is ML-DSA-87 (FIPS 204) by `admin` over these bytes with ASCII context `palexplorer-private-network-v5`. It MUST verify; if it fails or is missing, the profile MUST be rejected (`E_PRIVATE_NETWORK_BAD_SIGNATURE`). The administrator's identity pin (§4.4) is `SHA-384("pal3-identity-v2" || unhex(admin))`. A change to any signed field, including `expiresAt`, invalidates the signature. Profiles signed with any other context string, including the versions of Draft 0.6.x (`palexplorer-private-network-v3` and `-v4`), MUST be rejected (`E_PRIVATE_NETWORK_BAD_SIGNATURE`); a network moves to this draft by its administrator signing a new version 5 profile.
 
 ### 13.3 Handover
 
-A handover moves the administrator role to a new key.
-
-**Hybrid v2 (`palexplorer-private-network-handover-v2`).** It is a JSON object `{ name, from, fromDsaPublicKey, to, toDsaPublicKey, issuedAt, expiresAt, signature, signatureMldsa65 }`, where `from` and `to` are 64-hex Ed25519 public keys and `fromDsaPublicKey` and `toDsaPublicKey` are 3,904-hex ML-DSA-65 public keys. The signed bytes are the UTF-8 encoding of `palexplorer-private-network-handover-v2`, one line feed (`0x0A`), and a JSON text with no whitespace and the key order `name`, `from`, `fromDsaPublicKey`, `to`, `toDsaPublicKey`, `issuedAt`, `expiresAt`. `signature` is Ed25519 by `from` and `signatureMldsa65` is ML-DSA-65 by `fromDsaPublicKey` with ASCII context `palexplorer-private-network-handover-v2`. Both signatures MUST verify (strict-AND, D3). The lifetime (`expiresAt` minus `issuedAt`) MUST NOT exceed 30 days. `(from, fromDsaPublicKey)` MUST be the current administrator's hybrid identity. `(to, toDsaPublicKey)` MUST match an unrevoked member's hybrid identity in the active profile and MUST differ from `(from, fromDsaPublicKey)`. After a client has accepted one v4 profile signed by `(to, toDsaPublicKey)`, it MUST retire `(from, fromDsaPublicKey)` permanently and MUST reject every later profile that `from` or `fromDsaPublicKey` signs.
-
-**Legacy v1 transition (`palexplorer-private-network-handover-v1`) and no-downgrade rule.** For a network still on a v3 profile, a handover MAY use `{ name, from, to, issuedAt, expiresAt, signature }` with signed bytes `palexplorer-private-network-handover-v1`, one line feed, and JSON key order `name`, `from`, `to`, `issuedAt`, `expiresAt`, signed with Ed25519 by `from`, subject to the same 30-day lifetime, unrevoked-member and permanent-retirement rules. Once a client has accepted a v4 profile for a network, it MUST require `palexplorer-private-network-handover-v2` and MUST reject any v1 handover (`E_PRIVATE_NETWORK_DOWNGRADE`).
+A handover moves the administrator role to a new key. It is a JSON object `{ name, from, to, issuedAt, expiresAt, signature }`, where `from` and `to` are 5,184-hex ML-DSA-87 identity keys and `signature` is 9,254 hexadecimal characters. The signed bytes are the UTF-8 encoding of `palexplorer-private-network-handover-v3`, one line feed (`0x0A`), and a JSON text with no whitespace and the key order `name`, `from`, `to`, `issuedAt`, `expiresAt`. `signature` is ML-DSA-87 by `from` with ASCII context `palexplorer-private-network-handover-v3`, and MUST verify. The lifetime (`expiresAt` minus `issuedAt`) MUST NOT exceed 30 days. `from` MUST be the current administrator. `to` MUST be the key of an unrevoked member in the active profile and MUST differ from `from`. After a client has accepted one profile signed by `to`, it MUST retire `from` permanently and MUST reject every later profile that `from` signs. A handover with another context string (including `palexplorer-private-network-handover-v1` and `-v2` of Draft 0.6.x) MUST be rejected (`E_PRIVATE_NETWORK_HANDOVER`). The other failures are reported as: a signature that does not verify `BAD_SIGNATURE`, a lifetime above 30 days `BAD_VALIDITY`, a `from` that is not the current administrator `ADMIN_MISMATCH`, and a `to` that is not an unrevoked member `NOT_MEMBER` (§13.7).
 
 ### 13.4 Accepting a Profile
 
@@ -881,7 +930,7 @@ A stored profile that fails verification, or that has passed its `expiresAt`, MU
 
 ### 13.7 Error Identifiers (informative)
 
-The reference implementation reports these, each prefixed `E_PRIVATE_NETWORK_`: `UNSIGNED`, `BAD_SIGNATURE`, `BAD_NETWORK_ID`, `BAD_DATE`, `BAD_VALIDITY`, `EXPIRED`, `OLDER`, `CONFLICT`, `TOO_LARGE`, `OTHER_ADMIN`, `CONFIRM_ADMIN`, `ADMIN_MISMATCH`, `RETIRED_ADMIN`, `HANDOVER`, `DOWNGRADE`, `NOT_MEMBER`, `EGRESS` and `INVALID`.
+The reference implementation reports these, each prefixed `E_PRIVATE_NETWORK_`: `UNSIGNED`, `BAD_SIGNATURE`, `BAD_NETWORK_ID`, `BAD_DATE`, `BAD_VALIDITY`, `EXPIRED`, `OLDER`, `CONFLICT`, `TOO_LARGE`, `OTHER_ADMIN`, `CONFIRM_ADMIN`, `ADMIN_MISMATCH`, `RETIRED_ADMIN`, `HANDOVER`, `NOT_MEMBER`, `EGRESS` and `INVALID`.
 
 ### 13.8 Open Questions
 
@@ -906,7 +955,7 @@ A direct path is arranged by an introduction: a relay or a common peer tells bot
 
 ### 14.3 Peer Exchange Without Addresses
 
-The response of `pex.exchange` (§8.4) is `{ peers: [{ peerPk }] }` with at most 32 entries, where `peerPk` is 64 hexadecimal characters. A response MUST contain public keys only. A receiver MUST ignore any address field (`host`, `port`) in an entry, whether the sender is an old peer or not, and MUST register the entry by `peerPk` alone. It reads only the first 32 entries, skips an entry whose `peerPk` is not 64 hexadecimal characters, registers the key in lower case, marks an entry verified only when it equals the authenticated key of the sender of the response, accepts at most 16 unverified entries per reporter and swarm, and never lets a report about a known peer replace that entry. A swarm member reaches a registered peer through an introduction (§14.2). No operation of this protocol returns the address of a third party.
+The response of `pex.exchange` (§8.4) is `{ peers: [{ peerId }] }` with at most 32 entries, where `peerId` is an identity digest (§4.4) as 96 hexadecimal characters. A response MUST contain identity digests only. A receiver MUST ignore any address field (`host`, `port`) in an entry, whether the sender is an old peer or not, and MUST register the entry by `peerId` alone. It reads only the first 32 entries, skips an entry whose `peerId` is not 96 hexadecimal characters, registers it in lower case, marks an entry verified only when it equals the authenticated identity digest of the sender of the response, accepts at most 16 unverified entries per reporter and swarm, and never lets a report about a known peer replace that entry. A swarm member reaches a registered peer through an introduction (§14.2). No operation of this protocol returns the address of a third party.
 
 ### 14.4 Address Records and Unlinkability
 
@@ -914,7 +963,7 @@ The response of `pex.exchange` (§8.4) is `{ peers: [{ peerPk }] }` with at most
 
 No DHT record, discovery registration, heartbeat or local-network beacon carries an address, a long-term public key, a handle or a name. A peer is found by its public key through the pair-derived mailbox (§4, §14.6) and the introduction of §14.2, never by a published address. Pal-to-pal rendezvous MUST use the mailbox at a pair location; the location is computable only by the two pals and the stored blob is sealed.
 
-The one exception is a signed DHT record (kind `m` or `i`): it carries the publisher's Ed25519 and ML-DSA-65 public keys and is written with a token that proves the publisher's address, so the storing nodes can link the two. A peer MUST use signed records only for content whose owner made it public (for example a public share index), never to find, reach or describe a pal or a device.
+The one exception is a signed DHT record (kind `m` or `i`): it carries the publisher's ML-DSA-87 public key and signature and is written with a token that proves the publisher's address, so the storing nodes can link the two. A peer MUST use signed records only for content whose owner made it public (for example a public share index), never to find, reach or describe a pal or a device.
 
 ### 14.5 Identifiers
 
@@ -922,15 +971,15 @@ Every identifier is the full 48-byte SHA-384 value (96 lowercase hexadecimal cha
 
 | Identifier | Derivation |
 |---|---|
-| Peer identifier (peer hash) | `SHA-384("pal3-id-peer-v1" || 0x00 || identity_key)`, where `identity_key` is the Identity Key of §4: the 32-byte Ed25519 public key followed by the 1,952-byte ML-DSA-65 public key |
+| Peer identifier (peer hash) | `SHA-384("pal3-id-peer-v1" || 0x00 || identity_key)`, where `identity_key` is the Identity Key of §4.4: the 2,592-byte ML-DSA-87 public key |
 | File identifier | SHA-384 of the file content |
 | Share identifier | the Merkle root of the manifest (§8.1) |
 | Group identifier | `SHA-384("pal3-id-group-v1" || 0x00 || creator_peer_id || nonce || u64be(created_at_ms))`: `creator_peer_id` is the 48-byte peer identifier, `nonce` is 32 random bytes and `created_at_ms` is the creation time in Unix milliseconds |
-| Network identifier | `SHA-384("pal3-id-network-v1" || 0x00 || admin_ed25519_pk || nonce || u64be(created_at_ms))`: `admin_ed25519_pk` is the 32-byte key of the administrator who created the network |
+| Network identifier | `SHA-384("pal3-id-network-v2" || 0x00 || admin_identity_digest || nonce || u64be(created_at_ms))`: `admin_identity_digest` is the 48-byte identity digest (§4.4) of the administrator who created the network |
 
 A name, a slug or a description is display text. It is not part of any identifier, so a rename never changes an identifier. The group and network creation record (creator, nonce, time) is signed by its creator; two records with the same identifier are the same object, and a record whose creator signature does not verify is rejected. A slug is an alias that MUST be unique among the networks a server lists, compared without regard to case.
 
-A truncated form MAY be shown to a person and MUST NOT be used on the wire, as a map key, in a lookup or as a resource identifier; an input that is shorter than 96 hexadecimal characters is not an identifier and is rejected, never matched by prefix (a person's search box MAY match a prefix of 8 or more characters, and the match is resolved to the full identifier before any lookup). A 64-character value is not an identifier. SHA-1, SHA-256, MD5, BLAKE2 and BLAKE3 MUST NOT be used for identifiers. BEP 10, BEP 44 targets and `btih` info-hashes are not identifiers in PAL/3. The single exception to the hash rule is the message integrity mechanism inside the TURN standard (RFC 8489, RFC 8656) that the relay extension uses.
+A truncated form MAY be shown to a person and MUST NOT be used on the wire, as a map key, in a lookup or as a resource identifier; an input that is shorter than 96 hexadecimal characters is not an identifier and is rejected, never matched by prefix (a person's search box MAY match a prefix of 8 or more characters, and the match is resolved to the full identifier before any lookup). A 64-character value is not an identifier. No hash other than SHA-384 may be used for an identifier. BEP 10, BEP 44 targets and `btih` info-hashes are not identifiers in PAL/3. The single exception to the hash rule is the message integrity mechanism inside the TURN standard (RFC 8489, RFC 8656) that the relay extension uses.
 
 Values that are not identifiers stay as they are and are outside this section: signatures, session and capability tokens, challenges, ephemeral keys, message authentication codes and encryption keys.
 
@@ -942,13 +991,11 @@ A chat message is delivered in one of two ways: in a session to the recipient, o
 |---|---|---|---|
 | `chat.deliver` | `payload` (map, the end-to-end encrypted message), `timestamp` (integer) | `ok` (boolean `true`) | Accepted only from a pal of the recipient. A sender that is not a pal receives `E_CHAT_NOT_A_PAL`. A message larger than the blob limit below receives `E_MESSAGE_TOO_LARGE`. |
 
-**Mailbox location key.** `locationKey = SHA-384(UTF-8("palexplorer-mailbox-v1\n" + recipientPublicKey + "\n" + dayIndex))`, where `recipientPublicKey` is 64 lowercase hexadecimal characters and `dayIndex` is `floor(unixSeconds / 86400)` written in decimal digits. The key is 48 bytes. It is distinct from the pair-derived mailbox location of §4 R3.
+**Mailbox location key.** `locationKey = SHA-384(UTF-8("palexplorer-mailbox-v2\n" + recipientIdentityDigest + "\n" + dayIndex))`, where `recipientIdentityDigest` is the recipient's identity digest (§4.4) as 96 lowercase hexadecimal characters and `dayIndex` is `floor(unixSeconds / 86400)` written in decimal digits. The key is 48 bytes. It is distinct from the pair-derived mailbox location of §4 R3.
 
-Test vector: for `recipientPublicKey` = 32 bytes of `0xab` (`abab...ab`, 64 characters) and `unixSeconds` = 1794744000 (2026-11-15T12:00:00Z), `dayIndex` = 20772 and `locationKey` = `b9ff47eaa7c505130ea28d99e0117afd9d184c0d0cfed8f798bc56b6c8173352e95159c1d9b1b1ac7c05c1a83f80d4f1`.
+Test vector: for `recipientIdentityDigest` = 48 bytes of `0xab` (`abab...ab`, 96 characters) and `unixSeconds` = 1794744000 (2026-11-15T12:00:00Z), `dayIndex` = 20772 and `locationKey` = `ab4ed60bddcd6dd5cab70bcfacc28dbafe52a2fe6e02d536ecc0f27f3c008b83e636988ca4914158f02dba84d1f21ced`.
 
-**Mailbox blob v2 (hybrid Ed25519 + ML-DSA-65, required for new senders).** The blob is the UTF-8 JSON text of `{ "v": 2, "from": senderPublicKey, "fromDsaPublicKey": senderDsaPublicKey, "timestamp": integer, "payload": object, "signature": hex, "signatureMldsa65": hex }`, where `from` is 64 lowercase hexadecimal characters (Ed25519 public key), `fromDsaPublicKey` is 3,904 lowercase hexadecimal characters (1,952-byte ML-DSA-65 public key), `signature` is 128 lowercase hexadecimal characters (64-byte Ed25519 signature), and `signatureMldsa65` is 6,618 lowercase hexadecimal characters (3,309-byte ML-DSA-65 signature). `payload` is already end-to-end encrypted. The signed bytes are the UTF-8 bytes of `palexplorer-mailbox-v2`, a line feed (`0x0A`), and the JSON text (no whitespace) of the object holding the fields in the exact order `v`, `from`, `fromDsaPublicKey`, `timestamp`, `payload`. `signature` is the Ed25519 signature by `from`, and `signatureMldsa65` is the ML-DSA-65 signature by `fromDsaPublicKey` with ASCII context `palexplorer-mailbox-v2`. Both signatures MUST verify (strict-AND, D3), and `SHA-384("pal3-identity-v1" || unhex(from) || unhex(fromDsaPublicKey))` MUST equal the pinned hybrid identity digest (§4.4) of the sending pal (`E_MAILBOX_IDENTITY_MISMATCH` otherwise). A v2 blob MUST NOT exceed 24 KiB (24,576 bytes; `E_MESSAGE_TOO_LARGE` otherwise).
-
-**Legacy mailbox blob v1 transition and no-downgrade rule.** For transition from Draft 0.6.22, a `"v": 1` blob is `{ "v": 1, "from": senderPublicKey, "timestamp": integer, "payload": object, "signature": hex }` signed with Ed25519 by `from` over `palexplorer-mailbox-v1`, a line feed, and the JSON text (no whitespace) in key order `v`, `from`, `timestamp`, `payload`, at most 16 KiB. Once a recipient has received a valid `"v": 2` blob from a pal, or holds a pinned hybrid identity for that pal marked as v2-capable, the recipient MUST reject every subsequent `"v": 1` blob from that pal (`E_MAILBOX_DOWNGRADE`). A recipient reads the locations of the current day and the previous 6 days, verifies the signature (and hybrid pin for v2), ignores entries older than 7 days, and drops duplicates by `(from, timestamp, SHA-384(payload))`, so a message that arrives both in a session and through a mailbox is delivered once. A blob whose signature fails, is missing `signatureMldsa65` under `"v": 2`, or fails after a change to `timestamp`, MUST be dropped (`E_MAILBOX_BAD_SIGNATURE`).
+**Mailbox blob v3.** The blob is the UTF-8 JSON text of `{ "v": 3, "from": senderPublicKey, "timestamp": integer, "payload": object, "signature": hex }`, where `from` is the sender's ML-DSA-87 identity key as 5,184 lowercase hexadecimal characters and `signature` is the 4,627-byte ML-DSA-87 signature as 9,254 lowercase hexadecimal characters. `payload` is already end-to-end encrypted. The signed bytes are the UTF-8 bytes of `palexplorer-mailbox-v3`, a line feed (`0x0A`), and the JSON text (no whitespace) of the object holding the fields in the exact order `v`, `from`, `timestamp`, `payload`. `signature` is ML-DSA-87 by `from` with ASCII context `palexplorer-mailbox-v3` and MUST verify, and `SHA-384("pal3-identity-v2" || unhex(from))` MUST equal the pinned identity digest (§4.4) of the sending pal (`E_MAILBOX_IDENTITY_MISMATCH` otherwise). A blob MUST NOT exceed 24 KiB (24,576 bytes; `E_MESSAGE_TOO_LARGE` otherwise). A blob with another `"v"` (including the `"v": 1` and `"v": 2` blobs of Draft 0.6.x) MUST be dropped (`E_MAILBOX_BAD_SIGNATURE`). A recipient reads the locations of the current day and the previous 6 days, verifies the signature and the pin, ignores entries older than 7 days, and drops duplicates by `(from, timestamp, SHA-384(payload))`, so a message that arrives both in a session and through a mailbox is delivered once. A blob whose signature fails, is missing, or fails after a change to `timestamp`, MUST be dropped (`E_MAILBOX_BAD_SIGNATURE`).
 
 A sender uses a mailbox only when no session can be opened. While a private network profile is active, the public DHT MUST NOT be used, so delivery is by session only and the message stays queued.
 
@@ -961,7 +1008,7 @@ A sender uses a mailbox only when no session can be opened. While a private netw
 
 ### 14.8 Error Identifiers (informative)
 
-`E_PAL3_UNREACHABLE`, `E_CHAT_NOT_A_PAL`, `E_MESSAGE_TOO_LARGE`, `E_MAILBOX_BAD_SIGNATURE`, `E_MAILBOX_IDENTITY_MISMATCH`, `E_MAILBOX_DOWNGRADE`, `E_PAL3_RELAY_BLIND_MISMATCH`, `E_PAL3_RELAY_REPLAY`, `E_PAL3_RELAY_NOT_ENABLED`.
+`E_PAL3_UNREACHABLE`, `E_CHAT_NOT_A_PAL`, `E_MESSAGE_TOO_LARGE`, `E_MAILBOX_BAD_SIGNATURE`, `E_MAILBOX_IDENTITY_MISMATCH`, `E_PAL3_RELAY_BLIND_MISMATCH`, `E_PAL3_RELAY_REPLAY`, `E_PAL3_RELAY_NOT_ENABLED`.
 
 ### 14.9 Privacy Considerations (informative)
 
@@ -976,14 +1023,14 @@ Both mechanisms in this section are additive capability-negotiated extensions (�
 
 **Sealed relay reservations (`relay-seal.v1`).** To hide the reserving peer's long-term identity from the relay, a client advertising `relay-seal.v1` replaces the cleartext client identity digest of §4.1 N6 with a fresh per-reservation HMAC commitment and an AEAD-sealed accounting token:
 
-1. **Blind client commitment.** For a 16-byte `session_id` and its own 48-byte hybrid identity digest `client_identity_digest` (§4.4), the reserving client generates a fresh 32-byte random blinding nonce `r_client` and computes `blind_client_id = HMAC-SHA-384(key = r_client, data = "pal3-relay-blind-v1" || 0x00 || client_identity_digest || session_id)` (48 bytes). The client MUST send only `blind_client_id` to the relay and MUST NOT reveal `client_identity_digest` or `r_client` to the relay.
-2. **Signed reservation and sealed `relay_token`.** The relay constructs the PAL-CBOR map `body = { v: 1, sessionId (16B), relayEdPk (32B), relayDsaPk (1952B), blindClientId (48B), issuedAtMs (u64), expiresAtMs (u64), byteQuota (u64), bandwidthBps (u64) }` and signs `msg = ascii("pal3-relay-sealed-v1") || SHA-384(body)` with both Ed25519 and ML-DSA-65 (ASCII context `pal3-relay-sealed-v1`, strict-AND). The relay also seals its accounting state under a relay-local 32-byte key `K_relay` (rotated at least every 24 hours, never shared): `aad = "pal3-relay-token-v1" || 0x00 || sessionId (16B) || blindClientId (48B)`, `token_plain = u64be(issuedAtMs) || u64be(expiresAtMs) || u64be(byteQuota) || u64be(bandwidthBps)` (32 bytes), and `relay_token = nonce (12B) || ChaCha20-Poly1305(K_relay, nonce, aad, token_plain)` (60 bytes total).
-3. **Blind reservation envelope and verification.** The reserving client delivers `{ body, sigEd25519, sigMldsa65, relayToken, rClient (32B), clientIdentityDigest (48B) }` to its pal inside an end-to-end encrypted signaling blob (§4) or `onion/3` control cell (§15.9). The pal MUST verify in order: `sessionId` is 16 bytes (`E_PAL3_RELAY_INVALID`), the relay's hybrid identity digest matches the pinned relay (`E_PAL3_RELAY_ISSUER_MISMATCH`), `blindClientId` equals `HMAC-SHA-384(rClient, "pal3-relay-blind-v1" || 0x00 || clientIdentityDigest || sessionId)` in constant time (`E_PAL3_RELAY_BLIND_MISMATCH`), `clientIdentityDigest` equals the expected pal's pinned hybrid identity (`E_PAL3_RELAY_BLIND_MISMATCH`), `issuedAtMs <= now + 300_000` (`E_PAL3_RELAY_INVALID`), `expiresAtMs > now` (`E_PAL3_RELAY_EXPIRED`), and both Ed25519 and ML-DSA-65 signatures verify (`E_PAL3_RELAY_AUTH_FAILED`).
+1. **Blind client commitment.** For a 16-byte `session_id` and its own 48-byte identity digest `client_identity_digest` (§4.4), the reserving client generates a fresh 32-byte random blinding nonce `r_client` and computes `blind_client_id = HMAC-SHA-384(key = r_client, data = "pal3-relay-blind-v1" || 0x00 || client_identity_digest || session_id)` (48 bytes). The client MUST send only `blind_client_id` to the relay and MUST NOT reveal `client_identity_digest` or `r_client` to the relay.
+2. **Signed reservation and sealed `relay_token`.** The relay constructs the PAL-CBOR map `body = { v: 2, sessionId (16B), relayPk (2592B), blindClientId (48B), issuedAtMs (u64), expiresAtMs (u64), byteQuota (u64), bandwidthBps (u64) }` and signs `msg = ascii("pal3-relay-sealed-v2") || SHA-384(body)` with ML-DSA-87 (ASCII context `pal3-relay-sealed-v2`). The relay also seals its accounting state under a relay-local 32-byte key `K_relay` (rotated at least every 24 hours and after at most 2^32 tokens, never shared): `aad = "pal3-relay-token-v1" || 0x00 || sessionId (16B) || blindClientId (48B)`, `token_plain = u64be(issuedAtMs) || u64be(expiresAtMs) || u64be(byteQuota) || u64be(bandwidthBps)` (32 bytes), and `relay_token = nonce (12 random bytes) || AES-256-GCM(K_relay, nonce, aad, token_plain)` (60 bytes total).
+3. **Blind reservation envelope and verification.** The reserving client delivers `{ body, sigMldsa87, relayToken, rClient (32B), clientIdentityDigest (48B) }` to its pal inside an end-to-end encrypted signaling blob (§4) or `onion/4` cell (§15). The pal MUST verify in order: `body.v` is 2 and `sessionId` is 16 bytes (`E_PAL3_RELAY_INVALID`), the identity digest of `relayPk` matches the pinned relay (`E_PAL3_RELAY_ISSUER_MISMATCH`), `blindClientId` equals `HMAC-SHA-384(rClient, "pal3-relay-blind-v1" || 0x00 || clientIdentityDigest || sessionId)` in constant time (`E_PAL3_RELAY_BLIND_MISMATCH`), `clientIdentityDigest` equals the expected pal's pinned identity digest (`E_PAL3_RELAY_BLIND_MISMATCH`), `issuedAtMs <= now + 300_000` (`E_PAL3_RELAY_INVALID`), `expiresAtMs > now` (`E_PAL3_RELAY_EXPIRED`), and the ML-DSA-87 signature verifies (`E_PAL3_RELAY_AUTH_FAILED`).
 4. **Relay presentation.** When a peer presents `(sessionId, blindClientId, relayToken)` to the relay, the relay MUST authenticate and decrypt `relayToken` under `K_relay` with `aad = "pal3-relay-token-v1" || 0x00 || sessionId || blindClientId`, reject any authentication failure or mismatch (`E_PAL3_RELAY_INVALID`) or expiry (`E_PAL3_RELAY_EXPIRED`), and meter `byteQuota` and `bandwidthBps` per `(sessionId, blindClientId)`.
 
 **Optional multi-hop carried sessions (`relay-multihop.v1`).** To prevent a single carried-session relay from seeing both peers' network addresses, two peers that both negotiate `relay-multihop.v1` and have explicitly opted into relayed carriage (§14.1; never enabled by default, `E_PAL3_RELAY_NOT_ENABLED` otherwise) MAY chain an entry relay `R1` and a rendezvous relay `R2` operated independently:
 
-1. **Circuit binding.** Peer A holds a sealed reservation on `R1` (`session_id_1`, 16 bytes) and receives Peer B's sealed reservation on `R2` (`session_id_2`, 16 bytes) over an end-to-end encrypted `onion/3` control message (§15.9). Peer A instructs `R1` over its authenticated `PAL/3` control session to bridge `session_id_1` to `session_id_2` at `R2`; the bridge instruction MUST NOT include Peer B's long-term identity.
+1. **Circuit binding.** Peer A holds a sealed reservation on `R1` (`session_id_1`, 16 bytes) and receives Peer B's sealed reservation on `R2` (`session_id_2`, 16 bytes) over an end-to-end encrypted `onion/4` cell (§15). Peer A instructs `R1` over its authenticated `PAL/3` control session to bridge `session_id_1` to `session_id_2` at `R2`; the bridge instruction MUST NOT include Peer B's long-term identity.
 2. **Wire framing (`RELAY_MH`).** Each carried datagram on a leg carries `frame_type (u8 = 0x52) || hop_session_id (16 B) || seq (u64be) || payload_len (u16be) || opaque_record (payload_len B)`. `payload_len` MUST be at least 1 and at most 1,200 bytes (total frame at most 1,227 bytes); any frame with `frame_type != 0x52`, `payload_len == 0`, `payload_len > 1200`, or mismatched byte length MUST be dropped (`E_PAL3_RELAY_INVALID`).
 3. **Per-leg rewriting and replay protection.** When forwarding between `Peer A <-> R1` (`session_id_1`) and `R1 <-> R2` (`session_id_2`), `R1` MUST replace `hop_session_id` with the outbound leg's session identifier and MUST assign an independent monotonic per-leg `seq` starting at `0`, leaving `opaque_record` untouched. Each relay MUST maintain a sliding-window replay filter of at least 64 sequence numbers per leg and drop duplicate or below-window `seq` values (`E_PAL3_RELAY_REPLAY`).
 4. **Padding.** When `privacyMode` is `maximum`, endpoints SHOULD pad each `opaque_record` to 1,200 bytes with `pad.v1` (§6.1) before framing.
@@ -991,83 +1038,92 @@ Both mechanisms in this section are additive capability-negotiated extensions (�
 ### 14.11 Product SDK and Transport Boundaries
 
 - **SDK-only boundary.** Products built on PAL/3 (desktop, CLI, mobile, server and agent delegates) MUST consume the protocol through the versioned SDK surface (`@hn2/pal-sdk` for protocol nodes and `@palexplorer/sdk` for application capabilities) and MUST NOT import internal `@hn2/protocol` paths directly outside the dedicated transport adapter module.
-- **Identity-only product API.** Product-facing APIs address peers by their peer identifier (the 96-hex SHA-384 peer hash of §14.5) only, and carry the Ed25519 identity key only where a signature is verified. Transient network endpoints (`host`, `port`, `ip`, `pal3Host`, `pal3Port`, `serveUrl`, `directAddress`, `externalAddress`, `localIp`, `remoteAddress`, `remotePort`) are confined to the transport carrier and MUST NOT appear in product API responses, persisted database records, renderer IPC payloads or diagnostic logs.
+- **Identity-only product API.** Product-facing APIs address peers by their peer identifier (the 96-hex SHA-384 peer hash of §14.5) only, and carry the ML-DSA-87 identity key only where a signature is verified. Transient network endpoints (`host`, `port`, `ip`, `pal3Host`, `pal3Port`, `serveUrl`, `directAddress`, `externalAddress`, `localIp`, `remoteAddress`, `remotePort`) are confined to the transport carrier and MUST NOT appear in product API responses, persisted database records, renderer IPC payloads or diagnostic logs.
 - **Native UDP-only boundary.** Native peer-to-peer product traffic MUST use UDP carriers only (`C2` PAL-UDP or `C1` UDP-only ICE with `enableIceTcp: false`) and MUST NOT fall back to TCP or HTTP for peer data. Local daemon-to-application control on the same host MUST use framed OS IPC (Unix domain sockets or Windows named pipes), never a loopback HTTP listener.
 
 ---
 
-## 15. Multi-Hop Relay Cells (`onion/2`)
+## 15. Multi-Hop Relay Cells (`onion/4`)
 
-This section is normative unless marked informative. It specifies the cell that carries a small payload through one, two or three relays so that no single relay knows both the sender and the destination. It is written from the reference implementation (`hn2/pal-core#337`). The vector `test-vectors/v3/pal3-v0.6-onion2-vectors.json` gives the sizes, a three-hop cell with every forwarded cell, and a fragmentation case.
+This section is normative unless marked informative. It specifies the sealed box v2 that the protocol uses wherever it seals to an ML-KEM-1024 key, and the cell that carries a small payload through one, two or three relays so that no single relay knows both the sender and the destination. Draft 0.6.x defined `onion/2` and `onion/3`; both are removed (`onion/3` blinds an elliptic-curve group element at each hop, and no Diffie-Hellman group is CNSA 2.0). The vector `test-vectors/v3/pal3-v0.7-onion4-vectors.json` gives the sizes, three-hop, two-hop and one-hop cells with every forwarded cell, a fragmentation case and rejected cells; `test-vectors/v3/pal3-v0.6-primitive-vectors.json` (`sealedBox`) gives sealed boxes.
 
 ### 15.1 Scope and Capability
 
-- **Capability.** A peer that implements this section advertises the capability string `onion/2`. A sender MUST NOT send a cell through a relay, or to a destination, that does not advertise `onion/2`.
+- **Capability.** A peer that implements this section advertises the capability string `onion/4`. A sender MUST NOT send a cell through a relay, or to a destination, that does not advertise `onion/4`. A peer MUST NOT accept or send `onion/2` or `onion/3` cells.
 - **What a cell carries.** A cell carries control messages. The payload MUST already be encrypted end to end for the destination; the last relay sees the payload bytes.
-- **Bulk data.** File data SHOULD NOT be sent in cells: three hops multiply the traffic roughly fourfold.
+- **Bulk data.** File data SHOULD NOT be sent in cells: three hops multiply the traffic roughly fourfold, and every cell carries about 6.6 KB of header.
 - **Carriage.** How a cell travels between two hops is not part of this section. A hop treats a cell as one opaque byte string of the cell size.
+- **Keys.** A relay's onion key is its ML-KEM-1024 signaling key (§4.4), learned with its identity; a hop is named by its 48-byte identity digest (§4.4).
 
 ### 15.2 Constants
 
 | Name | Value | Meaning |
 |---|---|---|
 | `MAX_HOPS` | 3 | Largest number of relays on a path |
-| `CELL_SIZE` | 1024 bytes by default; 512 to 2048 allowed | Size of every cell on a path |
-| `SEAL` | 48 bytes | Sealed-box overhead: 32-byte ephemeral public key and 16-byte tag |
-| `NEXT` | 32 bytes | Ed25519 public key of the next hop |
+| `CT` | 1568 bytes | ML-KEM-1024 ciphertext |
+| `ID` | 48 bytes | Identity digest of the next hop or of the destination |
+| `MAC` | 48 bytes | HMAC-SHA-384 of a hop |
+| `HOP_SLOT` | `1 + ID + MAC + CT` = 1665 bytes | `hopType (1) \|\| nextHop (48) \|\| nextMac (48) \|\| nextCt (1568)` |
+| `BETA_LEN` | `MAX_HOPS × HOP_SLOT` = 4995 bytes | Routing header |
+| `HEADER_LEN` | `CT + BETA_LEN + MAC` = 6611 bytes | Header of every cell |
+| `CELL_SIZE` | 8192 bytes by default; 7168 to 16384 allowed | Size of every cell on a path |
 | `LEN` | 2 bytes | Payload length, unsigned, big-endian |
-| `LAYER_GROWTH` | `NEXT + SEAL` = 80 bytes | Bytes that each additional layer adds |
 
-- **Capacity.** `capacity = CELL_SIZE - 1 - SEAL - NEXT - LEN - (MAX_HOPS - 1) × LAYER_GROWTH = CELL_SIZE - 243`. It is 781 bytes for a 1024-byte cell, and it is the same for one, two and three hops.
-- **Layer length.** `layerLength(h) = SEAL + NEXT + LEN + capacity + (h - 1) × LAYER_GROWTH`, where `h` is the remaining-hops value. For a 1024-byte cell it is 863, 943 and 1023 bytes for `h` = 1, 2 and 3.
-- **Cell size.** Every cell on a path MUST have the same size, and a relay MUST forward a cell of the size it received. A sender SHOULD use 1024 bytes unless the network it belongs to sets another size. A cell whose size is outside 512 to 2048 bytes MUST be rejected.
+- **Capacity.** `DELTA_LEN = CELL_SIZE - HEADER_LEN` and `capacity = DELTA_LEN - LEN = CELL_SIZE - 6613`. It is 1,579 bytes for an 8192-byte cell, the same for one, two and three hops.
+- **Cell size.** Every cell on a path MUST have the same size, and a relay MUST forward a cell of the size it received. A sender SHOULD use 8192 bytes unless the network it belongs to sets another size. A cell whose size is outside 7168 to 16384 bytes MUST be rejected (`E_ONION_INVALID`).
 
 ### 15.3 Cell Layout
 
 ```
-cell          = remainingHops (1 byte) || layer (layerLength(remainingHops) bytes) || padding
-layer         = sealedBox(relayKey, nextHop (32 bytes) || inner)
-inner         = layer for the next relay            when remainingHops > 1
-              = payloadField                        when remainingHops = 1
-payloadField  = length (2 bytes, big-endian) || payload || fill      (LEN + capacity bytes)
+cell          = ct (1568 B) || beta (4995 B) || gamma (48 B) || delta (CELL_SIZE - 6611 B)
+payloadField  = length (2 B, big-endian) || payload || fill      (DELTA_LEN bytes)
 ```
 
-- **`remainingHops`** is the number of relays that still have to open a layer, from 1 to `MAX_HOPS`. It is in the clear (§15.8).
-- **`nextHop`** is the Ed25519 public key of the next relay, or of the destination when `remainingHops` is 1.
-- **`fill`** and **`padding`** are fresh random bytes. `padding` fills the cell to the cell size; it is empty when `remainingHops` is 3.
-- **`payload`** is at most `capacity` bytes. A longer payload is fragmented (§15.6).
+- There is no cleartext hop count. Every hop sends and receives `CELL_SIZE` bytes with a header of the same layout, and a link observer cannot tell a hop's position on the path or the path length.
+- **`fill`** and the exit `tailPad` (§15.5) are fresh random bytes. `payload` is at most `capacity` bytes; a longer payload is fragmented (§15.6).
 
-### 15.4 Sealed Box
+### 15.4 Sealed Box v2
 
-`sealedBox(relayKey, m)` is:
+`sealedBox(ek, m, aad)`, used by `SEALED_HELLO` (§5.1), signaling and inbox blobs (§4) and anywhere else this draft seals to an ML-KEM-1024 key, is:
 
-1. The relay's X25519 public key `R` is derived from its Ed25519 public key: `u = (1 + y) / (1 - y) mod 2^255 - 19`. The matching secret key is the first 32 bytes of SHA-512 of the Ed25519 seed, clamped.
-2. The sender generates a fresh X25519 key pair `(e, E)` for every layer of every cell.
-3. `shared = X25519(e, R)`. If `shared` is 32 zero bytes, the sender MUST abort and the relay MUST reject the cell.
-4. `key = HKDF-SHA-384(ikm = shared, salt = E || R, info = "pal-sealed-box-v1", length = 32)`.
-5. The output is `E (32 bytes) || ciphertext || tag (16 bytes)`, where ciphertext and tag are ChaCha20-Poly1305 (RFC 8439) of `m` under `key`, with a nonce of 12 zero bytes and no associated data. The key is used for exactly one message, so the nonce never repeats under a key.
+1. `(ct, ss) = ML-KEM-1024.Encaps(ek)`, after the FIPS 203 modulus check of `ek` (§11.2 item 7).
+2. `key = HKDF-SHA-384(ikm = ss, salt = SHA-384(ct || ek), info = "pal3-cnsa2-seal-v1", 32)`.
+3. The output is `ct (1568 bytes) || AES-256-GCM(key, nonce = 0^12, m, aad)` (ciphertext and 16-byte tag). The overhead is 1,584 bytes.
 
-A sender MUST NOT reuse an ephemeral key. The box does not authenticate the sender: a cell is anonymous by design, and the payload carries its own authentication.
+The key is used for exactly one message, so the zero nonce never repeats under a key. `ss` and `key` MUST be zeroized after use. The recipient decapsulates `ct` with its secret key, derives `key` with its own `ek` and opens the rest; a sealed box shorter than 1,584 bytes or one that does not open is rejected (`E_PAL3_AEAD_AUTH`). The box does not authenticate the sender; the payload carries its own authentication where it needs one. This is `seal` / `open` of `@hn2/protocol/crypto`.
 
 ### 15.5 Building and Relaying
 
-**Sender.** For relays `r1 … rn` (`r1` first, `1 ≤ n ≤ MAX_HOPS`) and destination `d`:
+**Hop keys.** For hop `i` with ML-KEM-1024 key `ek_i`, ciphertext `ct_i` and shared secret `s_i`, sender and relay derive, with `salt_i = SHA-384(ct_i || ek_i)`:
+- `rho_i = HKDF-SHA-384(ikm = s_i, salt = salt_i, info = "pal3-onion4-rho-v1", 32)` (header stream key)
+- `mu_i = HKDF-SHA-384(ikm = s_i, salt = salt_i, info = "pal3-onion4-mu-v1", 48)` (MAC key)
+- `pi_i = HKDF-SHA-384(ikm = s_i, salt = salt_i, info = "pal3-onion4-pi-v1", 32)` (payload stream key)
+- `replayKey_i = SHA-384("pal3-onion4-replay-v1" || 0x00 || ct_i)` (48 bytes)
+- `stream(key, len)` is the AES-256-CTR keystream of `len` bytes under `key` with a 16-byte all-zero initial counter block. Each stream key is used for one stream only.
+- `mac(mu_i, ct_i, beta_i, delta_i) = HMAC-SHA-384(mu_i, ct_i || beta_i || delta_i)` (48 bytes).
 
-1. Build `payloadField`.
-2. Set `inner = payloadField` and `next = d`. For `i = n` down to 1: `inner = sealedBox(ri, next || inner)`, then `next = ri`.
-3. Send `n || inner || padding` to `r1`.
+**Sender.** For relays `0 .. n-1` (`1 ≤ n ≤ MAX_HOPS`) with identity digests `P_0 .. P_{n-1}` and keys `ek_0 .. ek_{n-1}`, and the destination digest `D`:
+1. For every `i`, `(ct_i, s_i) = ML-KEM-1024.Encaps(ek_i)`, fresh for every cell, and derive `rho_i`, `mu_i`, `pi_i`.
+2. `delta_n = payloadField` (`DELTA_LEN` bytes, with fresh random `fill`). For `i = n-1` down to `0`: `delta_i = delta_{i+1} XOR stream(pi_i, DELTA_LEN)`.
+3. Fillers: `phi_0` is empty; for `k = 1 .. n-1`, `phi_k = (phi_{k-1} || 0x00^{HOP_SLOT}) XOR stream(rho_{k-1}, BETA_LEN + HOP_SLOT)[BETA_LEN + HOP_SLOT - k × HOP_SLOT .. BETA_LEN + HOP_SLOT]`.
+4. Exit hop `i = n-1`: `tailPad` is `(MAX_HOPS - n) × HOP_SLOT` fresh random bytes, `slot = 0x02 || D || 0x00^{MAC + CT} || tailPad` (`(MAX_HOPS - n + 1) × HOP_SLOT` bytes), `beta_{n-1} = (slot XOR stream(rho_{n-1}, BETA_LEN)[0 .. len(slot)]) || phi_{n-1}` and `gamma_{n-1} = mac(mu_{n-1}, ct_{n-1}, beta_{n-1}, delta_{n-1})`.
+5. For `i = n-2` down to `0`: `beta_i = (0x01 || P_{i+1} || gamma_{i+1} || ct_{i+1} || beta_{i+1}[0 .. BETA_LEN - HOP_SLOT]) XOR stream(rho_i, BETA_LEN)` and `gamma_i = mac(mu_i, ct_i, beta_i, delta_i)`.
+6. Send `ct_0 || beta_0 || gamma_0 || delta_0` to relay `0`.
 
-**Relay.** A relay that receives a cell MUST do the following in order, and MUST drop the cell without a reply when a step fails:
+**Relay.** A relay that receives a cell MUST perform these steps in order and MUST drop the cell without a reply when a step fails:
+1. Check that the cell size is allowed (`E_ONION_INVALID`). Split it into `ct`, `beta`, `gamma` and `delta`.
+2. Compute `replayKey`. If it is in the replay cache, drop the cell (`E_REPLAY`).
+3. `s = ML-KEM-1024.Decaps(dk, ct)` with its onion secret key and derive `rho`, `mu`, `pi`. (ML-KEM decapsulation never fails; a forged `ct` gives an unrelated `s`, and the next step rejects it.)
+4. Verify `gamma == mac(mu, ct, beta, delta)` in constant time (`E_UNAUTHORIZED`). Because `gamma` covers `ct || beta || delta`, any change to the cell is rejected here.
+5. Add `replayKey` to the replay cache.
+6. `B = (beta || 0x00^{HOP_SLOT}) XOR stream(rho, BETA_LEN + HOP_SLOT)`. Read `hopType = B[0]`, `nextHop = B[1..49]`, `nextMac = B[49..97]`, `nextCt = B[97..1665]` and `nextBeta = B[1665 .. 1665 + BETA_LEN]`.
+7. `nextDelta = delta XOR stream(pi, len(delta))`.
+8. If `hopType` is `0x01`: forward `nextCt || nextBeta || nextMac || nextDelta` to `nextHop`.
+9. If `hopType` is `0x02`: read `length = u16be(nextDelta[0..2])`, reject a length above `len(nextDelta) - 2` (`E_ONION_INVALID`), and deliver `nextDelta[2 .. 2 + length]` to `nextHop`, the destination.
+10. Any other `hopType` is dropped (`E_ONION_INVALID`).
 
-1. Check that the cell size is allowed (`E_ONION_INVALID`) and that `remainingHops` is from 1 to `MAX_HOPS` (`E_ONION_TTL`).
-2. Compute the replay key: SHA-384 of the first `1 + layerLength(remainingHops)` bytes of the cell. The padding is not part of the key, because anyone on the link can change it. If the key is in the replay cache, drop the cell (`E_REPLAY`).
-3. Open the layer with its own key (`E_UNAUTHORIZED` when the box does not open). Add the replay key to the cache.
-4. If `remainingHops` is greater than 1: forward `(remainingHops - 1) || inner || fresh random padding` to `nextHop`.
-5. If `remainingHops` is 1: read `length`, reject a length above `capacity` (`E_ONION_INVALID`), and deliver `payload` to `nextHop`, the destination.
-
-- **Replay cache.** A relay MUST keep replay keys for at least as long as it would still forward the cell, and MUST bound the size of the cache.
+- **Replay cache.** A relay MUST keep replay keys for at least as long as it would still forward the cell, MUST bound the size of the cache and SHOULD rotate its onion key (§4.5 prekeys) so that the cache can be emptied.
 - **Jitter.** A relay SHOULD delay each forwarded cell by a random time; the reference implementation uses 0 to 20 milliseconds.
-- **Padding.** A relay MUST replace the padding with fresh random bytes. It MUST NOT copy the padding it received.
 
 ### 15.6 Fragmentation
 
@@ -1078,66 +1134,81 @@ fragment = messageId (8 bytes) || index (2 bytes, big-endian) || count (2 bytes,
 ```
 
 - `messageId` is random and the same for all fragments of one payload. `index` counts from 0. `count` is the number of fragments, from 1 to 65535.
-- `data` is at most `capacity - 12` bytes: 769 bytes for a 1024-byte cell. Every fragment except the last carries exactly that many bytes.
-- The destination MUST reject a fragment set when `count` is 0, an `index` is not below `count`, the fragments disagree on `messageId` or `count`, or a fragment is missing (`E_ONION_INVALID`). It MUST bound the memory and the time it spends on incomplete payloads.
+- `data` is at most `capacity - 12` bytes: 1,567 bytes for an 8192-byte cell. Every fragment except the last carries exactly that many bytes.
+- The destination MUST reject a fragment set when `count` is 0, an `index` is not below `count`, the fragments disagree on `messageId` or `count`, or a fragment is missing (`E_ONION_INVALID`). It MUST bound the memory and the time it spends on incomplete payloads, as for datagram reassembly (§11.2 item 3).
 - The sender SHOULD send the fragments of one payload over paths that are chosen independently.
 
 ### 15.7 Error Identifiers (informative)
 
-`E_ONION_INVALID`, `E_ONION_TOO_LARGE`, `E_ONION_TTL`, `E_UNAUTHORIZED`, `E_REPLAY`. These are local results. A relay never returns an error to the previous hop.
+`E_ONION_INVALID`, `E_ONION_TOO_LARGE`, `E_UNAUTHORIZED`, `E_REPLAY`. These are local results. A relay never returns an error to the previous hop.
 
 ### 15.8 Privacy Considerations (informative)
 
-- **Size.** Every cell on a path has one size, so the size identifies neither the message nor the hop count.
-- **A relay** learns the previous hop and the next hop. The first relay learns the sender's network address; the last relay learns the destination's public key and the end-to-end encrypted payload.
+- **Size and position.** Every cell on a path has one size and one header layout, and the header is re-encrypted at every hop, so neither the size nor the bytes identify the message, the hop count or a hop's position.
+- **A relay** learns the previous hop and the next hop. The first relay learns the sender's network address; the last relay learns the destination's identity digest and the end-to-end encrypted payload.
 - **All relays together** learn the full path. The protection depends on relays that are run by independent operators.
-- **A link observer** watching `onion/2` cells sees `remainingHops` and therefore how far along its path a cell is. `onion/3` (§15.9) eliminates cleartext `remainingHops` via Sphinx-style header blinding so that cells at every hop are bitwise indistinguishable.
+- **Key compromise.** A relay's onion key opens only the hop keys of cells that crossed that relay; a sender encapsulates afresh for every cell.
 - **A global observer** can correlate cells that enter and leave relays by timing. Jitter helps only in part, and nothing is claimed against this adversary.
 
-### 15.9 Blinded Multi-Hop Relay Cells (`onion/3`)
+---
 
-`onion/3` is an additive Sphinx-style header-blinded replacement for `onion/2` that removes the cleartext `remainingHops` byte and makes every forwarded cell bitwise unlinkable and indistinguishable across hop positions and path lengths (1 to 3 hops). The vector `test-vectors/v3/pal3-v0.6-onion3-vectors.json` gives the constants, three-hop, two-hop and one-hop cells with every forwarded cell, and rejection cases.
+## 16. Sync Envelope v2 (PAL/2 Message Layer)
 
-- **Capability.** A peer that implements this subsection advertises `onion/3` (and MAY also advertise `onion/2` for transition). When every relay on a path and the destination advertise `onion/3`, the sender MUST use `onion/3`. A sender MUST NOT send an `onion/3` cell through a relay, or to a destination, that does not advertise `onion/3`.
-- **Constants and layout.** `MAX_HOPS` = 3, `CELL_SIZE` = 1024 bytes by default (512 to 2048 allowed; any size outside 512..2048 MUST be rejected with `E_ONION_INVALID`), `ALPHA` = 32 bytes, `HOP_SLOT` = 49 bytes (`hopType (1 B) || nextHop (32 B) || nextMac (16 B)`), `BETA_LEN` = `MAX_HOPS × HOP_SLOT` = 147 bytes, `MAC` = 16 bytes, `HEADER_LEN` = `ALPHA + BETA_LEN + MAC` = 195 bytes, `DELTA_LEN` = `CELL_SIZE - HEADER_LEN` = `CELL_SIZE - 195` bytes, `LEN` = 2 bytes, and `capacity` = `DELTA_LEN - LEN` = `CELL_SIZE - 197` bytes (827 bytes for a 1024-byte cell; fragment data is at most `capacity - 12` = 815 bytes using the fragmentation header of §15.6).
+This section specifies the JSON envelope that Palexplorer components (the sync daemon, chat, share offers) exchange outside a PAL/3 session. It is the PAL/2 message layer rebuilt on suite `0x0004` (hn2/pal-spec#143, hn2/pal-core#657, #696, #697). It is not a PAL/3 record and does not use the TLV codec, but it uses only the algorithms of A.6: no classical public-key algorithm appears in it. The Ed25519 envelope of [`spec/v2/PAL-2.0-LEGACY.md`](../v2/PAL-2.0-LEGACY.md) is version 1 of this object; `@hn2/protocol` 11.2.0 rejects it with `E_VERSION_MISMATCH` (below).
 
-```
-cell          = alpha (32 B) || beta (147 B) || gamma (16 B) || delta (CELL_SIZE - 195 B)
-payloadField  = length (2 B, big-endian) || payload || fill      (DELTA_LEN bytes)
-```
+### 16.1 In-memory Form and Signature
 
-There is no cleartext `remainingHops` byte on the wire; every hop sends and receives `CELL_SIZE` bytes with an identical 195-byte header.
+An envelope is a JSON object with the members `v` (the integer `2`), `type` (string), `from`, `to`, `id` (string, unique per sender), `ts` (ISO 8601 UTC string), `payload` (JSON value), `sig`, and optionally `protocolVersion`, `capabilities`, `notify`, `priority`, `_ack`, `_seq`, `_ttl` and `_relay`. In the **in-memory form** `from` is the sender's ML-DSA-87 public key (§4.4) as 5,184 lowercase hexadecimal characters, `sig` is the signature as 9,254 hexadecimal characters, `to` is `null` or the recipient's ML-DSA-87 key (5,184 characters) or ML-KEM-1024 encapsulation key (3,136 characters) in hexadecimal, and a sealed payload (16.3) is `{ "_enc": true, "_cipher": <hex> }`.
 
-- **Key derivation and stream cipher.** Let `R_i` be relay `i`'s X25519 public key derived from its Ed25519 public key (§15.4) and `r_i` its matching clamped X25519 secret key. Given the hop group element `alpha_i` (32 bytes) and shared secret `s_i` (32 bytes), both sender and relay derive:
-  - `rho_i = HKDF-SHA-384(ikm = s_i, salt = alpha_i || R_i, info = "pal3-onion3-rho-v1", length = 32)` (header stream key)
-  - `mu_i  = HKDF-SHA-384(ikm = s_i, salt = alpha_i || R_i, info = "pal3-onion3-mu-v1", length = 32)` (MAC key)
-  - `pi_i  = HKDF-SHA-384(ikm = s_i, salt = alpha_i || R_i, info = "pal3-onion3-pi-v1", length = 32)` (payload stream key)
-  - `b_i   = HKDF-SHA-384(ikm = s_i, salt = alpha_i || R_i, info = "pal3-onion3-blind-v1", length = 32)` (next-hop X25519 blinding scalar)
-  - `replayKey_i = SHA-384("pal3-onion3-replay-v1" || 0x00 || alpha_i || R_i || s_i)` (48 bytes)
-  - `stream(key, len)` is the RFC 8439 IETF ChaCha20 keystream of `len` bytes under 32-byte `key`, 12-byte all-zero nonce, and initial 32-bit block counter `0`.
-  - `mac(mu_i, alpha_i, beta_i, delta_i)` is the first 16 bytes of `HMAC-SHA-384(mu_i, alpha_i || beta_i || delta_i)`.
+- **Canonical bytes.** The envelope without `sig`, serialised as JSON with the keys of every object sorted by code unit order, array order kept and no whitespace, encoded as UTF-8.
+- **Signature.** `sig = ML-DSA-87(SHA-384(canonical bytes), ctx = "pal2-envelope-v2")`, made by the key in `from`. The message is the 48-byte digest alone, with no `ascii(context)` prefix (it is not a signed object of A.5 item 4). Every member except `sig` is signed, including `_relay`, `_ack`, `_seq`, `_ttl` and `capabilities`, so a hop that changes one of them breaks the signature.
+- The signature always covers the in-memory form. The wire form of 16.2 is a re-spelling of the same bytes and never changes what is signed.
 
-- **Sender.** For relays `0 .. n-1` (`1 ≤ n ≤ MAX_HOPS`, public keys `P_0 .. P_{n-1}`, X25519 keys `R_0 .. R_{n-1}`) and destination Ed25519 key `D`:
-  1. Generate a fresh 32-byte random X25519 private scalar `x` (MUST NOT be reused across cells). Set `alpha_0 = X25519(x, G)`.
-  2. For `i = 0 .. n-1`: compute `s_i` sequentially using standard RFC 7748 X25519: start with `t = X25519(x, R_i)`, and for `j = 0 .. i-1` set `t = X25519(b_j, t)`, then `s_i = t`. If `s_i` is 32 zero bytes, abort. Derive `(rho_i, mu_i, pi_i, b_i)` from `(s_i, alpha_i, R_i)`. If `i < n-1`, compute `alpha_{i+1} = X25519(b_i, alpha_i)` (abort if all-zero).
-  3. Build `delta_n = payloadField` (`DELTA_LEN` bytes, with fresh random `fill`). For `i = n-1` down to `0`, compute `delta_i = delta_{i+1} XOR stream(pi_i, DELTA_LEN)`.
-  4. Compute the Sphinx header fillers: `phi_0` is empty; for `k = 1 .. n-1`, `phi_k = (phi_{k-1} || 0x00^{HOP_SLOT}) XOR stream(rho_{k-1}, BETA_LEN + HOP_SLOT)[BETA_LEN + HOP_SLOT - k × HOP_SLOT .. BETA_LEN + HOP_SLOT]`.
-  5. Build the exit-hop header for `i = n-1`: let `tailPad` be `(MAX_HOPS - n) × HOP_SLOT` fresh random bytes, `slot = 0x02 || D || 0x00^{16} || tailPad` (`(MAX_HOPS - (n - 1)) × HOP_SLOT` bytes), and `beta_{n-1} = (slot XOR stream(rho_{n-1}, BETA_LEN)[0 .. len(slot)]) || phi_{n-1}`. Compute `gamma_{n-1} = mac(mu_{n-1}, alpha_{n-1}, beta_{n-1}, delta_{n-1})`.
-  6. For `i = n-2` down to `0`: `beta_i = (0x01 || P_{i+1} || gamma_{i+1} || beta_{i+1}[0 .. BETA_LEN - HOP_SLOT]) XOR stream(rho_i, BETA_LEN)` and `gamma_i = mac(mu_i, alpha_i, beta_i, delta_i)`.
-  7. Send `alpha_0 || beta_0 || gamma_0 || delta_0` to relay `0`.
+### 16.2 Wire Form
 
-- **Relay.** A relay that receives a cell MUST perform these steps in order and MUST drop the cell without a reply when any step fails:
-  1. Verify `cell.length` is between 512 and 2048 bytes (`E_ONION_INVALID`). Split into `alpha` (32 B), `beta` (147 B), `gamma` (16 B), `delta` (`cell.length - 195` B).
-  2. Compute `s = X25519(r, alpha)`. If `s` is 32 zero bytes, drop (`E_ONION_INVALID`).
-  3. Derive `(rho, mu, pi, b, replayKey)` from `(s, alpha, R)`.
-  4. Check `replayKey` against the bounded replay cache; if present, drop (`E_REPLAY`).
-  5. Verify `gamma == mac(mu, alpha, beta, delta)` in constant time; if not equal, drop (`E_UNAUTHORIZED`). Because `gamma` covers `alpha || beta || delta`, any tampering with the header or payload is rejected immediately.
-  6. Insert `replayKey` into the replay cache.
-  7. Decrypt the zero-extended header: `B = (beta || 0x00^{HOP_SLOT}) XOR stream(rho, BETA_LEN + HOP_SLOT)`. Read `hopType = B[0]`, `nextHop = B[1..33]`, `nextMac = B[33..49]`, `nextBeta = B[49 .. 49 + BETA_LEN]`.
-  8. Decrypt the payload: `nextDelta = delta XOR stream(pi, delta.length)`.
-  9. If `hopType == 0x01`: compute `nextAlpha = X25519(b, alpha)` (drop with `E_ONION_INVALID` if all-zero) and forward `nextAlpha || nextBeta || nextMac || nextDelta` to `nextHop` (with random jitter as in §15.5).
-  10. If `hopType == 0x02`: read `length = uint16be(nextDelta[0..2])`, reject if `length > nextDelta.length - 2` (`E_ONION_INVALID`), and deliver `nextDelta[2 .. 2 + length]` to `nextHop` (the destination).
-  11. Any other `hopType` MUST be dropped (`E_ONION_INVALID`).
+On the wire the long hexadecimal strings are carried as **unpadded base64url** (RFC 4648 section 5, no `=`), which is the same bytes in about two thirds of the size:
+
+| Member | In memory | On the wire |
+|---|---|---|
+| `from` | 5,184 hex characters | 3,456 base64url characters (2,592 bytes) |
+| `sig` | 9,254 hex characters | 6,170 base64url characters (4,627 bytes) |
+| `payload._cipher` of a sealed payload | hex | base64url of the same bytes, and `payload._b64 = true` is added |
+
+`to` and every other member keep their in-memory spelling. A sender MUST send the wire form. A receiver MUST decode it strictly:
+
+1. `from` and `sig`, when present, MUST be a string of exactly the length above, over the alphabet `A-Z a-z 0-9 - _`, that decodes to exactly 2,592 and 4,627 bytes and re-encodes to the same string. A `from` or `sig` in hexadecimal (the earlier hexadecimal wire form), with `=` padding, in the `+` `/` alphabet, of another length, with non-zero unused trailing bits (a second spelling of the same bytes), or that is not a string, is `E_INVALID`, and the envelope is dropped before any signature is checked.
+2. A payload with `_b64` equal to `true` is restored by removing `_b64` and replacing `_cipher` by its lowercase hexadecimal spelling. If `_cipher` is not canonical base64url the payload is left as it is, so the signature of 16.1 does not verify (`E_UNAUTHORIZED`).
+
+The restored envelope is the in-memory form, and every later step of this section works on it. The size gain is not a security property; a hex `from` is refused only so that one identity has one spelling on the wire.
+
+### 16.3 Sealed Payloads
+
+A sealed envelope hides its payload from relays and stores. The sender serialises the payload as JSON with one more member `_pad`, a string of 32 to 512 hexadecimal characters of random content (a random length against size analysis), and seals those UTF-8 bytes with the sealed box v2 (§15.4) to the recipient's ML-KEM-1024 encapsulation key, with an empty AAD. The envelope payload becomes `{ "_enc": true, "_cipher": hex(sealed) }` (`mlkemCt || ciphertext`, 1,584 bytes of overhead) and `to` is the recipient's ML-DSA-87 key, or the ML-KEM-1024 key itself when only that is known. The receiver opens the box, parses the JSON and removes `_pad`. A box that does not open is `E_UNAUTHORIZED`.
+
+A recipient that has no ML-KEM-1024 key of its own uses `kem_seed = HKDF-SHA-384(ikm = mldsa87_seed, salt = empty, info = "pal2-envelope-kem-v2", 64)` as the 64-byte seed `d || z` of FIPS 203 `ML-KEM.KeyGen_internal`. An identity that has a key from the phrase (§4.4 table) uses that key. A signing key alone cannot be encrypted to: a sender MUST refuse a recipient without an ML-KEM-1024 key of 1,568 bytes.
+
+### 16.4 Receiver Order
+
+A receiver decodes the wire form (16.2), then:
+
+1. `v` is not `2`: `E_VERSION_MISMATCH`, returned alone, before anything else is read. This is how a version 1 (Ed25519, pre-CNSA 2.0) envelope is refused.
+2. The remaining checks collect their errors, and the first is reported: a missing `type`, `id` or `ts`, or a `from` that is not 5,184 characters (`E_INVALID`); `ts` more than the clock skew from the receiver clock (`E_CLOCK_SKEW`, reference default 30,000 ms, skipped when `_relay` is `true`); an `id` already seen (`E_REPLAY`); `to` set and not equal to the receiver's ML-DSA-87 or ML-KEM-1024 key (`E_UNAUTHORIZED`); a message type that needs a capability the peer did not advertise (`E_CAPABILITY`); a missing or invalid `sig` (`E_UNAUTHORIZED`). The one exception to the signature rule is the anonymous relay wrapper `onion.wrap`, which carries no `from` and no `sig`.
+3. Only when every check passed does the receiver record the `id` as seen: for 3,600,000 ms, or for 48 hours when `_relay` is `true` (a signed flag, so an attacker cannot add it to a captured envelope), so that offline-queued messages are not dropped. The replay cache MUST be bounded; the reference caps it at 10,000 ids.
+
+A stateless signature check (an envelope read from storage, such as a stored `identity.announce`) runs the decoding of 16.2 leniently, accepts both spellings, and performs only the signature check; it never throws.
+
+### 16.5 Implementation Notes (informative)
+
+- The reference decoder (`fromWire` in `@hn2/protocol` 11.2.0, `lib/envelope.js`) applies rule 1 of 16.2 to `from` and `sig` only. A sealed `_cipher` in hexadecimal without `_b64` passes it and is read as the in-memory form; the signature is the same, so this gives no replay or forgery, only a second spelling of one envelope. The sender rule (a sealed `_cipher` is always compact) is not affected, and no vector depends on the lenient case.
+- `verify()` of the reference also accepts an envelope that is already in the in-memory form, and restores a compact one in place, so that code reading `from` after verification sees one spelling.
+
+### 16.6 Error Identifiers (informative)
+
+`E_INVALID`, `E_VERSION_MISMATCH`, `E_CLOCK_SKEW`, `E_REPLAY`, `E_UNAUTHORIZED`, `E_CAPABILITY`.
+
+### 16.7 Vectors
+
+`test-vectors/v3/pal3-v0.7-envelope-vectors.json`: `positive` (a plain and a sealed envelope, each with its canonical bytes, signing hash, in-memory form, wire form and, for the sealed one, the opened plaintext), `kemDerivation` (16.3) and `rejected` (the hexadecimal wire form, a padded, mis-alphabeted, truncated or non-canonical `from` and `sig`, version 1, and a signed member changed in transit). The ML-DSA-87 signatures are made in the deterministic mode of FIPS 204 and the encapsulation uses fixed randomness, so a generator gives the same bytes twice. Generated with `@hn2/protocol` 11.2.0 by `bin/generate-v0.7-envelope-vectors.mjs`, checked with `node:crypto` only by `validators/envelope.mjs`.
 
 ---
 
@@ -1153,97 +1224,89 @@ Fields are sorted by strictly ascending tag. Duplicate or out-of-order tags MUST
 | Tag | Field | Encoding |
 |---|---|---|
 | `0x0001` | `flags` | `u8` (`0x00` delegated, `0x01` self-certified) |
-| `0x0002` | `identity_ed25519_pk` | 32 B |
-| `0x0003` | `identity_mldsa65_pk` | 1952 B |
+| `0x0003` | `identity_mldsa87_pk` | 2592 B |
 | `0x0004` | `device_id` | 16 B |
-| `0x0005` | `device_ed25519_pk` | 32 B (omitted when self-certified) |
-| `0x0006` | `device_mldsa65_pk` | 1952 B (omitted when self-certified) |
+| `0x0006` | `device_mldsa87_pk` | 2592 B (omitted when self-certified) |
 | `0x0007` | `issued_at_ms` | u64be |
 | `0x0008` | `expires_at_ms` | u64be |
-| `0x0009` | `cert_sig_ed25519` | 64 B |
-| `0x000A` | `cert_sig_mldsa65` | 3309 B |
+| `0x000A` | `cert_sig_mldsa87` | 4627 B |
 
-A self-certified certificate is about 5.4 KB, and a delegated one is about 7.4 KB, including TLV headers.
+Tags `0x0002`, `0x0005` and `0x0009` held the classical keys and signature of Draft 0.6.x; a certificate that carries any of them MUST be rejected (`E_PAL3_CERT_INVALID`). The signature covers the TLV body of every tag except `0x000A`. A self-certified certificate is about 7.3 KB, and a delegated one is about 9.9 KB, including TLV headers.
 
 #### Revocation Statement (`revocation_statement`)
 | Tag | Field | Encoding |
 |---|---|---|
-| `0x0001` | `identity_ed25519_pk` | 32 B |
-| `0x0002` | `identity_mldsa65_pk` | 1952 B |
+| `0x0002` | `identity_mldsa87_pk` | 2592 B |
 | `0x0003` | `revocation_version` | u64be |
 | `0x0004` | `issued_at_ms` | u64be |
 | `0x0005` | `revoked_device_ids` | `16·N` bytes (concatenated `device_id`s, may be empty) |
-| `0x0009` | `sig_ed25519` | 64 B |
-| `0x000A` | `sig_mldsa65` | 3309 B |
+| `0x000A` | `sig_mldsa87` | 4627 B |
 
-The signatures cover the TLV body of tags `0x0001`..`0x0005` under the domain label `pal3-revocation-v1` and the ML-DSA context `pal3-revocation-v1`.
+The signature covers the TLV body of tags `0x0002`..`0x0005` under the domain label `pal3-revocation-v1` and the ML-DSA-87 context `pal3-revocation-v1`. Tags `0x0001` and `0x0009` MUST be rejected.
 
-#### Device Encryption Keys (`device_cert` extension)
+#### Device Encryption Key (`device_cert` extension)
 | Tag | Field | Encoding |
 |---|---|---|
-| `0xC010` | `device_enc_keys` | 1216 B: `x25519_pk` (32) `\|\| mlkem768_ek` (1184); optional, delegated certificates only (11.4 item 1) |
+| `0xC010` | `device_enc_key` | 1568 B: `mlkem1024_ek`; optional, delegated certificates only (11.4 item 1) |
 
 #### Sealed Content (`sealed_content`, 11.4)
 | Tag | Field | Encoding |
 |---|---|---|
-| `0x0001` | `version` | u8 (`1`) |
+| `0x0001` | `version` | u8 (`2`) |
 | `0x0002` | `context` | 1 to 64 ASCII characters, `a-z 0-9 . _ -` |
 | `0x0003` | `commitment` | 32 B |
-| `0x0004` | `wraps` | `1184·N` bytes, `N` from 1 to 16: `key_id` (16) `\|\| x25519_eph` (32) `\|\| mlkem_ct` (1088) `\|\| wrapped_ck` (48) |
+| `0x0004` | `wraps` | `1632·N` bytes, `N` from 1 to 16: `key_id` (16) `\|\| mlkem_ct` (1568) `\|\| wrapped_ck` (48) |
 | `0x0005` | `ciphertext` | plaintext length (at most 32 KiB) plus 16 B |
 
 #### Device List (`device_list`, 11.4)
 | Tag | Field | Encoding |
 |---|---|---|
-| `0x0001` | `identity_ed25519_pk` | 32 B |
-| `0x0002` | `identity_mldsa65_pk` | 1952 B |
-| `0x0003` | `identity_enc_keys` | 1216 B |
+| `0x0002` | `identity_mldsa87_pk` | 2592 B |
+| `0x0003` | `identity_enc_key` | 1568 B, ML-KEM-1024 |
 | `0x0004` | `revision` | u64be, from 1 |
 | `0x0005` | `revocation_version` | u64be, the revocation version the issuer held |
 | `0x0006` | `issued_at_ms` | u64be |
 | `0x0007` | `expires_at_ms` | u64be, at most 7 days after `issued_at_ms` |
 | `0x0008` | `capabilities` | sorted, unique, comma-separated tokens (may be empty) |
-| `0x0009` | `sig_ed25519` | 64 B |
-| `0x000A` | `sig_mldsa65` | 3309 B |
-| `0x000B` | `devices` | `1240·N` bytes, `N` from 0 to 15, ascending `device_id`: `device_id` (16) `\|\| x25519_pk` (32) `\|\| mlkem768_ek` (1184) `\|\| cert_expires_at_ms` (8) |
+| `0x000A` | `sig_mldsa87` | 4627 B |
+| `0x000B` | `devices` | `1592·N` bytes, `N` from 0 to 15, ascending `device_id`: `device_id` (16) `\|\| mlkem1024_ek` (1568) `\|\| cert_expires_at_ms` (8) |
 
-The signatures cover the TLV body of every tag except `0x0009` and `0x000A` under the domain label `pal3-devlist-v1` and the ML-DSA context `pal3-devlist-v1`. A list is at most 64 KiB.
+The signature covers the TLV body of every tag except `0x000A` under the domain label `pal3-devlist-v1` and the ML-DSA-87 context `pal3-devlist-v1`. Tags `0x0001` and `0x0009` MUST be rejected (`E_PAL3_DEVICE_LIST_INVALID`). A list is at most 64 KiB.
 
 #### Device-Signed Object (`device_signed`, 11.4)
 | Tag | Field | Encoding |
 |---|---|---|
 | `0x0001` | `cert_hash` | 48 B, SHA-384 of the `device_cert` |
 | `0x0002` | `device_cert` | optional, the certificate itself |
-| `0x0003` | `sig_ed25519` | 64 B |
-| `0x0004` | `sig_mldsa65` | 3309 B |
+| `0x0004` | `sig_mldsa87` | 4627 B |
 
-The signatures cover `u8 len(context) || context || body` under the domain label `pal3-devsig-v1` and the ML-DSA context `pal3-devsig-v1`, with the device keys of the certificate (the identity keys for a self-certified certificate).
+The signature covers `u8 len(context) || context || body` under the domain label `pal3-devsig-v1` and the ML-DSA-87 context `pal3-devsig-v1`, with the device key of the certificate (the identity key for a self-certified certificate). Tag `0x0003` MUST be rejected (`E_PAL3_DEVICE_SIG_INVALID`).
 
 #### `HELLO` (`record.type = 0x01`)
 | Tag | Field | Encoding |
 |---|---|---|
 | `0x0001` | `version_list` | `2·N` bytes of u16be (`0x0003`) |
-| `0x0002` | `suite_list` | `2·N` bytes of u16be, preference order (`0x0001`) |
+| `0x0002` | `suite_list` | `2·N` bytes of u16be, preference order (`0x0004`) |
 | `0x0003` | `nonce_I` | 32 B |
 | `0x0004` | `cookie` | 0 or 48 B |
-| `0x0006` | `x25519_eph_I` | 32 B |
-| `0x0007` | `mlkem_ek_I` | 1184 B |
+| `0x0007` | `mlkem_ek_I` | 1568 B |
 | `0x0008` | `capabilities_I` | sorted comma-separated ASCII tokens |
 | `0x0009` | `psk_ticket` | resumption only (§5.5) |
 | `0x000A` | `psk_binder` | resumption only, 48 B |
+
+Tag `0x0006` held the classical key share of Draft 0.6.x and MUST be rejected (`E_PAL3_HANDSHAKE_INVALID`).
 
 #### `ACCEPT` (`record.type = 0x02`)
 | Tag | Field | Encoding |
 |---|---|---|
 | `0x0001` | `version` | u16be |
-| `0x0002` | `suite` | u16be |
+| `0x0002` | `suite` | u16be (`0x0004`) |
 | `0x0003` | `nonce_R` | 32 B |
-| `0x0005` | `x25519_eph_R` | 32 B |
-| `0x0006` | `mlkem_ct` | 1088 B |
+| `0x0006` | `mlkem_ct` | 1568 B |
 | `0x0007` | `psk_accepted` | u8 `1`, resumed sessions only (§5.5) |
-| `0x000B` | `encrypted_identity_R` | AEAD ciphertext of the identity TLV below |
+| `0x000B` | `encrypted_identity_R` | AES-256-GCM ciphertext and tag of the identity TLV below |
 
-Encrypted identity TLV, full handshake: `0x0001 device_cert_R`, `0x0002 capabilities_R`, `0x0003 revocation_version_R (u64be)`, extension tags, `0x0009 sig_ed25519_R`, `0x000A sig_mldsa65_R`.
+Tag `0x0005` MUST be rejected. Encrypted identity TLV, full handshake: `0x0001 device_cert_R`, `0x0002 capabilities_R`, `0x0003 revocation_version_R (u64be)`, extension tags, `0x000A sig_mldsa87_R` (4627 B).
 
 Encrypted identity TLV, resumed handshake: `0x0002`, `0x0003`, `0x0004 confirm` (48 B), extension tags.
 
@@ -1253,12 +1316,13 @@ Encrypted identity TLV, resumed handshake: `0x0002`, `0x0003`, `0x0004 confirm` 
 | `0x0001` | `device_cert_I` | nested TLV |
 | `0x0002` | `revocation_version_I` | u64be |
 | `0x0003` | `expected_id_R` | 0 or 48 B identity digest |
-| `0x0004` | `finished` | 48 B, resumed sessions only (replaces tags `0x0001`, `0x0003`, `0x0009` and `0x000A`) |
-| `0x0009` | `sig_ed25519_I` | 64 B |
-| `0x000A` | `sig_mldsa65_I` | 3309 B |
+| `0x0004` | `finished` | 48 B, resumed sessions only (replaces tags `0x0001`, `0x0003` and `0x000A`) |
+| `0x000A` | `sig_mldsa87_I` | 4627 B |
+
+A full handshake is about 3.3 KB larger than in Draft 0.6.x: ML-KEM-1024 adds 384 bytes to each key share and 480 to the ciphertext, and each ML-DSA-87 key and signature replaces the two keys and two signatures of Draft 0.6.x.
 
 ### A.2 Conformance Vectors
-All files are in `hn2/pal-spec/test-vectors/v3/` and are checked by `npm run validate`. `pal3-v0.5-vectors.json` contains vectors for TLV encoding, comprehension bits, the Draft 0.5 key schedule (`prk_hs`, `k_id`, `prk_0`, channel key, salt and exporter), record AEAD framing, beacon tags and identity digests. The Draft 0.6 files are listed in A.6.
+All files are in `hn2/pal-spec/test-vectors/v3/` and are checked by `npm run validate`. `pal3-v0.5-vectors.json` contains vectors for TLV encoding, comprehension bits, the suite `0x0004` key schedule (`prk_hs`, `k_id`, `prk_0`, channel key, salt and exporter, from a real ML-KEM-1024 exchange), record AEAD framing, identity digests and the phrase-derived keys. The other files are listed in A.6. Every file states `"specVersion": "0.7.0"`. ML-DSA-87 signatures in the vectors are made in the deterministic mode of FIPS 204 and ML-KEM-1024 encapsulations use fixed randomness, so a generator gives the same bytes twice; a verifier treats them as any other signature and ciphertext.
 
 ### A.3 Deterministic PAL-CBOR Value Codec
 
@@ -1294,14 +1358,14 @@ Structured payloads (record bodies on `REQ`, `RES`, `ERROR`, `CANCEL`, `CREDIT`,
    type (u8 = 0x06) | conn_id (u32be) | pow_bits (u8) | cookie (16B) | reserved (6B = 0)
    ```
    - Puzzle: find `pow_nonce` such that `SHA-384("pal3-pow-v1" || cookie || conn_id (u32be) || pow_nonce (u32be))` has at least `pow_bits` leading zero bits. A client MUST refuse `pow_bits > 16` (`E_PAL3_POW_TOO_HARD`).
-3. **`PKT_PROTECTED` (`0x02`) and `PKT_PROTECTED_PHASE1` (`0x03`):** 9-byte header, ciphertext, 16-byte Poly1305 tag.
+3. **`PKT_PROTECTED` (`0x02`) and `PKT_PROTECTED_PHASE1` (`0x03`):** 9-byte header, ciphertext, 16-byte GCM tag.
    ```
    type (u8 = 0x02 or 0x03) | conn_id (u32be) | protected_pn (u32be) | ciphertext || tag (16B)
    ```
    - Type `0x02` is sent under an even packet key epoch and `0x03` under an odd one (§3.2). `0x03` is valid only when `c2-key-update` is negotiated; otherwise it is dropped.
-   - AEAD: ChaCha20-Poly1305 IETF. AAD is the unprotected header `type || conn_id || pn_low32`. Nonce = `iv[0..4] || (iv[4..8] XOR hi32(pn)) || (iv[8..12] XOR lo32(pn))`.
-   - Header protection: `sample` = the first 16 bytes of `ciphertext || tag` (the same bytes as `ciphertext[0..16]` when the ciphertext has at least 16 bytes); `mask = ChaCha20-IETF(hp_key, counter = u32le(sample[0..4]), nonce = sample[4..16])` applied to 4 zero bytes; `protected_pn = pn_low32 XOR mask`. The full packet number is reconstructed as in RFC 9000 §A.3 with a 32-bit window.
-3a. **`PKT_PROTECTED_CID` (`0x04`) and `PKT_PROTECTED_CID_PHASE1` (`0x05`):** 13-byte header, ciphertext, 16-byte Poly1305 tag. Valid only when `c2-cid-v2` is negotiated.
+   - AEAD: AES-256-GCM. AAD is the unprotected header `type || conn_id || pn_low32`. Nonce = `iv[0..4] || (iv[4..8] XOR hi32(pn)) || (iv[8..12] XOR lo32(pn))`.
+   - Header protection: `sample` = the first 16 bytes of `ciphertext || tag` (the same bytes as `ciphertext[0..16]` when the ciphertext has at least 16 bytes); `mask = AES-256-ECB(hp_key, sample)[0..4]`; `protected_pn = pn_low32 XOR mask`. The full packet number is reconstructed as in RFC 9000 §A.3 with a 32-bit window.
+3a. **`PKT_PROTECTED_CID` (`0x04`) and `PKT_PROTECTED_CID_PHASE1` (`0x05`):** 13-byte header, ciphertext, 16-byte GCM tag. Valid only when `c2-cid-v2` is negotiated.
    ```
    type (u8 = 0x04 or 0x05) | dcid (8B) | protected_pn (u32be) | ciphertext || tag (16B)
    ```
@@ -1338,14 +1402,14 @@ Structured payloads (record bodies on `REQ`, `RES`, `ERROR`, `CANCEL`, `CREDIT`,
    - `CANCEL` (`0x15`): `{}`.
    - `CREDIT` (`0x16`): `{ credit }`.
    - `ERROR` (`0x17`): `{ error, code? }`. `error` is a message with sensitive values redacted.
-2. **Signed manifest** (§8.2): PAL-CBOR map `{ body, sigEd25519, sigMldsa65 }`. `body` is the encoded map `{ v: 1, shareId (48B), ownerEdPk, ownerDsaPk, revisionCounter (u64), authorDeviceId (48B), publishedAtMs (u64), encrypted, entries, extensions?, redistribution?, pad? }`, at most 16 MiB. `redistribution` is `none`, `pals` or `link-holders` (§8.5); absent means `none`.
-3. **Signed capability grant** (§9): PAL-CBOR map `{ body, sigEd25519, sigMldsa65 }`. `body` is `{ v: 1, grantId, issuerEdPk, issuerDsaPk, subjectType, subjectId, resource, operations (sorted, unique), issuedAtMs, notBeforeMs, expiresAtMs, maxReads, maxBytes, bandwidthBps, devicesMax, requirePq: true, watermark }`. A zero limit means no limit. `subjectType` is one of `identity`, `device`, `group`, `link-capability`, `password`, `anonymous`.
-4. **Hybrid signature over a signed object:** `msg = ascii(context) || SHA-384(body)`. `sigEd25519 = Ed25519(msg)` and `sigMldsa65 = ML-DSA-65(msg, ctx = context)`. Both MUST verify (D3). Contexts: `pal3-manifest-v1`, `pal3-grant-v1`, `pal3-share-ticket-v1`, `pal3-swarm-pass-v1`.
-5. **Swarm pass** (§8.5): PAL-CBOR map `{ body, sigEd25519, sigMldsa65 }`, context `pal3-swarm-pass-v1`. `body` is `{ v: 1, shareId (48B), holderEdPk (32B), holderDsaPk (1952B), issuedAtMs (u64), expiresAtMs (u64) }` with `expiresAtMs − issuedAtMs ≤ 600 000`.
+2. **Signed manifest** (§8.2): PAL-CBOR map `{ body, sigMldsa87 }`. `body` is the encoded map `{ v: 1, shareId (48B), ownerPk (2592B), revisionCounter (u64), authorDeviceId (48B), publishedAtMs (u64), encrypted, entries, extensions?, redistribution?, pad? }`, at most 16 MiB. `redistribution` is `none`, `pals` or `link-holders` (§8.5); absent means `none`.
+3. **Signed capability grant** (§9): PAL-CBOR map `{ body, sigMldsa87 }`. `body` is `{ v: 1, grantId, issuerPk (2592B), subjectType, subjectId, resource, operations (sorted, unique), issuedAtMs, notBeforeMs, expiresAtMs, maxReads, maxBytes, bandwidthBps, devicesMax, timeWindowUtc, requirePq: true, watermark }`. A zero limit means no limit. `subjectType` is one of `identity`, `device`, `group`, `link-capability`, `password`, `anonymous`.
+4. **Signature over a signed object:** `msg = ascii(context) || SHA-384(body)` and `sigMldsa87 = ML-DSA-87(msg, ctx = context)` (4,627 bytes) by the key the object names (`ownerPk`, `issuerPk`, and so on). It MUST verify (D3). A map that carries a signature or key field of Draft 0.6.x in place of `sigMldsa87` and the single `...Pk` is not a signed object of this draft and MUST be rejected. Contexts: `pal3-manifest-v1`, `pal3-grant-v1`, `pal3-share-ticket-v1`, `pal3-swarm-pass-v1`, `pal3-receipt-v1`.
+5. **Swarm pass** (§8.5): PAL-CBOR map `{ body, sigMldsa87 }`, context `pal3-swarm-pass-v1`. `body` is `{ v: 1, shareId (48B), holderPk (2592B), issuedAtMs (u64), expiresAtMs (u64) }` with `expiresAtMs − issuedAtMs ≤ 600 000`.
 6. **Share-link ticket** (§8.6): context `pal3-share-ticket-v1`.
-7. **Extension bundle and publisher certificate** (§12.2): PAL-CBOR map `{ body, sigEd25519, sigMldsa65 }`.
-   - Bundle `body`: `{ v: 3, id, name, version, capability, supportedTlvTags, operations, streamHandlers, operationPolicies, streamPolicies, permissionVerbs, permissions, contentDigest (48B), issuedAtMs (u64), signerEdPk (32B), signerDsaPk (1952B), publisherCert? }`, at most 16 MiB. Message prefix `pal3-ext-bundle-v1`, ML-DSA context `pal3-ext-sig-v1`.
-   - Publisher certificate `body`: `{ v: 3, publisherId, issuerEdPk, issuerDsaPk, publisherEdPk, publisherDsaPk, allowedExtensions, allowedPermissions, issuedAtMs (u64), expiresAtMs (u64) }`. Message prefix `pal3-ext-publisher-cert-v1`, ML-DSA context `pal3-ext-cert-v1`.
+7. **Extension bundle and publisher certificate** (§12.2): PAL-CBOR map `{ body, sigMldsa87 }`.
+   - Bundle `body`: `{ v: 4, id, name, version, capability, supportedTlvTags, operations, streamHandlers, operationPolicies, streamPolicies, permissionVerbs, permissions, contentDigest (48B), issuedAtMs (u64), signerPk (2592B), publisherCert? }`, at most 16 MiB. Message prefix `pal3-ext-bundle-v1`, ML-DSA-87 context `pal3-ext-sig-v1`.
+   - Publisher certificate `body`: `{ v: 4, publisherId, issuerPk, publisherPk, allowedExtensions, allowedPermissions, issuedAtMs (u64), expiresAtMs (u64) }`. Message prefix `pal3-ext-publisher-cert-v1`, ML-DSA-87 context `pal3-ext-cert-v1`.
    - Vectors: `test-vectors/v3/pal3-v0.6-extension-signing-vectors.json`.
 
 ### A.6 Protocol Version and Suite Registry
@@ -1355,10 +1419,21 @@ Structured payloads (record bodies on `REQ`, `RES`, `ERROR`, `CANCEL`, `CREDIT`,
   | Id | Suite |
   |---|---|
   | `0x0000` | Reserved. MUST NOT be assigned. |
-  | `0x0001` | `X25519 + ML-KEM-768`, `Ed25519 + ML-DSA-65`, ChaCha20-Poly1305 IETF, SHA-384 |
-  | `0x0002`, `0x0003` | Not registered. The reference implementation carries optional CNSA (`0x0002`) and BSI AES-256-GCM (`0x0003`) suites that are implementation-private until their key-share carriage is specified here. |
+  | `0x0001` | Withdrawn in Draft 0.7.0 (the hybrid suite of Draft 0.6.x). MUST NOT be offered or accepted. |
+  | `0x0002`, `0x0003` | Not assigned. MUST NOT be offered or accepted. |
+  | `0x0004` | `PAL3-CNSA2`: ML-KEM-1024 (FIPS 203), ML-DSA-87 (FIPS 204, pure, context per use), AES-256-GCM, AES-256-ECB header protection, AES-256-CTR, SHA-384, HMAC-SHA-384, HKDF-SHA-384, PBKDF2-HMAC-SHA-384 (at least 600,000 iterations, salt of at least 16 bytes) |
 
-  Every registered suite MUST pair a classical KEM with a post-quantum KEM (ML-KEM) and a classical signature with a post-quantum signature (ML-DSA or SLH-DSA), both verified strict-AND (D3). A classical-only suite MUST NOT be assigned an id. A suite with different key-share sizes MUST define how its key shares are carried before it is registered.
-- **Capability tokens:** sorted, unique, comma-separated UTF-8 tokens in HELLO `0x0008` and in the encrypted identity `0x0002`. The session uses the intersection. Core tokens: `core.v1`, `stream.v1`, `grants.v1`; `seal.v1` is sealing to an identity and its devices (§11.4); `diag.v1` is the diagnostics extension (§11.0); `swarm.v1` is swarm offloading (§8.5); `pad.v1` is `CTRL` record padding (§6.1); `fec.v1` is XOR forward error correction on C2 (A.4); `onion/2` and `onion/3` are multi-hop relay cells (§15, §15.9); `relay-seal.v1` is sealed relay reservations (§14.10); `relay-multihop.v1` is optional multi-hop carried sessions (§14.10). `c2-key-update` rotates the C2 packet keys with every record-layer rekey (§3.2, §5.3) and is advertised by default. `c2-cid-v2` issues and rotates 8-byte connection IDs on C2 (§3.2, A.4) and is advertised by default. Optional: `c2-bulk-plaintext-record` allows plaintext `DATA` records on `pal3/bulk/0..1` over direct paths; it takes effect only together with `c2-key-update` on carrier C2 (§6.2).
+  | Function | Algorithm | Sizes |
+  |---|---|---|
+  | Key establishment | ML-KEM-1024 | encapsulation key 1,568 B, ciphertext 1,568 B, shared secret 32 B, secret key = 64-byte seed |
+  | Signatures | ML-DSA-87, pure mode, hedged signing | public key 2,592 B, signature 4,627 B, secret key = 32-byte seed |
+  | AEAD | AES-256-GCM | key 32 B, nonce 12 B, tag 16 B |
+  | Header protection | AES-256-ECB, one block | key 32 B, sample 16 B |
+  | Stream | AES-256-CTR | key 32 B, initial counter block 16 B |
+  | Hash, MAC, KDF | SHA-384, HMAC-SHA-384, HKDF-SHA-384 | output 48 B |
+  | Password KDF | PBKDF2-HMAC-SHA-384 | at least 600,000 iterations, salt of at least 16 B |
+
+  `0x0004` is the only suite. Every algorithm it names is a CNSA 2.0 algorithm, and no classical public-key algorithm, hybrid, hash other than SHA-384, HashML-DSA or SLH-DSA may be used in PAL/3 (D3). A new suite MUST name only CNSA 2.0 algorithms, MUST define the carriage of its key shares, and is a MAJOR change (§12.5 item 1). A registry implementation checks a proposed entry in this order: an id from `0x0001` to `0xFFFF` (`E_PAL3_SUITE_INVALID`), then algorithms that are exactly ML-KEM-1024, ML-DSA-87, AES-256-GCM and SHA-384 (`E_PAL3_SUITE_REJECTED`, which is what an entry for the withdrawn `0x0001` gets), then an id that is not already assigned (`E_PAL3_SUITE_INVALID`). Vectors: `pal3-v0.6-registry-vectors.json`.
+- **Capability tokens:** sorted, unique, comma-separated UTF-8 tokens in HELLO `0x0008` and in the encrypted identity `0x0002`. The session uses the intersection. Core tokens: `core.v1`, `stream.v1`, `grants.v1`; `seal.v1` is sealing to an identity and its devices (§11.4); `diag.v1` is the diagnostics extension (§11.0); `swarm.v1` is swarm offloading (§8.5); `pad.v1` is `CTRL` record padding (§6.1); `frame.v1` is application frames (§6.3, optional, not advertised by default); `fec.v1` is XOR forward error correction on C2 (A.4); `onion/4` is multi-hop relay cells (§15); `relay-seal.v1` is sealed relay reservations (§14.10); `relay-multihop.v1` is optional multi-hop carried sessions (§14.10). `c2-key-update` rotates the C2 packet keys with every record-layer rekey (§3.2, §5.3) and is advertised by default. `c2-cid-v2` issues and rotates 8-byte connection IDs on C2 (§3.2, A.4) and is advertised by default. Optional: `c2-bulk-plaintext-record` allows plaintext `DATA` records on `pal3/bulk/0..1` over direct paths; it takes effect only together with `c2-key-update` on carrier C2 (§6.2).
 - **Swarm error codes** (`ERROR.code`): `E_BUSY` (text form `E_BUSY: retry after <n> ms`), `E_SWARM_PROOF_REQUIRED`, `E_SWARM_PROOF_INVALID`, `E_SWARM_NOT_REDISTRIBUTABLE`, `E_SWARM_NOT_NEGOTIATED`.
-- **This draft:** PAL/3 Draft 0.6.24, implemented by `@hn2/protocol` 9.1.0 and later (hn2/pal-core, `packages/protocol`). Conformance vectors: `test-vectors/v3/pal3-v0.5-vectors.json`, `test-vectors/v3/pal3-v0.6-beacon-vectors.json`, `test-vectors/v3/pal3-v0.6-chunk-outboard-vectors.json`, `test-vectors/v3/pal3-v0.6-core-operations.json`, `test-vectors/v3/pal3-v0.6-core-vectors.json`, `test-vectors/v3/pal3-v0.6-device-revocation-vectors.json`, `test-vectors/v3/pal3-v0.6-enrollment-binding-vectors.json`, `test-vectors/v3/pal3-v0.6-extension-signing-vectors.json`, `test-vectors/v3/pal3-v0.6-grant-vectors.json`, `test-vectors/v3/pal3-v0.6-hardening-vectors.json`, `test-vectors/v3/pal3-v0.6-header-protection-vectors.json`, `test-vectors/v3/pal3-v0.6-identifier-vectors.json`, `test-vectors/v3/pal3-v0.6-local-policy-vectors.json`, `test-vectors/v3/pal3-v0.6-multi-seal-vectors.json`, `test-vectors/v3/pal3-v0.6-nat-traversal-vectors.json`, `test-vectors/v3/pal3-v0.6-onion2-vectors.json`, `test-vectors/v3/pal3-v0.6-onion3-vectors.json`, `test-vectors/v3/pal3-v0.6-pair-rendezvous-vectors.json`, `test-vectors/v3/pal3-v0.6-pex-vectors.json`, `test-vectors/v3/pal3-v0.6-plaintext-record-vectors.json`, `test-vectors/v3/pal3-v0.6-prekey-vectors.json`, `test-vectors/v3/pal3-v0.6-primitive-vectors.json`, `test-vectors/v3/pal3-v0.6-private-network-accept-vectors.json`, `test-vectors/v3/pal3-v0.6-private-network-vectors.json`, `test-vectors/v3/pal3-v0.6-private-share-vectors.json`, `test-vectors/v3/pal3-v0.6-registry-vectors.json`, `test-vectors/v3/pal3-v0.6-rekey-vectors.json`, `test-vectors/v3/pal3-v0.6-reset-vectors.json`, `test-vectors/v3/pal3-v0.6-sas-vectors.json`, `test-vectors/v3/pal3-v0.6-sealed-hello-vectors.json`, `test-vectors/v3/pal3-v0.6-sealed-relay-vectors.json`, `test-vectors/v3/pal3-v0.6-swarm-vectors.json`, `test-vectors/v3/pal3-v0.6-transport-policy-vectors.json`, `test-vectors/v3/pal3-v0.6-transport-vectors.json`. `pal3-v0.6-onion2-generate.mjs`, `pal3-v0.6-onion3-generate.mjs` and the other `*-generate.mjs` files in that directory, and `bin/generate-v0.6-*-vectors.mjs`, regenerate vector files.
+- **This draft:** PAL/3 Draft 0.7.6, implemented by `@hn2/protocol` 11.2.0 (hn2/pal-core, `packages/protocol`, crypto in `@hn2/protocol/crypto`). Conformance vectors: `test-vectors/v3/pal3-v0.5-vectors.json`, `test-vectors/v3/pal3-v0.6-beacon-vectors.json`, `test-vectors/v3/pal3-v0.6-chunk-outboard-vectors.json`, `test-vectors/v3/pal3-v0.6-core-operations.json`, `test-vectors/v3/pal3-v0.6-core-vectors.json`, `test-vectors/v3/pal3-v0.6-device-revocation-vectors.json`, `test-vectors/v3/pal3-v0.6-enrollment-binding-vectors.json`, `test-vectors/v3/pal3-v0.6-extension-signing-vectors.json`, `test-vectors/v3/pal3-v0.6-grant-vectors.json`, `test-vectors/v3/pal3-v0.6-hardening-vectors.json`, `test-vectors/v3/pal3-v0.6-header-protection-vectors.json`, `test-vectors/v3/pal3-v0.6-identifier-vectors.json`, `test-vectors/v3/pal3-v0.6-local-policy-vectors.json`, `test-vectors/v3/pal3-v0.6-multi-seal-vectors.json`, `test-vectors/v3/pal3-v0.6-nat-traversal-vectors.json`, `test-vectors/v3/pal3-v0.6-pair-rendezvous-vectors.json`, `test-vectors/v3/pal3-v0.6-pex-vectors.json`, `test-vectors/v3/pal3-v0.6-plaintext-record-vectors.json`, `test-vectors/v3/pal3-v0.6-prekey-vectors.json`, `test-vectors/v3/pal3-v0.6-primitive-vectors.json`, `test-vectors/v3/pal3-v0.6-private-network-accept-vectors.json`, `test-vectors/v3/pal3-v0.6-private-network-vectors.json`, `test-vectors/v3/pal3-v0.6-private-share-vectors.json`, `test-vectors/v3/pal3-v0.6-registry-vectors.json`, `test-vectors/v3/pal3-v0.6-rekey-vectors.json`, `test-vectors/v3/pal3-v0.6-reset-vectors.json`, `test-vectors/v3/pal3-v0.6-sas-vectors.json`, `test-vectors/v3/pal3-v0.6-sealed-hello-vectors.json`, `test-vectors/v3/pal3-v0.6-sealed-relay-vectors.json`, `test-vectors/v3/pal3-v0.6-swarm-vectors.json`, `test-vectors/v3/pal3-v0.6-transport-policy-vectors.json`, `test-vectors/v3/pal3-v0.6-transport-vectors.json`, `test-vectors/v3/pal3-v0.7-envelope-vectors.json`, `test-vectors/v3/pal3-v0.7-onion4-vectors.json`. The `*-generate.mjs` files in that directory and `bin/generate-*-vectors.mjs` regenerate the vector files from `@hn2/protocol/crypto` (`--pal-core <checkout>`).

@@ -1,5 +1,5 @@
 {
-  "specVersion": "0.6.20",
+  "specVersion": "0.7.0",
   "section": "7.1",
   "encoding": "request body and response result are PAL-CBOR maps (A.3); byte strings are raw bytes; u64 values are integers up to 2^64-1",
   "operations": [
@@ -27,7 +27,7 @@
       "capability": null,
       "caller": "the grant issuer",
       "request": {
-        "grant": "bytes 1-16384, a signed grant (A.5)"
+        "grant": "bytes 1-16384, a signed grant (A.5 item 3)"
       },
       "response": {
         "grantId": "bytes16",
@@ -58,7 +58,7 @@
     {
       "name": "identity.state",
       "capability": null,
-      "caller": "the same hybrid identity",
+      "caller": "the same identity digest",
       "request": {},
       "response": {
         "revocationVersion": "u64",
@@ -94,7 +94,7 @@
       "capability": null,
       "caller": "a pal",
       "request": {
-        "identity": "optional, 64 lowercase hexadecimal characters of an Ed25519 identity key; empty returns the own statement"
+        "identity": "optional, 96 lowercase hexadecimal characters of an identity digest (4.4); empty returns the own statement"
       },
       "response": {
         "ok": "true",
@@ -135,7 +135,7 @@
       "capability": "seal.v1",
       "caller": "a pal",
       "request": {
-        "identity": "optional, 64 lowercase hexadecimal characters of an Ed25519 identity key; empty returns the own list"
+        "identity": "optional, 96 lowercase hexadecimal characters of an identity digest (4.4); empty returns the own list"
       },
       "response": {
         "ok": "true",
@@ -152,7 +152,7 @@
       "capability": null,
       "caller": "a mutual peer",
       "request": {
-        "to": "bytes32 Ed25519 identity key of the target",
+        "to": "bytes48 identity digest (4.4) of the target",
         "blob": "bytes 1-32768, a sealed signaling blob (section 4)"
       },
       "response": {
@@ -186,14 +186,13 @@
         "receiptId": "bytes16",
         "messageId": "bytes 1-64",
         "deliveredAtMs": "u64",
-        "sigEd25519": "bytes64",
-        "sigMldsa65": "bytes3309"
+        "sigMldsa87": "bytes4627"
       },
       "response": {
         "accepted": "bool",
         "duplicate": "bool"
       },
-      "signedObject": "pal3-receipt-v1",
+      "signedObject": "pal3-receipt-v1 over the PAL-CBOR map { v: 1, receiptId, messageId, deliveredAtMs, recipientPk } with the key of the session identity",
       "errors": [
         "E_PAL3_AUTH_FAILED",
         "E_PAL3_INVALID_INPUT"
@@ -204,13 +203,13 @@
       "capability": "swarm.v1",
       "caller": "any authenticated peer",
       "request": {
-        "shareId": "text 32 hex",
+        "shareId": "text 96 hex",
         "kind": "pass|ticket",
         "proof": "bytes (pass) or text (ticket)"
       },
       "response": {
         "ok": "bool",
-        "shareId": "text 32 hex",
+        "shareId": "text 96 hex",
         "expiresAtMs": "u64"
       },
       "errors": [
@@ -225,7 +224,7 @@
       "capability": "swarm.v1",
       "caller": "a proven peer",
       "request": {
-        "shareId": "text 32 hex",
+        "shareId": "text 96 hex",
         "contentId": "text 1-256"
       },
       "response": {
@@ -244,7 +243,7 @@
       "capability": "swarm.v1",
       "caller": "a proven peer",
       "request": {
-        "shareId": "text 32 hex",
+        "shareId": "text 96 hex",
         "contentId": "text 1-256",
         "from": "u32",
         "count": "u32 1-1024"
@@ -252,7 +251,7 @@
       "response": {
         "contentId": "text",
         "from": "u32",
-        "leaves": "array of bytes32 leaf hashes (8.1)"
+        "leaves": "array of bytes48 leaf hashes (8.1)"
       },
       "errors": [
         "E_SWARM_PROOF_REQUIRED",
@@ -266,11 +265,11 @@
       "capability": "swarm.v1",
       "caller": "a proven peer",
       "request": {
-        "shareId": "text 32 hex",
+        "shareId": "text 96 hex",
         "serve": "optional bool, true opts the caller in"
       },
       "response": {
-        "sources": "array of at most 16 { edPk, dsaPk }"
+        "sources": "array of at most 16 { identityDigest: bytes48 }"
       },
       "errors": [
         "E_SWARM_PROOF_REQUIRED",
@@ -285,11 +284,11 @@
       "request": {
         "relay": "bool",
         "capacity": "u8 0-4",
-        "stationId": "text 32 hex"
+        "stationId": "text 96 hex"
       },
       "response": {
         "depth": "u8",
-        "parent": "null or { edPk: text 64 hex, dsaPk: text hex } (8.5 item 5)"
+        "parent": "null or { identityDigest: bytes48 } (8.5 item 5)"
       },
       "errors": [
         "E_SWARM_PROOF_REQUIRED",
@@ -302,7 +301,7 @@
       "capability": "swarm.v1",
       "caller": "a proven peer",
       "request": {
-        "stationId": "text 32 hex"
+        "stationId": "text 96 hex"
       },
       "response": {
         "ok": "bool"
@@ -317,12 +316,12 @@
       "capability": "swarm.v1",
       "caller": "a proven peer",
       "request": {
-        "lostParent": "text 64 hex or empty",
-        "stationId": "text 32 hex"
+        "lostParent": "text 96 hex identity digest or empty",
+        "stationId": "text 96 hex"
       },
       "response": {
         "depth": "u8",
-        "parent": "null or { edPk: text 64 hex, dsaPk: text hex } (8.5 item 5)"
+        "parent": "null or { identityDigest: bytes48 } (8.5 item 5)"
       },
       "errors": [
         "E_SWARM_PROOF_REQUIRED",

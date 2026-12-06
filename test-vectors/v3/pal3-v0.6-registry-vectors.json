@@ -1,19 +1,28 @@
 {
-  "specVersion": "0.6.20",
+  "specVersion": "0.7.0",
   "section": "A.6",
-  "description": "Protocol version and suite registry: the HELLO version_list and suite_list decision (the single E_PAL3_DOWNGRADE of 12.5 item 4), capability token encoding and intersection, and the registration rules of cipher suites.",
+  "description": "Protocol version and suite registry: the HELLO version_list and suite_list decision (the single E_PAL3_DOWNGRADE of 12.5 item 4), the initiator check of the ACCEPT suite (5.1), capability token encoding and intersection, and the registration rules of cipher suites (a new suite names only CNSA 2.0 algorithms). Suite 0x0004 is the only registered suite; 0x0001 is withdrawn and 0x0002, 0x0003 are not assigned.",
   "generatedBy": "bin/generate-v0.6-registry-vectors.mjs",
   "wireProtocolVersion": 3,
   "registry": {
-    "suite1": {
-      "id": 1,
-      "kem": "X25519+ML-KEM-768",
-      "signature": "Ed25519+ML-DSA-65",
-      "aead": "ChaCha20-Poly1305-IETF",
-      "hash": "SHA-384"
+    "suite4": {
+      "id": 4,
+      "name": "PAL3-CNSA2",
+      "kem": "ML-KEM-1024",
+      "signature": "ML-DSA-87",
+      "aead": "AES-256-GCM",
+      "headerProtection": "AES-256-ECB",
+      "stream": "AES-256-CTR",
+      "hash": "SHA-384",
+      "mac": "HMAC-SHA-384",
+      "kdf": "HKDF-SHA-384",
+      "passwordKdf": "PBKDF2-HMAC-SHA-384"
     },
     "reservedIds": [
       0
+    ],
+    "withdrawnIds": [
+      1
     ],
     "unregisteredIds": [
       2,
@@ -22,45 +31,59 @@
   },
   "selection": [
     {
-      "name": "versionThreeSuiteOne",
+      "name": "versionThreeSuiteFour",
       "description": "The one registered version and suite",
       "versionListHex": "0003",
-      "suiteListHex": "0001",
+      "suiteListHex": "0004",
       "responderSuites": null,
       "registeredSuites": [
-        1
+        4
       ],
       "expected": {
         "selectedVersion": 3,
-        "selectedSuite": 1
+        "selectedSuite": 4
       }
     },
     {
       "name": "versionListOffersAnOldAndTheCurrentVersion",
       "description": "A future-proof initiator offers 0x0002 and 0x0003",
       "versionListHex": "00020003",
-      "suiteListHex": "0001",
+      "suiteListHex": "0004",
       "responderSuites": null,
       "registeredSuites": [
-        1
+        4
       ],
       "expected": {
         "selectedVersion": 3,
-        "selectedSuite": 1
+        "selectedSuite": 4
       }
     },
     {
       "name": "suiteListPrefersAnUnregisteredSuite",
-      "description": "Preference order: the unregistered 0x0003 is skipped, the first registered suite is taken",
+      "description": "Preference order: the unassigned 0x0003 is skipped, the first registered suite is taken",
       "versionListHex": "0003",
-      "suiteListHex": "00030001",
+      "suiteListHex": "00030004",
       "responderSuites": null,
       "registeredSuites": [
-        1
+        4
       ],
       "expected": {
         "selectedVersion": 3,
-        "selectedSuite": 1
+        "selectedSuite": 4
+      }
+    },
+    {
+      "name": "suiteListPrefersTheWithdrawnHybridSuite",
+      "description": "The withdrawn hybrid suite 0x0001 is skipped even when it comes first, 0x0004 is taken",
+      "versionListHex": "0003",
+      "suiteListHex": "00010004",
+      "responderSuites": null,
+      "registeredSuites": [
+        4
+      ],
+      "expected": {
+        "selectedVersion": 3,
+        "selectedSuite": 4
       }
     },
     {
@@ -70,7 +93,20 @@
       "suiteListHex": "00020003",
       "responderSuites": null,
       "registeredSuites": [
-        1
+        4
+      ],
+      "expected": {
+        "error": "E_PAL3_DOWNGRADE"
+      }
+    },
+    {
+      "name": "suiteListWithOnlyTheWithdrawnHybridSuite",
+      "description": "A Draft 0.6.x initiator offers only 0x0001: MUST NOT be accepted, abort",
+      "versionListHex": "0003",
+      "suiteListHex": "0001",
+      "responderSuites": null,
+      "registeredSuites": [
+        4
       ],
       "expected": {
         "error": "E_PAL3_DOWNGRADE"
@@ -83,7 +119,7 @@
       "suiteListHex": "0000",
       "responderSuites": null,
       "registeredSuites": [
-        1
+        4
       ],
       "expected": {
         "error": "E_PAL3_DOWNGRADE"
@@ -93,39 +129,54 @@
       "name": "versionListWithoutThree",
       "description": "No supported version",
       "versionListHex": "0002",
-      "suiteListHex": "0001",
+      "suiteListHex": "0004",
       "responderSuites": null,
       "registeredSuites": [
-        1
+        4
       ],
       "expected": {
         "error": "E_PAL3_DOWNGRADE"
       }
     },
     {
-      "name": "responderAcceptsOnlySuiteOne",
-      "description": "The responder configuration narrows the choice to suite 0x0001",
+      "name": "responderAcceptsOnlySuiteFour",
+      "description": "The responder configuration narrows the choice to suite 0x0004",
       "versionListHex": "0003",
-      "suiteListHex": "0001",
+      "suiteListHex": "0004",
+      "responderSuites": [
+        4
+      ],
+      "registeredSuites": [
+        4
+      ],
+      "expected": {
+        "selectedVersion": 3,
+        "selectedSuite": 4
+      }
+    },
+    {
+      "name": "responderConfiguredForTheWithdrawnSuite",
+      "description": "A responder configured for 0x0001 cannot accept it: the suite is withdrawn, so no suite is supported",
+      "versionListHex": "0003",
+      "suiteListHex": "00010004",
       "responderSuites": [
         1
       ],
       "registeredSuites": [
-        1
+        4
       ],
       "expected": {
-        "selectedVersion": 3,
-        "selectedSuite": 1
+        "error": "E_PAL3_DOWNGRADE"
       }
     },
     {
       "name": "versionListOddLength",
       "description": "version_list of 3 bytes is malformed",
       "versionListHex": "000300",
-      "suiteListHex": "0001",
+      "suiteListHex": "0004",
       "responderSuites": null,
       "registeredSuites": [
-        1
+        4
       ],
       "expected": {
         "error": "E_PAL3_HANDSHAKE_INVALID"
@@ -138,10 +189,66 @@
       "suiteListHex": "",
       "responderSuites": null,
       "registeredSuites": [
-        1
+        4
       ],
       "expected": {
         "error": "E_PAL3_HANDSHAKE_INVALID"
+      }
+    }
+  ],
+  "acceptCheck": [
+    {
+      "name": "acceptNamesTheOfferedSuite",
+      "description": "ACCEPT echoes the one offered suite 0x0004",
+      "offeredSuiteListHex": "0004",
+      "acceptSuite": 4,
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "name": "acceptNamesASuiteNotOffered",
+      "description": "ACCEPT names 0x0002, which the initiator did not offer",
+      "offeredSuiteListHex": "0004",
+      "acceptSuite": 2,
+      "expected": {
+        "error": "E_PAL3_DOWNGRADE"
+      }
+    },
+    {
+      "name": "acceptNamesTheWithdrawnHybridSuite",
+      "description": "ACCEPT names the withdrawn 0x0001, which the initiator did not offer",
+      "offeredSuiteListHex": "0004",
+      "acceptSuite": 1,
+      "expected": {
+        "error": "E_PAL3_DOWNGRADE"
+      }
+    },
+    {
+      "name": "acceptNamesAnUnassignedSuite",
+      "description": "ACCEPT names the unassigned 0x0003",
+      "offeredSuiteListHex": "0004",
+      "acceptSuite": 3,
+      "expected": {
+        "error": "E_PAL3_DOWNGRADE"
+      }
+    },
+    {
+      "name": "acceptNamesTheReservedSuite",
+      "description": "ACCEPT names the reserved 0x0000",
+      "offeredSuiteListHex": "0004",
+      "acceptSuite": 0,
+      "expected": {
+        "error": "E_PAL3_DOWNGRADE"
+      }
+    },
+    {
+      "name": "acceptNamesTheWithdrawnSuiteThatWasOffered",
+      "description": "Even if a broken initiator offered 0x0001, ACCEPT naming it is refused: 0x0001 MUST NOT be accepted",
+      "offeredSuiteListHex": "00010004",
+      "acceptSuite": 1,
+      "expected": {
+        "error": "E_PAL3_DOWNGRADE"
       }
     }
   ],
@@ -159,9 +266,16 @@
       "capabilitiesAscii": "core.v1,grants.v1,stream.v1"
     },
     {
-      "name": "defaultSetOfTheReference",
-      "description": "The set a reference initiator advertises by default",
-      "input": null,
+      "name": "defaultSet",
+      "description": "The set an initiator advertises by default: the core tokens, pad.v1 and the two default C2 capabilities",
+      "input": [
+        "core.v1",
+        "stream.v1",
+        "grants.v1",
+        "pad.v1",
+        "c2-key-update",
+        "c2-cid-v2"
+      ],
       "capabilitiesHex": "63322d6369642d76322c63322d6b65792d7570646174652c636f72652e76312c6772616e74732e76312c7061642e76312c73747265616d2e7631",
       "capabilitiesAscii": "c2-cid-v2,c2-key-update,core.v1,grants.v1,pad.v1,stream.v1"
     },
@@ -223,34 +337,122 @@
   "registrationRejected": [
     {
       "name": "suiteZero",
+      "description": "The reserved id 0x0000, even with CNSA 2.0 algorithms",
       "suiteId": 0,
-      "isPostQuantumHybrid": true,
-      "kemName": "X25519+ML-KEM-768",
-      "sigName": "Ed25519+ML-DSA-65",
+      "kemName": "ML-KEM-1024",
+      "sigName": "ML-DSA-87",
+      "aeadName": "AES-256-GCM",
+      "hashName": "SHA-384",
       "expectedError": "E_PAL3_SUITE_INVALID"
     },
     {
-      "name": "classicalOnlySuite",
-      "suiteId": 256,
-      "isPostQuantumHybrid": false,
-      "kemName": "X25519",
-      "sigName": "Ed25519",
-      "expectedError": "E_PAL3_SUITE_REJECTED"
+      "name": "suiteFourAgain",
+      "description": "The registered id 0x0004 cannot be registered again",
+      "suiteId": 4,
+      "kemName": "ML-KEM-1024",
+      "sigName": "ML-DSA-87",
+      "aeadName": "AES-256-GCM",
+      "hashName": "SHA-384",
+      "expectedError": "E_PAL3_SUITE_INVALID"
     },
     {
-      "name": "hybridKemWithClassicalSignature",
-      "suiteId": 257,
-      "isPostQuantumHybrid": true,
-      "kemName": "X25519+ML-KEM-768",
-      "sigName": "Ed25519",
-      "expectedError": "E_PAL3_SUITE_REJECTED"
-    },
-    {
-      "name": "suiteOneAgain",
+      "name": "withdrawnHybridSuiteOne",
+      "description": "The old hybrid suite 0x0001 (X25519 + ML-KEM-768, Ed25519 + ML-DSA-65, ChaCha20-Poly1305)",
       "suiteId": 1,
-      "isPostQuantumHybrid": true,
       "kemName": "X25519+ML-KEM-768",
       "sigName": "Ed25519+ML-DSA-65",
+      "aeadName": "ChaCha20-Poly1305-IETF",
+      "hashName": "SHA-384",
+      "expectedError": "E_PAL3_SUITE_REJECTED"
+    },
+    {
+      "name": "classicalOnlySuite",
+      "description": "A classical-only suite",
+      "suiteId": 256,
+      "kemName": "X25519",
+      "sigName": "Ed25519",
+      "aeadName": "ChaCha20-Poly1305-IETF",
+      "hashName": "SHA-256",
+      "expectedError": "E_PAL3_SUITE_REJECTED"
+    },
+    {
+      "name": "hybridKemWithPureSignature",
+      "description": "A hybrid KEM (X25519 + ML-KEM-1024) is not CNSA 2.0",
+      "suiteId": 257,
+      "kemName": "X25519+ML-KEM-1024",
+      "sigName": "ML-DSA-87",
+      "aeadName": "AES-256-GCM",
+      "hashName": "SHA-384",
+      "expectedError": "E_PAL3_SUITE_REJECTED"
+    },
+    {
+      "name": "lowerSecurityLevelKem",
+      "description": "ML-KEM-768 is not the CNSA 2.0 parameter set",
+      "suiteId": 258,
+      "kemName": "ML-KEM-768",
+      "sigName": "ML-DSA-87",
+      "aeadName": "AES-256-GCM",
+      "hashName": "SHA-384",
+      "expectedError": "E_PAL3_SUITE_REJECTED"
+    },
+    {
+      "name": "lowerSecurityLevelSignature",
+      "description": "ML-DSA-65 is not the CNSA 2.0 parameter set",
+      "suiteId": 259,
+      "kemName": "ML-KEM-1024",
+      "sigName": "ML-DSA-65",
+      "aeadName": "AES-256-GCM",
+      "hashName": "SHA-384",
+      "expectedError": "E_PAL3_SUITE_REJECTED"
+    },
+    {
+      "name": "hashBasedSignature",
+      "description": "SLH-DSA may not be used in PAL/3",
+      "suiteId": 260,
+      "kemName": "ML-KEM-1024",
+      "sigName": "SLH-DSA-SHA2-256s",
+      "aeadName": "AES-256-GCM",
+      "hashName": "SHA-384",
+      "expectedError": "E_PAL3_SUITE_REJECTED"
+    },
+    {
+      "name": "preHashedSignature",
+      "description": "HashML-DSA may not be used in PAL/3",
+      "suiteId": 261,
+      "kemName": "ML-KEM-1024",
+      "sigName": "HashML-DSA-87",
+      "aeadName": "AES-256-GCM",
+      "hashName": "SHA-384",
+      "expectedError": "E_PAL3_SUITE_REJECTED"
+    },
+    {
+      "name": "chachaAead",
+      "description": "ChaCha20-Poly1305 is not a CNSA 2.0 algorithm",
+      "suiteId": 262,
+      "kemName": "ML-KEM-1024",
+      "sigName": "ML-DSA-87",
+      "aeadName": "ChaCha20-Poly1305-IETF",
+      "hashName": "SHA-384",
+      "expectedError": "E_PAL3_SUITE_REJECTED"
+    },
+    {
+      "name": "otherHash",
+      "description": "SHA-256 is not the hash of the suite",
+      "suiteId": 263,
+      "kemName": "ML-KEM-1024",
+      "sigName": "ML-DSA-87",
+      "aeadName": "AES-256-GCM",
+      "hashName": "SHA-256",
+      "expectedError": "E_PAL3_SUITE_REJECTED"
+    },
+    {
+      "name": "idAboveU16",
+      "description": "A suite id above 0xffff",
+      "suiteId": 65536,
+      "kemName": "ML-KEM-1024",
+      "sigName": "ML-DSA-87",
+      "aeadName": "AES-256-GCM",
+      "hashName": "SHA-384",
       "expectedError": "E_PAL3_SUITE_INVALID"
     }
   ]

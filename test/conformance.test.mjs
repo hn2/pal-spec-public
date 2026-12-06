@@ -13,6 +13,7 @@ import {
   runPrimitiveValidation,
   runIdentifierValidation,
   encodePalCbor,
+  decodePalCbor,
 } from '../validate.mjs';
 
 test('PAL/3.0 normative conformance vectors pass', () => {
@@ -94,20 +95,25 @@ test('Record AEAD rejects sequence mismatch and header AAD tampering', () => {
 test('§8.5 swarm offloading vectors pass (redistribution, proofs, E_BUSY, relay tree, swarm.v1)', () => {
   const result = runSwarmValidation();
   assert.equal(result.ok, true);
-  assert.equal(result.version, '0.6.0');
+  assert.equal(result.version, '0.7.0');
   assert.ok(result.checks >= 20);
 });
 
 test('PAL-CBOR encoder sorts map keys and rejects unsupported values', () => {
   assert.equal(encodePalCbor({ b: 1, a: 'x' }).toString('hex'), '0900000002000161070000000178000162030000000000000001');
-  assert.throws(() => encodePalCbor({ a: 1.5 }), /E_PAL3_MALFORMED_BODY/);
+  assert.throws(() => encodePalCbor({ a: Infinity }), /E_PAL3_MALFORMED_BODY/);
+  assert.throws(() => encodePalCbor({ a: 2 ** 60 }), /E_PAL3_MALFORMED_BODY/);
+  assert.equal(encodePalCbor(0.5).toString('hex'), '053fe0000000000000');
+  assert.equal(decodePalCbor(encodePalCbor({ a: 1.5 })).a, 1.5);
+  assert.throws(() => decodePalCbor(Buffer.from('053ff0000000000000', 'hex')), /E_PAL3_MALFORMED_BODY/);
+  assert.throws(() => decodePalCbor(Buffer.from('057ff0000000000000', 'hex')), /E_PAL3_MALFORMED_BODY/);
 });
 
-test('section 7.1 operations are specified and the hybrid-signed objects verify with Ed25519 and ML-DSA-65', () => {
+test('section 7.1 operations are specified and the signed objects verify with ML-DSA-87', () => {
   const r = runCoreValidation();
   assert.equal(r.ok, true);
   assert.equal(r.signed, 3);
-  assert.equal(typeof r.mldsaChecked, 'boolean');
+  assert.equal(r.mldsaChecked, true);
   assert.ok(r.operations >= 13);
 });
 

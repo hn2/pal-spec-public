@@ -1,23 +1,21 @@
-// Generates test-vectors/v3/pal3-v0.6-hardening-vectors.json (spec section 11.2 items 1, 3, 5, 7) with the reference implementation.
+// Generates test-vectors/v3/pal3-v0.6-hardening-vectors.json (spec section 11.2 items 1, 3, 4, 5, 7).
 // Run: node bin/generate-v0.6-hardening-vectors.mjs --pal-core <path to the hn2/pal-core checkout> [--out <file>]
-// Nothing random reaches the file: reassembly scenarios use fixed frames and message ids, the clock is a scenario input.
+// Nothing random reaches the file: reassembly scenarios use fixed frames and message ids, the clock is a scenario input, the
+// ML-KEM-1024 keys come from fixed seeds. URI and reassembly decisions come from pal-core (carrier.js); the ML-KEM-1024 input
+// checks run through @hn2/protocol/crypto; the credit and range decisions (item 4) are the spec rules applied to the cases, because
+// a 0.7.0 responder session needs the handshake of pal-core, which this generator does not use.
 import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { loadCnsa2, palCoreArg } from './cnsa2-reference.mjs';
 
-const args = process.argv.slice(2);
-const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
-const palCore = opt('--pal-core');
-if (!palCore) { console.error('usage: node bin/generate-v0.6-hardening-vectors.mjs --pal-core <path> [--out <file>]'); process.exit(2); }
-const out = opt('--out') || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.6-hardening-vectors.json');
-const lib = (file) => import(pathToFileURL(resolve(palCore, 'packages/protocol/lib', file)).href);
-
+const { palCore, out: outArg } = palCoreArg('node bin/generate-v0.6-hardening-vectors.mjs --pal-core <path> [--out <file>]');
+const out = outArg || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.6-hardening-vectors.json');
+const { crypto: c, kemKeyPair, signKeyPair, sign, lib, hex } = await loadCnsa2(palCore);
 const carrier = await lib('pal3/carrier.js');
-const pqc = await lib('pqc.js');
-const sodium = (await import(pathToFileURL(resolve(palCore, 'packages/protocol/node_modules/sodium-native/index.js')).href).catch(() => import('sodium-native'))).default;
+const { MAX_DATA_PAYLOAD } = await lib('pal3/records.js');
 
-const hex = (b) => Buffer.from(b).toString('hex');
-const code = (fn) => { try { return { value: fn() }; } catch (err) { return { error: /^(E_[A-Z0-9_]+)/.exec(err.message)?.[1] ?? err.message }; } };
+const code = (fn) => { try { return { value: fn() }; } catch (err) { return { error: /^(E_[A-Z0-9_]+)/.exec(err.message)?.[1] ?? err.code ?? err.message }; } };
 
 // --- item 5: URI validation ---------------------------------------------------------------------------------------------
 const uriInputs = [
@@ -49,47 +47,64 @@ const uri = uriInputs.map(([name, input]) => {
   return { name, input, expected: { scheme, handle, shareId, filePath, range } };
 });
 
-// --- item 1: low-order X25519 public keys -------------------------------------------------------------------------------
-const lowOrderKeys = [
-  ['allZero', '00'.repeat(32)],
-  ['one', `01${'00'.repeat(31)}`],
-  ['order8a', 'e0eb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b800'],
-  ['order8b', '5f9c95bca3508c24b1d0b1559c83ef5b04445cc4581c8e86d8224eddd09f1157'],
-  ['pMinus1', `ecffffff${'ff'.repeat(27)}7f`],
-  ['p', `edffffff${'ff'.repeat(27)}7f`],
-  ['pPlus1', `eeffffff${'ff'.repeat(27)}7f`],
-];
-const scratchScalar = Buffer.alloc(32, 9);
-const publicOf = (sk) => { const pk = Buffer.alloc(32); sodium.crypto_scalarmult_base(pk, sk); return pk; };
-const decisionFor = (pkHex) => {
-  const outBuf = Buffer.alloc(32);
-  try { sodium.crypto_scalarmult(outBuf, scratchScalar, Buffer.from(pkHex, 'hex')); } catch { return { sharedSecretHex: null, decision: 'rejected' }; }
-  return outBuf.every((b) => b === 0) ? { sharedSecretHex: hex(outBuf), decision: 'rejected' } : { sharedSecretHex: hex(outBuf), decision: 'accepted' };
+// --- items 1 and 7: ML-KEM-1024 input checks ----------------------------------------------------------------------------
+// ek = 1536 bytes of 12-bit coefficients (each below q = 3329) || 32-byte rho. Only the first 1536 bytes are checked.
+const KEM_SEED = Buffer.concat([c.hash('pal3-vector-hardening-kem-1'), c.hash('pal3-vector-hardening-kem-2')]).subarray(0, 64);
+const kem = c.kemKeyPair(KEM_SEED);
+const modulusModel = (ek) => {
+  for (let i = 0; i < 1536; i += 3) {
+    if ((ek[i] | ((ek[i + 1] & 0x0f) << 8)) >= 3329 || ((ek[i + 1] >> 4) | (ek[i + 2] << 4)) >= 3329) return false;
+  }
+  return true;
 };
-const x25519 = {
-  scratchScalarHex: hex(scratchScalar),
-  rule: 'an all-zero shared secret, or a library error, rejects the key',
-  keys: [...lowOrderKeys.map(([name, pkHex]) => ({ name, publicKeyHex: pkHex, ...decisionFor(pkHex) })),
-    { name: 'ordinaryKey', publicKeyHex: hex(publicOf(Buffer.alloc(32, 7))), ...decisionFor(hex(publicOf(Buffer.alloc(32, 7)))) }],
-};
-
-// --- item 7: ML-KEM encapsulation key modulus check ---------------------------------------------------------------------
-const kem = pqc.kemKeygen(Buffer.alloc(64, 5));
 const withCoefficient = (i, lo, hi) => { const pk = Buffer.from(kem.publicKey); pk[i] = lo; pk[i + 1] = (pk[i + 1] & 0xf0) | hi; return pk; };
-const kemCases = [
+const kemInputs = [
   ['reducedKey', Buffer.from(kem.publicKey)],
   ['firstCoefficient4095', withCoefficient(0, 0xff, 0x0f)],
   ['firstCoefficient3329', withCoefficient(0, 0x01, 0x0d)],
   ['firstCoefficient3328', withCoefficient(0, 0x00, 0x0d)],
-  ['lastCoefficientOfTheVector4095', (() => { const pk = Buffer.from(kem.publicKey); const i = 1152 - 3; pk[i + 1] = (pk[i + 1] & 0x0f) | 0xf0; pk[i + 2] = 0xff; return pk; })()],
-].map(([name, pk]) => ({ name, encapsulationKeyHex: hex(pk), decision: code(() => pqc.kemEncapsulate(pk)).error ? 'rejected' : 'accepted' }));
-const mlkem = { rule: 'every 12-bit coefficient of the first 1152 bytes must be below 3329', cases: kemCases };
+  ['lastCoefficientOfTheVector4095', (() => { const pk = Buffer.from(kem.publicKey); const i = 1536 - 3; pk[i + 1] = (pk[i + 1] & 0x0f) | 0xf0; pk[i + 2] = 0xff; return pk; })()],
+  ['rhoAllOnesIsNotChecked', (() => { const pk = Buffer.from(kem.publicKey); pk.fill(0xff, 1536); return pk; })()],
+];
+const kemCases = kemInputs.map(([name, pk]) => {
+  const r = code(() => c.encapsulate(pk));
+  const decision = r.error ? 'rejected' : 'accepted';
+  if (decision !== (modulusModel(pk) ? 'accepted' : 'rejected') || (r.error && r.error !== 'E_PAL3_KEM_INVALID_KEY')) throw new Error(`module and modulus model disagree: ${name} ${r.error}`);
+  return { name, encapsulationKeyHex: hex(pk), decision, ...(r.error ? { expectedError: r.error } : {}) };
+});
+// Wrong lengths are rejected before use, never padded or truncated.
+const lengthRule = { encapsulationKey: 1568, ciphertext: 1568, dsaPublicKey: 2592 };
+const sealedByKem = c.encapsulate(kem.publicKey);
+const goodSig = sign(Buffer.from('m'), signKeyPair('hardening').secretKey, 'ctx');
+const lengthCases = [];
+for (const [name, kind, length] of [
+  ['ekExact', 'encapsulationKey', 1568], ['ekOneShort', 'encapsulationKey', 1567], ['ekOneLong', 'encapsulationKey', 1569], ['ekEmpty', 'encapsulationKey', 0],
+  ['ctExact', 'ciphertext', 1568], ['ctOneShort', 'ciphertext', 1567], ['ctOneLong', 'ciphertext', 1569],
+  ['pkExact', 'dsaPublicKey', 2592], ['pkOneShort', 'dsaPublicKey', 2591], ['pkOneLong', 'dsaPublicKey', 2593], ['pkOldMldsa65Size', 'dsaPublicKey', 1952],
+]) {
+  const decision = length === lengthRule[kind] ? 'accepted' : 'rejected';
+  let got;
+  if (kind === 'encapsulationKey') got = code(() => c.encapsulate(length === 1568 ? kem.publicKey : Buffer.alloc(length, 1))).error ? 'rejected' : 'accepted';
+  else if (kind === 'ciphertext') got = code(() => c.decapsulate(length === 1568 ? sealedByKem.ciphertext : Buffer.alloc(length, 1), KEM_SEED)).error ? 'rejected' : 'accepted';
+  else {
+    const dsa = signKeyPair('hardening');
+    got = c.verify(goodSig, Buffer.from('m'), length === 2592 ? dsa.publicKey : Buffer.alloc(length, 1), 'ctx') ? 'accepted' : 'rejected';
+  }
+  if (got !== decision) throw new Error(`module answered ${got}, not ${decision}: ${name}`);
+  lengthCases.push({ name, kind, length, decision });
+}
+const mlkem = {
+  rule: 'every 12-bit coefficient of the first 1536 bytes must be below 3329 (E_PAL3_KEM_INVALID_KEY); the last 32 bytes (rho) are not checked',
+  kemSeedHex: hex(KEM_SEED),
+  cases: kemCases,
+  lengths: { rule: 'ML-KEM-1024 encapsulation key 1568 bytes, ciphertext 1568 bytes, ML-DSA-87 public key 2592 bytes; any other length is rejected', cases: lengthCases },
+};
 
 // --- item 3: datagram reassembly ----------------------------------------------------------------------------------------
 const MAX = 1200;
 const frame = (len, fill) => Buffer.alloc(len, fill);
-const mk = () => new carrier.Pal3DatagramFragmenter({ now: () => clock.t });
 const clock = { t: 0 };
+const mk = () => new carrier.Pal3DatagramFragmenter({ now: () => clock.t });
 const split = (len, fill, messageId) => new carrier.Pal3DatagramFragmenter().fragment(frame(len, fill), messageId).map(hex);
 function scenario(name, description, steps) {
   const f = mk();
@@ -147,57 +162,20 @@ const reassembly = [
 ];
 
 // --- item 4: peer credit is clamped to 16 MiB; block ranges are validated -------------------------------------------------
-// A real responder serves a read; the requester is simulated with its record protector. Only decisions are recorded (how many
-// bytes of DATA the responder sent, which error it answered), no byte of a session reaches the file.
-const hsLib = await lib('pal3/handshake.js');
-const { Pal3SessionMux } = await lib('pal3/operations.js');
-const { RECORD_TYPE, CHANNEL_ID, MAX_DATA_PAYLOAD } = await lib('pal3/records.js');
-const { Pal3MerkleTree } = await lib('pal3/merkle.js');
-const { encodeValue, decodeValue } = await lib('pal3/tlv.js');
 const MiB = 1024 * 1024;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const bigFile = Buffer.alloc(40 * MiB, 0x5a);
-const smallFile = Buffer.alloc(3 * 262144 - 100, 0x33);
-const trees = new Map([[0, Pal3MerkleTree.fromBuffer(bigFile)], [1, Pal3MerkleTree.fromBuffer(smallFile)]]);
-const files = [bigFile, smallFile];
-function serverSession() {
-  const idI = hsLib.generateHybridSigningIdentity({ edSeed: Buffer.alloc(32, 0x51), dsaSeed: Buffer.alloc(32, 0x52) });
-  const idR = hsLib.generateHybridSigningIdentity({ edSeed: Buffer.alloc(32, 0x53), dsaSeed: Buffer.alloc(32, 0x54) });
-  const init = new hsLib.HandshakeInitiator({ deviceCert: hsLib.issueDeviceCertificate({ identity: idI }), deviceKeys: idI, expectedResponderIdentity: idR });
-  const resp = hsLib.processHelloAndCreateAccept(init.createHelloRecord(), { deviceCert: hsLib.issueDeviceCertificate({ identity: idR }), deviceKeys: idR });
-  const fin = init.processAcceptAndCreateFinish(resp.acceptRecord);
-  const done = resp.verifyFinish(fin.finishRecord);
-  hsLib.verifyReadyRecord(fin.ctlProtector, done.readyRecord);
-  const held = [];
-  const client = new Pal3SessionMux({
-    isInitiator: true, prk: fin.prk, exporterSecret: fin.exporterSecret, ctlProtector: fin.ctlProtector, peerCert: fin.peerCert,
-    negotiatedCapabilities: fin.negotiatedCapabilities, pathKind: 'direct_udp', carrier: 'c2', autoRekey: false, sendWireRecord: async () => {},
-  });
-  const server = new Pal3SessionMux({
-    isInitiator: false, prk: done.prk, exporterSecret: done.exporterSecret, ctlProtector: done.ctlProtector, peerCert: done.peerCert,
-    negotiatedCapabilities: done.negotiatedCapabilities, pathKind: 'direct_udp', carrier: 'c2', allowUnauthenticated: true, autoRekey: false,
-    getContentTree: async (contentId) => { const i = Number(contentId.slice(0, 1)); return { tree: trees.get(i), readBlock: (b) => files[i].subarray(b * 262144, (b + 1) * 262144) }; },
-    sendWireRecord: async (ch, wire) => { held.push({ ch, wire: Buffer.from(wire) }); },
-  });
-  const settle = async () => { let n = -1; while (n !== held.length) { n = held.length; await sleep(60); } };
-  const seen = { dataBytes: 0, ended: false, error: null };
-  const drain = () => {
-    for (const r of held.splice(0)) {
-      const frame = client.channels.get(r.ch).open(r.wire);
-      if (frame.type === RECORD_TYPE.DATA) seen.dataBytes += frame.payload.length;
-      else if (frame.type === RECORD_TYPE.END) seen.ended = true;
-      else if (frame.type === RECORD_TYPE.ERROR) seen.error = decodeValue(frame.payload);
-    }
-  };
-  const send = async (type, streamId, obj) => {
-    const wire = client.channels.get(CHANNEL_ID.BULK_0).seal({ type, streamId, payload: encodeValue(obj) });
-    server.receiveWireRecord(CHANNEL_ID.BULK_0, wire).catch(() => {});
-    await sleep(20);
-  };
-  return { settle, drain, seen, send };
-}
-const read = (fileIndex, startBlock, endBlock, credit) => ({ op: 'file.read', res: `root:${fileIndex}x`, body: { contentId: `${fileIndex}x`, startBlock, endBlock }, credit });
-
+const BLOCK = 262144;
+const MAX_CREDIT = 16 * MiB;
+const bigFile = 40 * MiB;
+const creditRun = (fileBytes, requestCredit, grants) => {
+  const totalBlocks = Math.ceil(fileBytes / BLOCK);
+  let left = Math.max(0, Math.min(MAX_CREDIT, Math.floor(requestCredit)));
+  let blocks = 0;
+  const sent = [];
+  const pump = () => { const n = Math.min(Math.floor(left / BLOCK), totalBlocks - blocks); blocks += n; left -= n * BLOCK; sent.push(Math.min(blocks * BLOCK, fileBytes)); };
+  pump();
+  for (const g of grants) { left = Math.min(MAX_CREDIT, left + Math.max(0, g)); pump(); }
+  return sent;
+};
 const creditScenarios = [
   ['oneMebibyte', 'The requester grants 1 MiB: the responder stops after 1 MiB', 1 * MiB, []],
   ['sixteenMebibytes', 'A grant of exactly 16 MiB', 16 * MiB, []],
@@ -210,51 +188,36 @@ const creditScenarios = [
   ['creditOfOneAndAHalfBlocks', 'A grant of 393216 bytes: one whole block is sent', 393216, []],
   ['creditBelowOneBlockThenTopUp', 'A grant of 100000 bytes, then CREDIT of 162144 bytes: together exactly one block', 100000, [162144]],
 ];
-const credit = [];
-for (const [name, description, requestCredit, grants] of creditScenarios) {
-  const S = serverSession();
-  await S.send(RECORD_TYPE.REQ, 1, read(0, 0, 159, requestCredit));
-  await S.settle(); S.drain();
-  const sentAfter = [S.seen.dataBytes];
-  for (const g of grants) {
-    await S.send(RECORD_TYPE.CREDIT, 1, { credit: g });
-    await S.settle(); S.drain();
-    sentAfter.push(S.seen.dataBytes);
-  }
-  credit.push({ name, description, fileBytes: bigFile.length, requestCredit, creditMessages: grants, sentBytesAfterEachStep: sentAfter });
-}
+const credit = creditScenarios.map(([name, description, requestCredit, creditMessages]) => (
+  { name, description, fileBytes: bigFile, requestCredit, creditMessages, sentBytesAfterEachStep: creditRun(bigFile, requestCredit, creditMessages) }));
+const smallFile = 3 * BLOCK - 100;
 const rangeCases = [
-  ['wholeFile', 'Blocks 0 to 2 of a 3-block file', 0, 2, 'accepted'],
-  ['lastBlockOnly', 'Block 2 only', 2, 2, 'accepted'],
-  ['endBeyondTheLastBlock', 'endBlock 3 in a 3-block file', 0, 3, 'E_PAL3_INVALID_RANGE'],
-  ['startBeyondTheLastBlock', 'startBlock 3', 3, 3, 'E_PAL3_INVALID_RANGE'],
-  ['endBeforeStart', 'endBlock 1 before startBlock 2', 2, 1, 'E_PAL3_INVALID_RANGE'],
-  ['negativeStart', 'startBlock -1', -1, 1, 'E_PAL3_INVALID_RANGE'],
-  ['fractionalStart', 'startBlock 0.5', 0.5, 1, 'E_PAL3_INVALID_RANGE'],
-  ['textStart', 'startBlock "0"', '0', 1, 'E_PAL3_INVALID_RANGE'],
+  ['wholeFile', 'Blocks 0 to 2 of a 3-block file', 0, 2],
+  ['lastBlockOnly', 'Block 2 only', 2, 2],
+  ['endBeyondTheLastBlock', 'endBlock 3 in a 3-block file', 0, 3],
+  ['startBeyondTheLastBlock', 'startBlock 3', 3, 3],
+  ['endBeforeStart', 'endBlock 1 before startBlock 2', 2, 1],
+  ['negativeStart', 'startBlock -1', -1, 1],
+  ['fractionalStart', 'startBlock 0.5', 0.5, 1],
+  ['textStart', 'startBlock "0"', '0', 1],
 ];
-const ranges = [];
-for (const [name, description, startBlock, endBlock, expectedDecision] of rangeCases) {
-  const S = serverSession();
-  await S.send(RECORD_TYPE.REQ, 1, read(1, startBlock, endBlock, 1 * MiB));
-  await S.settle(); S.drain();
-  const got = S.seen.error ? (/^(E_[A-Z0-9_]+)/.exec(String(S.seen.error.error ?? S.seen.error.message ?? ''))?.[1] ?? 'error') : (S.seen.ended ? 'accepted' : 'none');
-  if (got !== expectedDecision) throw new Error(`reference answered ${got}, not ${expectedDecision}: ${name}`);
-  ranges.push({ name, description, fileBytes: smallFile.length, blockCount: 3, startBlock, endBlock, expected: got === 'accepted' ? { decision: 'accepted', dataBytes: S.seen.dataBytes } : { error: got, dataBytes: S.seen.dataBytes } });
-}
+const ranges = rangeCases.map(([name, description, startBlock, endBlock]) => {
+  const valid = Number.isInteger(startBlock) && Number.isInteger(endBlock) && startBlock >= 0 && startBlock <= endBlock && endBlock < 3;
+  const dataBytes = valid ? Math.min(smallFile, (endBlock + 1) * BLOCK) - startBlock * BLOCK : 0;
+  return { name, description, fileBytes: smallFile, blockCount: 3, startBlock, endBlock, expected: valid ? { decision: 'accepted', dataBytes } : { error: 'E_PAL3_INVALID_RANGE', dataBytes: 0 } };
+});
 
 const doc = {
-  specVersion: '0.6.22',
+  specVersion: '0.7.0',
   section: '11.2',
-  description: 'Hardening invariants that are decisions on bytes: pal:// URI validation (item 5), rejection of low-order X25519 public keys (item 1), the FIPS 203 modulus check of ML-KEM encapsulation keys (item 7) and datagram reassembly (item 3).',
+  description: 'Hardening invariants that are decisions on bytes: pal:// URI validation (item 5), the ML-KEM-1024 input checks (item 1: exact lengths of the encapsulation key, ciphertext and ML-DSA-87 public key; item 7: the FIPS 203 modulus check of encapsulation keys), datagram reassembly (item 3), peer credit and block ranges (item 4).',
   generatedBy: 'bin/generate-v0.6-hardening-vectors.mjs',
-  limits: { maxPeerCreditBytes: 16 * MiB, dataRecordBytes: MAX_DATA_PAYLOAD, blockBytes: 262144, maxPayloadBytes: MAX, maxFragmentsPerMessage: 64, perSourceMessages: 16, globalMessages: 128, expiryMs: 5000 },
+  limits: { maxPeerCreditBytes: MAX_CREDIT, dataRecordBytes: MAX_DATA_PAYLOAD, blockBytes: BLOCK, maxPayloadBytes: MAX, maxFragmentsPerMessage: 64, perSourceMessages: 16, globalMessages: 128, expiryMs: 5000 },
   uri,
-  x25519,
   mlkem,
   reassembly,
   credit,
   ranges,
 };
 writeFileSync(out, `${JSON.stringify(doc, null, 2)}\n`);
-console.log(`wrote ${out}: ${uri.length} uri, ${x25519.keys.length} x25519, ${kemCases.length} mlkem, ${reassembly.length} reassembly scenarios, ${credit.length} credit, ${ranges.length} ranges`);
+console.log(`wrote ${out}: ${uri.length} uri, ${kemCases.length} mlkem, ${lengthCases.length} lengths, ${reassembly.length} reassembly scenarios, ${credit.length} credit, ${ranges.length} ranges`);

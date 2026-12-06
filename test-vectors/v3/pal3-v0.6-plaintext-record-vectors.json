@@ -1,8 +1,11 @@
 {
-  "specVersion": "0.6.20",
+  "specVersion": "0.7.0",
   "section": "6.2",
-  "description": "Plaintext bulk records: FLAG_PLAINTEXT (0x80) DATA records on pal3/bulk/0..1, their wire form, the record-layer rejections, and the session gate (capabilities, carrier, path kind, 3 s drain window).",
+  "description": "Plaintext bulk records: FLAG_PLAINTEXT (0x80) DATA records on pal3/bulk/0..1, their wire form, the AES-256-GCM sealed record for comparison (keys from prkHex by the 5.2 key schedule), the record-layer rejections, and the session gate (capabilities, carrier, path kind, 3 s drain window).",
   "generatedBy": "bin/generate-v0.6-plaintext-record-vectors.mjs",
+  "prkHex": "5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+  "epoch": 0,
+  "direction": "i2r",
   "flagPlaintext": 128,
   "recordTypeData": 19,
   "bulkChannelIds": [
@@ -53,11 +56,11 @@
     },
     {
       "name": "sealedDataOnBulk0",
-      "description": "The same 100 bytes sealed: wire length 136 with the 16-byte tag, flag 0x00",
+      "description": "The same 100 bytes sealed with AES-256-GCM: wire length 136 with the 16-byte tag, flag 0x00",
       "channelId": 2,
       "keyHex": "368f13b90715f81446a2a6a45849c7c3b6bab131b5e4f1f28d9df934e76948f8",
       "saltHex": "a51f2122",
-      "wireHex": "1300000000000004000000000000000000000064c28d84675bd7bd8f2c188ada16e0c96b06909cd66cf7ea50601059266ac3c9e139127eec82ae2b03df65c4a7b72fd5d20410bca5aaf6c4addf2251a6807bc9efeaf0d234b80faed28a83f71cb1e0db5b9e48f6241eedb872649fcd88fcc8651d7ebf37b159b1f4bd09a6a6597e04109e10525748",
+      "wireHex": "130000000000000400000000000000000000006456f67a0fe4b00bcc0ad17de1404cdd92a61ff00d47e771f8822831c6927ec494f18c3d91a8d434db28ec60934db4530033ccf1235be97effeef4a44bc03879b759e44c0fb515287103f5135f6904115abdd0fd0649fe6c191a0570e02ee29158e4aeb5404bb359c172cc89ac4447a4fb0a26dd29",
       "flags": 0,
       "plaintext": false,
       "payloadHex": "05121f2c394653606d7a8794a1aebbc8d5e2ef010e1b2835424f5c697683909daab7c4d1deebf80a1724313e4b5865727f8c99a6b3c0cddae7f40613202d3a4754616e7b8895a2afbcc9d6e3f0020f1c293643505d6a7784919eabb8c5d2dfecf90b1825",

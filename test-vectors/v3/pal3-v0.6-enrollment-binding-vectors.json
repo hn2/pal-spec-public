@@ -1,6 +1,7 @@
 {
-  "description": "PAL/3 Draft 0.6 decision vectors for section 11.3 item 2 (enrollment and migration) and 11.2 item 2 (caller binding). Written from the specification text; no reference implementation exists in pal-core.",
-  "version": "v0.6",
+  "specVersion": "0.7.0",
+  "description": "PAL/3 Draft 0.7.0 decision vectors for section 11.3 item 2 (enrollment and migration) and 11.2 item 2 (caller binding). Identities are 48-byte identity digests. Written from the specification text; no reference implementation exists in pal-core.",
+  "version": "v0.7",
   "enrollment": [
     {
       "name": "selfCertifiedEnrollsOnFirstLoad",
@@ -148,8 +149,8 @@
       "name": "claimMatchesVerifiedCertificate",
       "description": "The identity a request acts as equals the identity of the verified certificate",
       "input": {
-        "verifiedCertificateIdentity": "idA",
-        "claimedIdentity": "idA",
+        "verifiedCertificateIdentity": "57f39a356b06f5f5596e19dbbb363f2b98c762dafd8b5919f32dede71eefd92b1a8c0d2e367edaf684f0bd732c483582",
+        "claimedIdentity": "57f39a356b06f5f5596e19dbbb363f2b98c762dafd8b5919f32dede71eefd92b1a8c0d2e367edaf684f0bd732c483582",
         "certificateVerified": true
       },
       "expected": {
@@ -160,8 +161,8 @@
       "name": "claimForAnotherIdentityIsRefused",
       "description": "A request that names another identity than the verified certificate is refused",
       "input": {
-        "verifiedCertificateIdentity": "idA",
-        "claimedIdentity": "idB",
+        "verifiedCertificateIdentity": "57f39a356b06f5f5596e19dbbb363f2b98c762dafd8b5919f32dede71eefd92b1a8c0d2e367edaf684f0bd732c483582",
+        "claimedIdentity": "e7cd3a3834bcf24a48081271993135d1188a2da1c0233a6bc0c5e76a8768f2f167ab89f5b095ff7c7323b70b415db8eb",
         "certificateVerified": true
       },
       "expected": {
@@ -173,7 +174,7 @@
       "description": "Without a handshake-verified certificate no identity can be bound",
       "input": {
         "verifiedCertificateIdentity": null,
-        "claimedIdentity": "idA",
+        "claimedIdentity": "57f39a356b06f5f5596e19dbbb363f2b98c762dafd8b5919f32dede71eefd92b1a8c0d2e367edaf684f0bd732c483582",
         "certificateVerified": false
       },
       "expected": {
@@ -184,13 +185,13 @@
       "name": "missingClaimActsAsTheCertificateIdentity",
       "description": "An operation that names no identity acts as the certificate identity",
       "input": {
-        "verifiedCertificateIdentity": "idA",
+        "verifiedCertificateIdentity": "57f39a356b06f5f5596e19dbbb363f2b98c762dafd8b5919f32dede71eefd92b1a8c0d2e367edaf684f0bd732c483582",
         "claimedIdentity": null,
         "certificateVerified": true
       },
       "expected": {
         "allowed": true,
-        "actsAs": "idA"
+        "actsAs": "57f39a356b06f5f5596e19dbbb363f2b98c762dafd8b5919f32dede71eefd92b1a8c0d2e367edaf684f0bd732c483582"
       }
     }
   ]

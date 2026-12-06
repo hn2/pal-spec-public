@@ -6,6 +6,8 @@ This document records the PAL/2.0 objects that `@hn2/protocol` 9.x still sends o
 
 Reference commit for the layouts and vectors: recorded in `palCoreCommit` of each vector file. The PAL/2 cryptography itself was not audited here (section 8).
 
+> **Superseded for `@hn2/protocol` 11.2.0 (Draft 0.7.6).** The Ed25519 envelope of section 3 is version 1. The current envelope is version 2 (ML-DSA-87, ML-KEM-1024, unpadded base64url wire form) and is specified in section 16 of [`../v3/PAL-3.0.md`](../v3/PAL-3.0.md); 11.2.0 rejects a version 1 envelope with `E_VERSION_MISMATCH`. Section 3 and `test-vectors/v2/pal2-envelope-vectors.json` remain as the record of the beta format.
+
 ## 1. Scope
 
 | Object | Module in `@hn2/protocol` | Product feature | PAL/3 replacement | Here |

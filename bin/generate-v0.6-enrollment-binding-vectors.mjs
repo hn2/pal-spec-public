@@ -1,14 +1,12 @@
 // Generates test-vectors/v3/pal3-v0.6-enrollment-binding-vectors.json (spec 11.3 item 2 and 11.2 item 2, hn2/pal-spec#94).
 // Both are product behaviour with no reference implementation in pal-core: each case records inputs and the expected decision, written from the
 // specification text. validate.mjs checks them with a model written from the same text; a product replays the file against its own code.
-// Run: node bin/generate-v0.6-enrollment-binding-vectors.mjs [--out <file>]
-import { writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+// Draft 0.7.0: identities are named by their 48-byte identity digest (96 hex). Run: node bin/generate-v0.6-enrollment-binding-vectors.mjs --pal-core <path> [--out <file>]
+import { init } from './objects-support.mjs';
 
-const args = process.argv.slice(2);
-const i = args.indexOf('--out');
-const out = i >= 0 ? args[i + 1] : resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.6-enrollment-binding-vectors.json');
+const g = await init('node bin/generate-v0.6-enrollment-binding-vectors.mjs --pal-core <path> [--out <file>]', import.meta.url, 'pal3-v0.6-enrollment-binding-vectors.json');
+const idA = g.hex(g.person('binding-a').digest);
+const idB = g.hex(g.person('binding-b').digest);
 
 const c = (name, description, input, expected) => ({ name, description, input, expected });
 const NOW = 1_800_000_000_000;
@@ -35,11 +33,17 @@ const receiverForms = [
 
 // 11.2 item 2: every operation binds the acting identity to the identity of the handshake-verified certificate.
 const callerBinding = [
-  c('claimMatchesVerifiedCertificate', 'The identity a request acts as equals the identity of the verified certificate', { verifiedCertificateIdentity: 'idA', claimedIdentity: 'idA', certificateVerified: true }, { allowed: true }),
-  c('claimForAnotherIdentityIsRefused', 'A request that names another identity than the verified certificate is refused', { verifiedCertificateIdentity: 'idA', claimedIdentity: 'idB', certificateVerified: true }, { allowed: false }),
-  c('noVerifiedCertificateIsRefused', 'Without a handshake-verified certificate no identity can be bound', { verifiedCertificateIdentity: null, claimedIdentity: 'idA', certificateVerified: false }, { allowed: false }),
-  c('missingClaimActsAsTheCertificateIdentity', 'An operation that names no identity acts as the certificate identity', { verifiedCertificateIdentity: 'idA', claimedIdentity: null, certificateVerified: true }, { allowed: true, actsAs: 'idA' }),
+  c('claimMatchesVerifiedCertificate', 'The identity a request acts as equals the identity of the verified certificate', { verifiedCertificateIdentity: idA, claimedIdentity: idA, certificateVerified: true }, { allowed: true }),
+  c('claimForAnotherIdentityIsRefused', 'A request that names another identity than the verified certificate is refused', { verifiedCertificateIdentity: idA, claimedIdentity: idB, certificateVerified: true }, { allowed: false }),
+  c('noVerifiedCertificateIsRefused', 'Without a handshake-verified certificate no identity can be bound', { verifiedCertificateIdentity: null, claimedIdentity: idA, certificateVerified: false }, { allowed: false }),
+  c('missingClaimActsAsTheCertificateIdentity', 'An operation that names no identity acts as the certificate identity', { verifiedCertificateIdentity: idA, claimedIdentity: null, certificateVerified: true }, { allowed: true, actsAs: idA }),
 ];
 
-writeFileSync(out, JSON.stringify({ description: 'PAL/3 Draft 0.6 decision vectors for section 11.3 item 2 (enrollment and migration) and 11.2 item 2 (caller binding). Written from the specification text; no reference implementation exists in pal-core.', version: 'v0.6', enrollment, receiverForms, callerBinding }, null, 2) + '\n');
-console.log(`wrote ${out}`);
+g.writeJson({
+  specVersion: '0.7.0',
+  description: 'PAL/3 Draft 0.7.0 decision vectors for section 11.3 item 2 (enrollment and migration) and 11.2 item 2 (caller binding). Identities are 48-byte identity digests. Written from the specification text; no reference implementation exists in pal-core.',
+  version: 'v0.7',
+  enrollment,
+  receiverForms,
+  callerBinding,
+});

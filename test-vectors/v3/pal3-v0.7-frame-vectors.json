@@ -1,0 +1,452 @@
+{
+  "specVersion": "0.7.2",
+  "section": "6.3",
+  "note": "FRAME records (type 0x1E). Keys: channel 2 (pal3/bulk/0), initiator to responder, epoch 0, from prk with the labels of 5.2. payload byte i = (i * 7 + patternSeed) mod 256. Records are listed in channel_seq order starting at 0. A first record is kind(u8) || total_length(u32be) || data, flags 0; a continuation has flag 0x01 and data only. Every non-final record carries the maximum (65,536 plaintext bytes). reassembly[] lists records sealed in sequence, each with plaintext = prefixHex || pattern(patternLength, patternSeed); the receiver stops at the first error.",
+  "limits": {
+    "maxRecordPayload": 65536,
+    "maxFramePayload": 1048576,
+    "maxOpenFrames": 8
+  },
+  "prkHex": "424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242",
+  "channelId": 2,
+  "direction": "i2r",
+  "epoch": 0,
+  "seal": [
+    {
+      "name": "empty",
+      "kind": 0,
+      "streamId": 0,
+      "payloadLength": 0,
+      "patternSeed": 0,
+      "records": [
+        {
+          "flags": 0,
+          "plaintextLength": 5,
+          "wireSha384Hex": "3a8cc2fff5221cbce5d88fd0ab3a6c9211b344e7f114fa41e420ca9d12fa50b21c5952f08869d095dd40115564d1c812"
+        }
+      ],
+      "wireHex": "1e00000000000000000000000000000000000005075d19d47d5147b4a7aa694368cfa7a808da1430cc"
+    },
+    {
+      "name": "small",
+      "kind": 145,
+      "streamId": 7,
+      "payloadLength": 5,
+      "patternSeed": 1,
+      "records": [
+        {
+          "flags": 0,
+          "plaintextLength": 10,
+          "wireSha384Hex": "f774caed9e5e624fa82d48abe939819959e7291fe8b2a6dce305bf64d5b94ea94972c37fe346a44faf7e517e63d4df27"
+        }
+      ],
+      "wireHex": "1e0000000000000700000000000000000000000a965d19d4789529cd6e236c8783a1f1e33e637a1926da211a8a0c"
+    },
+    {
+      "name": "oneRecordMax",
+      "kind": 19,
+      "streamId": 1,
+      "payloadLength": 65531,
+      "patternSeed": 2,
+      "records": [
+        {
+          "flags": 0,
+          "plaintextLength": 65536,
+          "wireSha384Hex": "918ff7c8c94308478b73791cce2fa2a6c2919d34a779e5f529cd458c9fe95bcb9a7e52509b776a162d45de6e19993ab8"
+        }
+      ]
+    },
+    {
+      "name": "twoRecordsMin",
+      "kind": 19,
+      "streamId": 1,
+      "payloadLength": 65532,
+      "patternSeed": 3,
+      "records": [
+        {
+          "flags": 0,
+          "plaintextLength": 65536,
+          "wireSha384Hex": "3544f0977489d817a70048d25c97a0b417e1fe67963f51aee31eb9e0a4bfc0d195091f8c93b2a5006fdbd42d7b45ee6e"
+        },
+        {
+          "flags": 1,
+          "plaintextLength": 1,
+          "wireSha384Hex": "4100110ee13c61af2e9f62dfbd624b04b747932972695acc7bf05d56910a48d2496f269efc16373aea6a163e559e42c9"
+        }
+      ]
+    },
+    {
+      "name": "merkleBlock256KiB",
+      "kind": 19,
+      "streamId": 99,
+      "payloadLength": 262144,
+      "patternSeed": 4,
+      "records": [
+        {
+          "flags": 0,
+          "plaintextLength": 65536,
+          "wireSha384Hex": "8839cdffdcc0a5ffb6b57e6eb6e523cb62c6b7a1d25be28f5b9853fc42cee383a7f1f2fba8bc6df9de55ea8e8019234e"
+        },
+        {
+          "flags": 1,
+          "plaintextLength": 65536,
+          "wireSha384Hex": "c89551d1a724f9f7b3eb4c4d49d47dde5f0a656fe5421ea1c8e8ebf863a2bc3f47e799296be3077c6cc30219b6ef188b"
+        },
+        {
+          "flags": 1,
+          "plaintextLength": 65536,
+          "wireSha384Hex": "ac1a3d26a990641b227d73d9d78a3bfb83242c77a3e83c3c1a0626e840e24b16dd56cdc3ac0a9e59e6507544cd98a74e"
+        },
+        {
+          "flags": 1,
+          "plaintextLength": 65536,
+          "wireSha384Hex": "1c70593bc15d8064f3ca35ecae1d0dd1529dce9a4025b881592b09b750ea5958506e697c076654d1fef5b47c47442c6a"
+        },
+        {
+          "flags": 1,
+          "plaintextLength": 5,
+          "wireSha384Hex": "2832609d880e074098f47d6b744e1b529f8882de6cc7e6245820d7b357bbc56b1bbf3a5624b81726af2565a153b85d93"
+        }
+      ]
+    },
+    {
+      "name": "maxFrame1MiB",
+      "kind": 255,
+      "streamId": 4294967295,
+      "payloadLength": 1048576,
+      "patternSeed": 5,
+      "records": [
+        {
+          "flags": 0,
+          "plaintextLength": 65536,
+          "wireSha384Hex": "f0371a0693d6aa3a12a0f1c55138944c0dd2ee7324f3b2b2391979c1f45626a25cf6105e7276f0ce98455567c11dfb4c"
+        },
+        {
+          "flags": 1,
+          "plaintextLength": 65536,
+          "wireSha384Hex": "1ee7931d4eb5f53f86cc3818cbdf9476c09f1cede1821333e2a5f01333cda0b5c133c235734f6538c85f2c8983f5f17f"
+        },
+        {
+          "flags": 1,
+          "plaintextLength": 65536,
+          "wireSha384Hex": "5c4d5278c6aac48059dc68fe8e5cc408ca5416d91bd77b2cffdfa9cba8bcef88837a0b7c43a7980cc50d5a01fda2a332"
+        },
+        {
+          "flags": 1,
+          "plaintextLength": 65536,
+          "wireSha384Hex": "584a8d1293ce6bbadb3176dab9a816bf611692305635e9c64f9476f0bc1b3612315a492a4cdcdb4882d933733db54100"
+        },
+        {
+          "flags": 1,
+          "plaintextLength": 65536,
+          "wireSha384Hex": "86336e29b70cbc3c4b702d2d5dcf16f2524c5b591bccb520cd83eb2dc81bd61766f3ba759b7fb16de36ea7096da40527"
+        },
+        {
+          "flags": 1,
+          "plaintextLength": 65536,
+          "wireSha384Hex": "b39f51587e2906dba4dddfb6f60d9b11925e6b79d060108650b60563caf03fa0e235d9c23390b46e92b606e8b7b8a47c"
+        },
+        {
+          "flags": 1,
+          "plaintextLength": 65536,
+          "wireSha384Hex": "7ef89c6c428527e67124e4772691d07091bfdbdbd90db66673d547453144519f449358267ad81873ca15b95afb50de70"
+        },
+        {
+          "flags": 1,
+          "plaintextLength": 65536,
+          "wireSha384Hex": "f2494ce988b60a13171a1e66fe3367778d72bd1d26a49a0ebe037e307b897d3d39d5a455881ee04ef317aa77397c9b6d"
+        },
+        {
+          "flags": 1,
+          "plaintextLength": 65536,
+          "wireSha384Hex": "95b9a080e05783e9c0ce9bdcc35e8a4eb62b4ea1f575d7d7a8ad222fee2b01ce14f407e12aa6b26d0270aba230e1aa96"
+        },
+        {
+          "flags": 1,
+          "plaintextLength": 65536,
+          "wireSha384Hex": "cb600ea71ed9bf8aed6e2d1309241c2dbf451ee14a2c617e0a5e683e39da8b398492fbe1b607a31dee6932a1f04224a5"
+        },
+        {
+          "flags": 1,
+          "plaintextLength": 65536,
+          "wireSha384Hex": "784009e5a092912f693056493cf1beb6874a0af6c814f7cec3c756721c90d0eae2c0a8f8f3640055f14d2c3f56375881"
+        },
+        {
+          "flags": 1,
+          "plaintextLength": 65536,
+          "wireSha384Hex": "fdb3f937fd19367db5c239b1aeb21615c678499c320a85d9e75d9abe71fed36afa2166fc1a7a7aeb57be767b45f2e4d6"
+        },
+        {
+          "flags": 1,
+          "plaintextLength": 65536,
+          "wireSha384Hex": "820685c5c6beacda3581afd6a9388ccd0670e8d9ead2ad56e005378e28671c0fe034b4d1f08701fb635035f7c0017d0a"
+        },
+        {
+          "flags": 1,
+          "plaintextLength": 65536,
+          "wireSha384Hex": "459f7248a67caf87376a761e5893ea2c0bb6bb572393b8cc50bc0906947f6f37cf25a3a52a127133eb5ead40360909ad"
+        },
+        {
+          "flags": 1,
+          "plaintextLength": 65536,
+          "wireSha384Hex": "a8a4a44e9f2f07c6c8438d3b4cb96d6e4b7b98e3a554e727a473a729bf75b2bd38138bc60e7ec4ccde15fdae5b998848"
+        },
+        {
+          "flags": 1,
+          "plaintextLength": 65536,
+          "wireSha384Hex": "9c9dd2fd81c0122485696305d3eb388a67c6e4867becdefeec17df3d91eed3350517eedc111058443ed2a9159e3baf30"
+        },
+        {
+          "flags": 1,
+          "plaintextLength": 5,
+          "wireSha384Hex": "13082c4804493759c0263afb2a7c74b5b91288e358274781c6e7e85ec25a1c3158796d0b5cffe32b8b77f5708819102b"
+        }
+      ]
+    }
+  ],
+  "reassembly": [
+    {
+      "name": "interleavedStreamsBothComplete",
+      "records": [
+        {
+          "streamId": 10,
+          "flags": 0,
+          "prefixHex": "0100011170",
+          "patternLength": 65531,
+          "patternSeed": 9
+        },
+        {
+          "streamId": 20,
+          "flags": 0,
+          "prefixHex": "0200000003616263"
+        },
+        {
+          "streamId": 10,
+          "flags": 1,
+          "prefixHex": "",
+          "patternLength": 4469,
+          "patternSeed": 9
+        }
+      ],
+      "frames": [
+        {
+          "kind": 2,
+          "streamId": 20,
+          "payloadLength": 3
+        },
+        {
+          "kind": 1,
+          "streamId": 10,
+          "payloadLength": 70000
+        }
+      ]
+    },
+    {
+      "name": "continuationWithoutOpenFrame",
+      "records": [
+        {
+          "streamId": 1,
+          "flags": 1,
+          "prefixHex": "00000000"
+        }
+      ],
+      "error": "E_PAL3_FRAME_INVALID",
+      "atRecord": 0
+    },
+    {
+      "name": "firstRecordOnOpenStream",
+      "records": [
+        {
+          "streamId": 1,
+          "flags": 0,
+          "prefixHex": "0100011170",
+          "patternLength": 65531,
+          "patternSeed": 9
+        },
+        {
+          "streamId": 1,
+          "flags": 0,
+          "prefixHex": "0100000000"
+        }
+      ],
+      "error": "E_PAL3_FRAME_INVALID",
+      "atRecord": 1
+    },
+    {
+      "name": "declaredTotalAboveTheLimit",
+      "records": [
+        {
+          "streamId": 1,
+          "flags": 0,
+          "prefixHex": "0100100001"
+        }
+      ],
+      "error": "E_PAL3_FRAME_TOO_LARGE",
+      "atRecord": 0
+    },
+    {
+      "name": "firstRecordShorterThanItsHeader",
+      "records": [
+        {
+          "streamId": 1,
+          "flags": 0,
+          "prefixHex": "01000000"
+        }
+      ],
+      "error": "E_PAL3_FRAME_INVALID",
+      "atRecord": 0
+    },
+    {
+      "name": "nonFinalRecordNotFull",
+      "records": [
+        {
+          "streamId": 1,
+          "flags": 0,
+          "prefixHex": "0100011170",
+          "patternLength": 100,
+          "patternSeed": 1
+        }
+      ],
+      "error": "E_PAL3_FRAME_INVALID",
+      "atRecord": 0
+    },
+    {
+      "name": "dataLongerThanDeclared",
+      "records": [
+        {
+          "streamId": 1,
+          "flags": 0,
+          "prefixHex": "010000000a",
+          "patternLength": 20,
+          "patternSeed": 1
+        }
+      ],
+      "error": "E_PAL3_FRAME_INVALID",
+      "atRecord": 0
+    },
+    {
+      "name": "finalContinuationTooLong",
+      "records": [
+        {
+          "streamId": 1,
+          "flags": 0,
+          "prefixHex": "0100010005",
+          "patternLength": 65531,
+          "patternSeed": 9
+        },
+        {
+          "streamId": 1,
+          "flags": 1,
+          "prefixHex": "",
+          "patternLength": 11,
+          "patternSeed": 1
+        }
+      ],
+      "error": "E_PAL3_FRAME_INVALID",
+      "atRecord": 1
+    },
+    {
+      "name": "finalContinuationTooShort",
+      "records": [
+        {
+          "streamId": 1,
+          "flags": 0,
+          "prefixHex": "0100010005",
+          "patternLength": 65531,
+          "patternSeed": 9
+        },
+        {
+          "streamId": 1,
+          "flags": 1,
+          "prefixHex": "",
+          "patternLength": 9,
+          "patternSeed": 1
+        }
+      ],
+      "error": "E_PAL3_FRAME_INVALID",
+      "atRecord": 1
+    },
+    {
+      "name": "unknownFlagBit",
+      "records": [
+        {
+          "streamId": 1,
+          "flags": 2,
+          "prefixHex": "0100000000"
+        }
+      ],
+      "error": "E_PAL3_FRAME_INVALID",
+      "atRecord": 0
+    },
+    {
+      "name": "ninthOpenFrame",
+      "records": [
+        {
+          "streamId": 0,
+          "flags": 0,
+          "prefixHex": "0100011170",
+          "patternLength": 65531,
+          "patternSeed": 9
+        },
+        {
+          "streamId": 1,
+          "flags": 0,
+          "prefixHex": "0100011170",
+          "patternLength": 65531,
+          "patternSeed": 9
+        },
+        {
+          "streamId": 2,
+          "flags": 0,
+          "prefixHex": "0100011170",
+          "patternLength": 65531,
+          "patternSeed": 9
+        },
+        {
+          "streamId": 3,
+          "flags": 0,
+          "prefixHex": "0100011170",
+          "patternLength": 65531,
+          "patternSeed": 9
+        },
+        {
+          "streamId": 4,
+          "flags": 0,
+          "prefixHex": "0100011170",
+          "patternLength": 65531,
+          "patternSeed": 9
+        },
+        {
+          "streamId": 5,
+          "flags": 0,
+          "prefixHex": "0100011170",
+          "patternLength": 65531,
+          "patternSeed": 9
+        },
+        {
+          "streamId": 6,
+          "flags": 0,
+          "prefixHex": "0100011170",
+          "patternLength": 65531,
+          "patternSeed": 9
+        },
+        {
+          "streamId": 7,
+          "flags": 0,
+          "prefixHex": "0100011170",
+          "patternLength": 65531,
+          "patternSeed": 9
+        },
+        {
+          "streamId": 8,
+          "flags": 0,
+          "prefixHex": "0100011170",
+          "patternLength": 65531,
+          "patternSeed": 9
+        }
+      ],
+      "error": "E_PAL3_FRAME_LIMIT",
+      "atRecord": 8
+    }
+  ]
+}
