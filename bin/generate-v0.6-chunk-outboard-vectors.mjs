@@ -76,7 +76,7 @@ chunkCase('chunkAtWrongIndex', 'The correct bytes of chunk 3 are delivered as ch
 chunkCase('lastChunkWithPaddedLength', 'The short last chunk of the file padded to 16 KiB', 600000, 2, 4, Buffer.concat([chunkOf(600000, 2, 4), Buffer.alloc(16384 - chunkOf(600000, 2, 4).length)]), 'E_PAL3_CORRUPT_CHUNK');
 
 const doc = {
-  specVersion: '0.6.20',
+  specVersion: '0.7.0',
   section: '8.1.1',
   description: 'Chunk-group verification: chunkRoot of 16 KiB chunk sub-trees, the per-block outboard, and rejections. SHA-384 with domain bytes 0x10, 0x11, 0x12.',
   generatedBy: 'bin/generate-v0.6-chunk-outboard-vectors.mjs',

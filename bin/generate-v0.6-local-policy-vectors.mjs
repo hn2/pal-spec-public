@@ -52,8 +52,8 @@ const wildcard = [
 // 12.4: local limits.
 const SHARE_A = 'a'.repeat(96);
 const SHARE_B = 'b'.repeat(96);
-const PEER_1 = '1'.repeat(64);
-const PEER_2 = '2'.repeat(64);
+const PEER_1 = '1'.repeat(96);
+const PEER_2 = '2'.repeat(96);
 const P = 256 * 1024;
 const clock = { t: Date.UTC(2026, 10, 24, 12, 0, 0) };
 function scenario(name, description, settings, steps, startMs = Date.UTC(2026, 10, 24, 12, 0, 0)) {
@@ -90,7 +90,7 @@ const scenarios = [
   scenario('perPeerRateAllowsABurstThenRefuses', 'Per-peer rate of P/4 per second: a burst of 4 pieces, then a refusal; another peer is not affected', { perPeerBps: P / 4 }, [
     ...[0, 1, 2, 3].map((i) => acq(i, PEER_1, SHARE_A, P, { release: P })), acq(4, PEER_1, SHARE_A), acq(5, PEER_2, SHARE_A, P, { release: P })]),
   scenario('overallRateAllowsABurstThenRefuses', 'Overall rate of 2 pieces per second: a burst of 8 pieces (4 s), then a refusal, and one piece again after 1 s', { uploadBps: 2 * P }, [
-    ...Array.from({ length: 8 }, (_, i) => acq(i, `${i}`.repeat(64).slice(0, 64), SHARE_A, P, { release: P })), acq(9, PEER_1, SHARE_A), acq(1100, PEER_1, SHARE_A, P, { release: P })]),
+    ...Array.from({ length: 8 }, (_, i) => acq(i, `${i}`.repeat(96), SHARE_A, P, { release: P })), acq(9, PEER_1, SHARE_A), acq(1100, PEER_1, SHARE_A, P, { release: P })]),
   scenario('meteredNetworkIsOffByDefault', 'On a metered network nothing is served unless allowed', {}, [
     { ...acq(0, PEER_1, SHARE_A), device: { metered: true } }, { ...acq(1, PEER_1, SHARE_A), device: { metered: false } }]),
   scenario('meteredDailyCapResetsAtTheNextUtcDay', 'A daily cap of 1000 bytes stops serving on a metered network and resets at the next UTC day', { meteredServe: true, meteredDailyBytes: 1000 }, [
@@ -104,7 +104,7 @@ const scenarios = [
 ];
 
 const doc = {
-  specVersion: '0.6.22',
+  specVersion: '0.7.0',
   section: '12.3, 12.4',
   description: 'Local policy: the extension source linter decisions (12.3, a linter and not a security boundary) and the local swarm limits (12.4), whose refusals are always E_BUSY with the text "E_BUSY: retry after <n> ms" and never carry a reason.',
   generatedBy: 'bin/generate-v0.6-local-policy-vectors.mjs',

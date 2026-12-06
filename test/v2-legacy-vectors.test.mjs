@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -103,20 +103,32 @@ test('secretbox_roundTrip_rejectsATamperedTag', () => {
 });
 
 const palCore = process.env.PAL_CORE_PATH;
-test('v2LegacyGenerator_twoRuns_areByteIdenticalAndMatchTheCommittedFiles', { skip: palCore ? false : 'set PAL_CORE_PATH to a hn2/pal-core checkout with dependencies installed' }, () => {
+// The PAL/2.0 (Ed25519) vectors come from the pal-core commit recorded in them, before the CNSA 2.0 cutover. That commit is
+// checked out into a temporary worktree of PAL_CORE_PATH, with this repository's devDependencies (sodium-native,
+// @noble/post-quantum) linked in, so the test does not depend on what current pal-core looks like.
+const committedFile = (f) => readFileSync(join(root, 'test-vectors', 'v2', f));
+const skipReason = !palCore ? 'set PAL_CORE_PATH to a hn2/pal-core checkout that contains the recorded commit'
+  : !existsSync(join(root, 'node_modules', 'sodium-native')) ? 'run npm install: the legacy reference needs sodium-native' : false;
+test('v2LegacyGenerator_twoRuns_areByteIdenticalAndMatchTheCommittedFiles', { skip: skipReason }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'pal-spec-v2-vectors-'));
+  const legacyCore = join(dir, 'pal-core-legacy');
+  const sha = JSON.parse(committedFile('pal2-envelope-vectors.json')).palCoreCommit;
+  execFileSync('git', ['-C', palCore, 'worktree', 'add', '--detach', legacyCore, sha], { stdio: 'pipe' });
+  symlinkSync(join(root, 'node_modules'), join(legacyCore, 'node_modules'), 'junction');
   try {
     const run = (sub) => {
-      execFileSync(process.execPath, [join(root, 'bin', 'generate-v2-legacy-vectors.mjs'), '--pal-core', palCore, '--out-dir', join(dir, sub)], { stdio: 'pipe' });
+      execFileSync(process.execPath, [join(root, 'bin', 'generate-v2-legacy-vectors.mjs'), '--pal-core', legacyCore, '--out-dir', join(dir, sub)], { stdio: 'pipe' });
       return ['pal2-envelope-vectors.json', 'pal2-ratchet-vectors.json'].map((f) => readFileSync(join(dir, sub, f)));
     };
     const first = run('a');
     const second = run('b');
     first.forEach((b, i) => assert.ok(b.equals(second[i]), 'two runs differ'));
-    const committed = ['pal2-envelope-vectors.json', 'pal2-ratchet-vectors.json'].map((f) => readFileSync(join(root, 'test-vectors', 'v2', f)));
-    const sha = JSON.parse(committed[0]).palCoreCommit;
-    if (JSON.parse(first[0]).palCoreCommit === sha) first.forEach((b, i) => assert.ok(b.equals(committed[i]), 'committed file differs from a fresh run'));
+    const committed = ['pal2-envelope-vectors.json', 'pal2-ratchet-vectors.json'].map(committedFile);
+    assert.equal(JSON.parse(first[0]).palCoreCommit, sha);
+    const lf = (buf) => buf.toString().split(String.fromCharCode(13, 10)).join(String.fromCharCode(10));
+    first.forEach((buf, i) => assert.ok(lf(buf) === lf(committed[i]), 'committed file differs from a fresh run'));
   } finally {
+    try { execFileSync('git', ['-C', palCore, 'worktree', 'remove', '--force', legacyCore], { stdio: 'pipe' }); } catch { /* removed with the directory below */ }
     rmSync(dir, { recursive: true, force: true });
   }
 });

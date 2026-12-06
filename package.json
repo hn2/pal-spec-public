@@ -1,6 +1,6 @@
 {
   "name": "pal-spec",
-  "version": "3.0.0-draft.6.24",
+  "version": "3.0.0-draft.7.0",
   "description": "PAL Protocol Specification — Normative Wire Specifications (PAL/3.0+) & Conformance Test Vectors",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
@@ -18,8 +18,9 @@
     "pal-spec",
     "p2p",
     "post-quantum",
-    "ml-kem-768",
-    "ml-dsa-65",
+    "ml-kem-1024",
+    "ml-dsa-87",
+    "cnsa-2.0",
     "webrtc",
     "merkle-tree",
     "specification",
@@ -31,5 +32,9 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/hn2/pal-spec.git"
+  },
+  "devDependencies": {
+    "@noble/post-quantum": "0.7.1",
+    "sodium-native": "4.3.3"
   }
 }

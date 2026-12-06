@@ -154,7 +154,7 @@ const localControl = [
 ];
 
 const doc = {
-  specVersion: '0.6.22',
+  specVersion: '0.7.0',
   sections: ['14.1', '14.2', '14.4', '14.11'],
   description: 'Path policy, introduction address handling, address-free records and product SDK and transport boundaries. Decisions recorded from the specification text; replayed by a product against its own code.',
   generatedBy: 'bin/generate-v0.6-transport-policy-vectors.mjs',

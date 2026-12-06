@@ -1,313 +1,120 @@
-// Generates pal3-v0.6-private-network-vectors.json from the signed-bytes definition in section 13 of the specification.
-// Uses Node built-ins for Ed25519 and @noble/post-quantum (from pal-core) with extraEntropy: false for deterministic ML-DSA-65.
-// Run: node test-vectors/v3/pal3-v0.6-private-network-generate.mjs
-import { createHash, createPrivateKey, createPublicKey, sign } from 'node:crypto';
-import { existsSync, writeFileSync } from 'node:fs';
+// Generates pal3-v0.6-private-network-vectors.json (section 13.1-13.3, Draft 0.7.0): profile v5 and handover v3 signed with ML-DSA-87.
+// Run: node test-vectors/v3/pal3-v0.6-private-network-generate.mjs --pal-core <pal-core checkout> [--out <file>]
+import { createHash } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { loadCnsa2, palCoreArg } from '../../bin/cnsa2-reference.mjs';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const palCore = process.env.PAL_CORE || resolve(__dirname, '../../../pal-core');
-const mldsaPath = resolve(palCore, existsSync(resolve(palCore, 'node_modules/@noble/post-quantum/ml-dsa.js'))
-  ? 'node_modules/@noble/post-quantum/ml-dsa.js'
-  : 'packages/protocol/node_modules/@noble/post-quantum/ml-dsa.js');
-const { ml_dsa65 } = await import(pathToFileURL(mldsaPath).href);
+const { palCore, out: outArg } = palCoreArg('node pal3-v0.6-private-network-generate.mjs --pal-core <checkout> [--out <file>]');
+const out = outArg || resolve(dirname(fileURLToPath(import.meta.url)), 'pal3-v0.6-private-network-vectors.json');
+const { sign, identity, seed, hex } = await loadCnsa2(palCore);
 
-const PKCS8_ED25519_PREFIX = Buffer.from('302e020100300506032b657004220420', 'hex');
-const PROFILE_V3_CONTEXT = 'palexplorer-private-network-v3\n';
-const PROFILE_V4_CONTEXT = 'palexplorer-private-network-v4\n';
-const PROFILE_V4_DSA_CONTEXT = 'palexplorer-private-network-v4';
-const HANDOVER_V1_CONTEXT = 'palexplorer-private-network-handover-v1\n';
-const HANDOVER_V2_CONTEXT = 'palexplorer-private-network-handover-v2\n';
-const HANDOVER_V2_DSA_CONTEXT = 'palexplorer-private-network-handover-v2';
+const PROFILE_CONTEXT = 'palexplorer-private-network-v5';
+const HANDOVER_CONTEXT = 'palexplorer-private-network-handover-v3';
 
-function keyFromSeed(seedByte, dsaSeedByte) {
-  const seed = Buffer.alloc(32, seedByte);
-  const privateKey = createPrivateKey({ key: Buffer.concat([PKCS8_ED25519_PREFIX, seed]), format: 'der', type: 'pkcs8' });
-  const publicHex = createPublicKey(privateKey).export({ format: 'der', type: 'spki' }).subarray(-32).toString('hex');
-  const dsaSeed = Buffer.alloc(32, dsaSeedByte);
-  const dsa = ml_dsa65.keygen(dsaSeed);
-  const dsaPublicHex = Buffer.from(dsa.publicKey).toString('hex');
-  return { seedHex: seed.toString('hex'), publicHex, privateKey, dsaSeedHex: dsaSeed.toString('hex'), dsaPublicHex, dsaSecretKey: dsa.secretKey };
-}
+const person = (label) => {
+  const id = identity(label);
+  return { seedHex: hex(seed(`identity-${label}`)), dsaSeed: id.signing.secretKey, publicKey: hex(id.signing.publicKey), identityDigest: hex(id.identityDigest) };
+};
+const admin = person('pn-admin');
+const memberOne = person('pn-member-one');
+const memberTwo = person('pn-member-two');
+const outsider = person('pn-outsider');
 
-function flipLastByte(hex) {
-  const b = Buffer.from(hex, 'hex');
-  b[b.length - 1] ^= 0x01;
-  return b.toString('hex');
-}
+const flipLastByte = (h) => { const b = Buffer.from(h, 'hex'); b[b.length - 1] ^= 1; return b.toString('hex'); };
+const iso = (ms) => new Date(ms).toISOString();
 
-function identityPinHex(edPkHex, dsaPkHex) {
-  return createHash('sha384')
-    .update('pal3-identity-v1')
-    .update(Buffer.from(edPkHex, 'hex'))
-    .update(Buffer.from(dsaPkHex, 'hex'))
-    .digest('hex');
-}
+const profileJson = (p) => JSON.stringify({
+  name: p.name, admin: p.admin, discoveryServers: p.discoveryServers, relays: p.relays,
+  members: p.members.map((m) => ({ publicKey: m.publicKey, name: m.name ?? null, revoked: m.revoked })),
+  privacyMode: p.privacyMode, issuedAt: p.issuedAt, version: p.version, expiresAt: p.expiresAt,
+  networkId: p.networkId ?? null, networkCreator: p.networkCreator ?? null, networkNonce: p.networkNonce ?? null, networkCreatedAtMs: p.networkCreatedAtMs ?? null,
+});
+const profileBytes = (p, prefix = PROFILE_CONTEXT) => Buffer.from(`${prefix}\n${profileJson(p)}`, 'utf8');
+const signProfile = (p, signer = admin, prefix = PROFILE_CONTEXT) => ({ ...p, signature: hex(sign(profileBytes(p, prefix), signer.dsaSeed, prefix)) });
 
-function signV4Profile(p, signer, dsaContext = PROFILE_V4_DSA_CONTEXT) {
-  const signedBytes = Buffer.from(PROFILE_V4_CONTEXT + JSON.stringify({
-    name: p.name,
-    admin: p.admin,
-    adminDsaPublicKey: p.adminDsaPublicKey,
-    discoveryServers: p.discoveryServers,
-    relays: p.relays,
-    members: p.members.map((m) => ({
-      publicKey: m.publicKey,
-      dsaPublicKey: m.dsaPublicKey ?? null,
-      name: m.name ?? null,
-      revoked: m.revoked,
-    })),
-    privacyMode: p.privacyMode,
-    issuedAt: p.issuedAt,
-    version: p.version,
-    expiresAt: p.expiresAt,
-    networkId: p.networkId ?? null,
-    networkCreator: p.networkCreator ?? null,
-    networkNonce: p.networkNonce ?? null,
-    networkCreatedAtMs: p.networkCreatedAtMs ?? null,
-  }), 'utf8');
-  const signature = sign(null, signedBytes, signer.privateKey).toString('hex');
-  const signatureMldsa65 = Buffer.from(
-    ml_dsa65.sign(signedBytes, signer.dsaSecretKey, { context: Buffer.from(dsaContext, 'ascii'), extraEntropy: false })
-  ).toString('hex');
-  return { object: { ...p, signature, signatureMldsa65 }, signedBytes };
-}
+const handoverBytes = (h, prefix = HANDOVER_CONTEXT) => Buffer.from(`${prefix}\n${JSON.stringify({ name: h.name, from: h.from, to: h.to, issuedAt: h.issuedAt, expiresAt: h.expiresAt })}`, 'utf8');
+const signHandover = (h, signer = admin, prefix = HANDOVER_CONTEXT) => ({ ...h, signature: hex(sign(handoverBytes(h, prefix), signer.dsaSeed, prefix)) });
 
-function signV2Handover(h, signer, dsaContext = HANDOVER_V2_DSA_CONTEXT) {
-  const signedBytes = Buffer.from(HANDOVER_V2_CONTEXT + JSON.stringify({
-    name: h.name,
-    from: h.from,
-    fromDsaPublicKey: h.fromDsaPublicKey,
-    to: h.to,
-    toDsaPublicKey: h.toDsaPublicKey,
-    issuedAt: h.issuedAt,
-    expiresAt: h.expiresAt,
-  }), 'utf8');
-  const signature = sign(null, signedBytes, signer.privateKey).toString('hex');
-  const signatureMldsa65 = Buffer.from(
-    ml_dsa65.sign(signedBytes, signer.dsaSecretKey, { context: Buffer.from(dsaContext, 'ascii'), extraEntropy: false })
-  ).toString('hex');
-  return { object: { ...h, signature, signatureMldsa65 }, signedBytes };
-}
+const networkNonce = '07'.repeat(32);
+const networkCreatedAtMs = Date.UTC(2026, 10, 1);
+const at = Buffer.alloc(8); at.writeBigUInt64BE(BigInt(networkCreatedAtMs));
+const networkId = createHash('sha384').update('pal3-id-network-v2\0', 'latin1').update(Buffer.from(admin.identityDigest, 'hex')).update(Buffer.from(networkNonce, 'hex')).update(at).digest('hex');
+const networkFields = { networkId, networkCreator: admin.identityDigest, networkNonce, networkCreatedAtMs };
 
-const admin = keyFromSeed(0x01, 0x11);
-const memberOne = keyFromSeed(0x02, 0x12);
-const memberTwo = keyFromSeed(0x03, 0x13);
-
-// Legacy v3 profile (preserved verbatim for backward-compatibility tests and transition vectors).
-const profile = {
-  name: 'Example Network',
-  admin: admin.publicHex,
-  discoveryServers: ['https://discovery.example.org'],
-  relays: ['relay.example.org:3478'],
+const base = (over = {}) => ({
+  name: 'Example Network', admin: admin.publicKey, discoveryServers: ['https://discovery.example.org'], relays: ['relay.example.org:3478'],
   members: [
-    { publicKey: memberOne.publicHex, name: 'Alice', revoked: false },
-    { publicKey: memberTwo.publicHex, name: null, revoked: true },
+    { publicKey: memberOne.publicKey, name: 'Alice', revoked: false },
+    { publicKey: memberTwo.publicKey, name: null, revoked: true },
   ],
-  privacyMode: 'normal',
-  issuedAt: '2026-11-15T10:00:00.000Z',
-  version: 3,
-  expiresAt: '2026-12-15T10:00:00.000Z',
-};
+  privacyMode: 'normal', issuedAt: '2026-11-15T10:00:00.000Z', version: 5, expiresAt: '2026-12-15T10:00:00.000Z', ...networkFields, ...over,
+});
+const profile = signProfile(base());
+const profileMinimal = signProfile({ ...base({ version: 6 }), networkId: undefined, networkCreator: undefined, networkNonce: undefined, networkCreatedAtMs: undefined });
+const drop = (o, ...keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
 
-const profileSigned = Buffer.from(PROFILE_V3_CONTEXT + JSON.stringify({
-  name: profile.name, admin: profile.admin, discoveryServers: profile.discoveryServers, relays: profile.relays,
-  members: profile.members.map((m) => ({ publicKey: m.publicKey, name: m.name, revoked: m.revoked })),
-  privacyMode: profile.privacyMode, issuedAt: profile.issuedAt, version: profile.version, expiresAt: profile.expiresAt,
-  networkId: null, networkCreator: null, networkNonce: null, networkCreatedAtMs: null,
-}), 'utf8');
-const profileV3Object = { ...profile, signature: sign(null, profileSigned, admin.privateKey).toString('hex') };
+const handoverBase = { name: 'Example Network', from: admin.publicKey, to: memberOne.publicKey, issuedAt: '2026-11-15T10:00:00.000Z', expiresAt: '2026-12-15T10:00:00.000Z' };
+const handover = signHandover(handoverBase);
 
-// Legacy v1 handover (preserved verbatim).
-const handover = {
-  name: profile.name,
-  from: admin.publicHex,
-  to: memberOne.publicHex,
-  issuedAt: '2026-11-15T10:00:00.000Z',
-  expiresAt: '2026-12-15T10:00:00.000Z',
-};
-const handoverSigned = Buffer.from(HANDOVER_V1_CONTEXT + JSON.stringify({
-  name: handover.name, from: handover.from, to: handover.to, issuedAt: handover.issuedAt, expiresAt: handover.expiresAt,
-}), 'utf8');
-const handoverV1Object = { ...handover, signature: sign(null, handoverSigned, admin.privateKey).toString('hex') };
+const pcase = (name, object, expectedError, description, extra = {}) => ({ name, kind: 'profile', object, expectedError, description, ...extra });
+const hcase = (name, object, expectedError, description, extra = {}) => ({ name, kind: 'handover', object, expectedError, description, ...extra });
 
-// Hybrid v4 profile (§13.1, §13.2).
-const profileV4Base = {
-  name: 'Example Network',
-  admin: admin.publicHex,
-  adminDsaPublicKey: admin.dsaPublicHex,
-  discoveryServers: ['https://discovery.example.org'],
-  relays: ['relay.example.org:3478'],
-  members: [
-    { publicKey: memberOne.publicHex, dsaPublicKey: memberOne.dsaPublicHex, name: 'Alice', revoked: false },
-    { publicKey: memberTwo.publicHex, dsaPublicKey: null, name: null, revoked: true },
-  ],
-  privacyMode: 'normal',
-  issuedAt: '2026-11-15T10:00:00.000Z',
-  version: 4,
-  expiresAt: '2026-12-15T10:00:00.000Z',
-};
-const profileV4Built = signV4Profile(profileV4Base, admin);
-
-// Hybrid v2 handover (§13.3).
-const handoverV2Base = {
-  name: profileV4Base.name,
-  from: admin.publicHex,
-  fromDsaPublicKey: admin.dsaPublicHex,
-  to: memberOne.publicHex,
-  toDsaPublicKey: memberOne.dsaPublicHex,
-  issuedAt: '2026-11-15T10:00:00.000Z',
-  expiresAt: '2026-12-15T10:00:00.000Z',
-};
-const handoverV2Built = signV2Handover(handoverV2Base, admin);
-
-// Higher-version v3 profile used to test the v4 -> v3 downgrade prohibition.
-const downgradeV3ProfileBase = { ...profile, version: 5 };
-const downgradeV3Signed = Buffer.from(PROFILE_V3_CONTEXT + JSON.stringify({
-  name: downgradeV3ProfileBase.name, admin: downgradeV3ProfileBase.admin, discoveryServers: downgradeV3ProfileBase.discoveryServers, relays: downgradeV3ProfileBase.relays,
-  members: downgradeV3ProfileBase.members.map((m) => ({ publicKey: m.publicKey, name: m.name, revoked: m.revoked })),
-  privacyMode: downgradeV3ProfileBase.privacyMode, issuedAt: downgradeV3ProfileBase.issuedAt, version: downgradeV3ProfileBase.version, expiresAt: downgradeV3ProfileBase.expiresAt,
-  networkId: null, networkCreator: null, networkNonce: null, networkCreatedAtMs: null,
-}), 'utf8');
-const downgradeV3ProfileObject = { ...downgradeV3ProfileBase, signature: sign(null, downgradeV3Signed, admin.privateKey).toString('hex') };
-
-// Negative cases for §13.1-§13.3 hybrid rules.
-const { signatureMldsa65: _dropSig, ...profileMissingMldsa } = profileV4Built.object;
-const { adminDsaPublicKey: _dropKey, ...profileMissingAdminDsa } = profileV4Built.object;
-const profileWrongContext = signV4Profile(profileV4Base, admin, 'palexplorer-private-network-v3').object;
-const profileActiveMissingDsa = signV4Profile({
-  ...profileV4Base,
-  members: [
-    { publicKey: memberOne.publicHex, dsaPublicKey: null, name: 'Alice', revoked: false },
-  ],
-}, admin).object;
-const handoverWrongContext = signV2Handover(handoverV2Base, admin, 'palexplorer-private-network-handover-v1').object;
-
-const hybridRejected = [
-  {
-    name: 'profileV4MissingMldsaSignature',
-    kind: 'profile',
-    priorV4Accepted: false,
-    object: profileMissingMldsa,
-    expectedError: 'E_PRIVATE_NETWORK_UNSIGNED',
-    description: 'adminDsaPublicKey present without signatureMldsa65 must be rejected (§13.1).',
-  },
-  {
-    name: 'profileV4MissingAdminDsaKey',
-    kind: 'profile',
-    priorV4Accepted: false,
-    object: profileMissingAdminDsa,
-    expectedError: 'E_PRIVATE_NETWORK_UNSIGNED',
-    description: 'signatureMldsa65 present without adminDsaPublicKey must be rejected (§13.1).',
-  },
-  {
-    name: 'profileV4TamperedEd25519Signature',
-    kind: 'profile',
-    priorV4Accepted: false,
-    object: { ...profileV4Built.object, signature: flipLastByte(profileV4Built.object.signature) },
-    expectedError: 'E_PRIVATE_NETWORK_BAD_SIGNATURE',
-    description: 'Strict-AND: a single bit flip in the Ed25519 signature must fail even when ML-DSA-65 is valid (§13.2).',
-  },
-  {
-    name: 'profileV4TamperedMldsa65Signature',
-    kind: 'profile',
-    priorV4Accepted: false,
-    object: { ...profileV4Built.object, signatureMldsa65: flipLastByte(profileV4Built.object.signatureMldsa65) },
-    expectedError: 'E_PRIVATE_NETWORK_BAD_SIGNATURE',
-    description: 'Strict-AND: a single bit flip in the ML-DSA-65 signature must fail even when Ed25519 is valid (§13.2).',
-  },
-  {
-    name: 'profileV4WrongMldsaContext',
-    kind: 'profile',
-    priorV4Accepted: false,
-    object: profileWrongContext,
-    expectedError: 'E_PRIVATE_NETWORK_BAD_SIGNATURE',
-    description: 'ML-DSA-65 signature created with the v3 context string instead of palexplorer-private-network-v4 must fail (§13.2).',
-  },
-  {
-    name: 'profileV4ActiveMemberMissingDsaKey',
-    kind: 'profile',
-    priorV4Accepted: false,
-    object: profileActiveMissingDsa,
-    expectedError: 'E_PRIVATE_NETWORK_INVALID',
-    description: 'An active unrevoked member in a v4 profile must carry a 3,904-hex dsaPublicKey (§13.1).',
-  },
-  {
-    name: 'profileV3DowngradeAfterV4',
-    kind: 'profile',
-    priorV4Accepted: true,
-    object: downgradeV3ProfileObject,
-    expectedError: 'E_PRIVATE_NETWORK_DOWNGRADE',
-    description: 'Once a v4 profile has been accepted for an administrator, a subsequent v3 profile must be rejected even with a higher version (§13.2).',
-  },
-  {
-    name: 'handoverV2TamperedEd25519Signature',
-    kind: 'handover',
-    priorV4Accepted: true,
-    object: { ...handoverV2Built.object, signature: flipLastByte(handoverV2Built.object.signature) },
-    expectedError: 'E_PRIVATE_NETWORK_BAD_SIGNATURE',
-    description: 'Strict-AND: a bit flip in the handover v2 Ed25519 signature must fail (§13.3).',
-  },
-  {
-    name: 'handoverV2TamperedMldsa65Signature',
-    kind: 'handover',
-    priorV4Accepted: true,
-    object: { ...handoverV2Built.object, signatureMldsa65: flipLastByte(handoverV2Built.object.signatureMldsa65) },
-    expectedError: 'E_PRIVATE_NETWORK_BAD_SIGNATURE',
-    description: 'Strict-AND: a bit flip in the handover v2 ML-DSA-65 signature must fail (§13.3).',
-  },
-  {
-    name: 'handoverV2WrongMldsaContext',
-    kind: 'handover',
-    priorV4Accepted: true,
-    object: handoverWrongContext,
-    expectedError: 'E_PRIVATE_NETWORK_BAD_SIGNATURE',
-    description: 'ML-DSA-65 handover signature under the wrong context string must fail (§13.3).',
-  },
-  {
-    name: 'handoverV1DowngradeAfterV4',
-    kind: 'handover',
-    priorV4Accepted: true,
-    object: handoverV1Object,
-    expectedError: 'E_PRIVATE_NETWORK_DOWNGRADE',
-    description: 'Once a v4 profile has been accepted for a network, a v1 handover must be rejected (§13.3).',
-  },
+const rejected = [
+  pcase('profileWithoutSignature', drop(profile, 'signature'), 'E_PRIVATE_NETWORK_UNSIGNED', 'A profile without signature is rejected (13.1).'),
+  pcase('profileWithLegacyAdminDsaPublicKey', { ...profile, adminDsaPublicKey: admin.publicKey }, 'E_PRIVATE_NETWORK_UNSIGNED', 'A field of profile version 4, adminDsaPublicKey, is present (13.1).'),
+  pcase('profileWithLegacyMldsa65Signature', { ...profile, signatureMldsa65: profile.signature }, 'E_PRIVATE_NETWORK_UNSIGNED', 'A field of profile version 4, signatureMldsa65, is present (13.1).'),
+  pcase('profileWithLegacyMemberDsaPublicKey', { ...profile, members: profile.members.map((m, i) => (i === 0 ? { ...m, dsaPublicKey: m.publicKey } : m)) }, 'E_PRIVATE_NETWORK_UNSIGNED', 'A member carries the field dsaPublicKey of profile version 4 (13.1).'),
+  pcase('profileTamperedSignature', { ...profile, signature: flipLastByte(profile.signature) }, 'E_PRIVATE_NETWORK_BAD_SIGNATURE', 'One bit of the ML-DSA-87 signature is flipped (13.2).'),
+  pcase('profileExpiryExtendedAfterSigning', { ...profile, expiresAt: '2026-12-16T10:00:00.000Z' }, 'E_PRIVATE_NETWORK_BAD_SIGNATURE', 'expiresAt changed after signing invalidates the signature (13.2).'),
+  pcase('profileMemberAddedAfterSigning', { ...profile, members: [...profile.members, { publicKey: outsider.publicKey, name: null, revoked: false }] }, 'E_PRIVATE_NETWORK_BAD_SIGNATURE', 'A member added after signing invalidates the signature (13.2).'),
+  pcase('profileSignedByAnotherKey', signProfile(base(), outsider), 'E_PRIVATE_NETWORK_BAD_SIGNATURE', 'Signed by a key that is not the admin key of the profile (13.2).'),
+  pcase('profileSignedWithV4Context', signProfile(base(), admin, 'palexplorer-private-network-v4'), 'E_PRIVATE_NETWORK_BAD_SIGNATURE', 'Signed bytes and ML-DSA context of Draft 0.6.x profile version 4 (13.2).'),
+  pcase('profileSignedWithV3Context', signProfile(base(), admin, 'palexplorer-private-network-v3'), 'E_PRIVATE_NETWORK_BAD_SIGNATURE', 'Signed bytes and ML-DSA context of Draft 0.6.x profile version 3 (13.2).'),
+  pcase('profileSignedBytesWithoutSignatureContext', { ...profile, signature: hex(sign(profileBytes(base()), admin.dsaSeed, 'palexplorer-private-network-v4')) }, 'E_PRIVATE_NETWORK_BAD_SIGNATURE', 'Right signed bytes, ML-DSA context of another version (13.2).'),
+  pcase('profileAdminKeyOfClassicalLength', signProfile(base({ admin: admin.publicKey.slice(0, 64) })), 'E_PRIVATE_NETWORK_INVALID', 'admin is 64 hexadecimal characters, not 5,184 (13.1).'),
+  pcase('profileMemberKeyOfClassicalLength', signProfile(base({ members: [{ publicKey: memberOne.publicKey.slice(0, 64), name: 'Alice', revoked: false }] })), 'E_PRIVATE_NETWORK_INVALID', 'A member publicKey is 64 hexadecimal characters, not 5,184 (13.1).'),
+  pcase('profileSignatureOfClassicalLength', { ...profile, signature: profile.signature.slice(0, 128) }, 'E_PRIVATE_NETWORK_INVALID', 'signature is 128 hexadecimal characters, not 9,254 (13.1).'),
+  pcase('profileNetworkCreatorOfClassicalLength', signProfile(base({ networkCreator: admin.identityDigest.slice(0, 64) })), 'E_PRIVATE_NETWORK_INVALID', 'networkCreator is 64 hexadecimal characters, not an identity digest of 96 (13.1).'),
+  pcase('profileWithoutDiscoveryServer', signProfile(base({ discoveryServers: [] })), 'E_PRIVATE_NETWORK_INVALID', 'discoveryServers needs 1 to 64 entries (13.1).'),
+  pcase('profileDiscoveryServerNotHttps', signProfile(base({ discoveryServers: ['http://discovery.example.org'] })), 'E_PRIVATE_NETWORK_INVALID', 'discoveryServers entries are https:// URLs (13.1).'),
+  pcase('profilePrivacyModeUnknown', signProfile(base({ privacyMode: 'paranoid' })), 'E_PRIVATE_NETWORK_INVALID', 'privacyMode is normal, enhanced or maximum (13.1).'),
+  pcase('profileNetworkIdNotDerived', signProfile(base({ networkId: flipLastByte(networkId) })), 'E_PRIVATE_NETWORK_BAD_NETWORK_ID', 'networkId is not the identifier of creator, nonce and time, whatever the signature (13.1, 14.5).'),
+  pcase('profileNetworkIdOfClassicalDerivation', signProfile(base({ networkId: createHash('sha384').update('pal3-id-network-v1\0', 'latin1').update(Buffer.from(admin.identityDigest, 'hex')).update(Buffer.from(networkNonce, 'hex')).update(at).digest('hex') })), 'E_PRIVATE_NETWORK_BAD_NETWORK_ID', 'networkId computed with the label pal3-id-network-v1 of Draft 0.6.x (14.5).'),
+  pcase('profileIssuedAtNotUtc', signProfile(base({ issuedAt: '2026-11-15 10:00:00' })), 'E_PRIVATE_NETWORK_BAD_DATE', 'issuedAt is not a UTC time in the form of 13.1.'),
+  pcase('profileValidityOf367Days', signProfile(base({ expiresAt: iso(Date.parse('2026-11-15T10:00:00.000Z') + 367 * 86400000) })), 'E_PRIVATE_NETWORK_BAD_DATE', 'expiresAt is 367 days after issuedAt, above 366 (13.1).'),
+  pcase('profileExpiresBeforeIssued', signProfile(base({ expiresAt: '2026-11-14T10:00:00.000Z' })), 'E_PRIVATE_NETWORK_BAD_DATE', 'expiresAt is earlier than issuedAt (13.1).'),
+  pcase('profileFileAboveOneMebibyte', profile, 'E_PRIVATE_NETWORK_TOO_LARGE', 'A valid profile in a file of 1 MiB + 1 byte (13.1).', { fileSizeBytes: 1048577 }),
+  hcase('handoverTamperedSignature', { ...handover, signature: flipLastByte(handover.signature) }, 'E_PRIVATE_NETWORK_BAD_SIGNATURE', 'One bit of the ML-DSA-87 signature is flipped (13.3).'),
+  hcase('handoverChangedAfterSigning', { ...handover, expiresAt: '2026-12-14T10:00:00.000Z' }, 'E_PRIVATE_NETWORK_BAD_SIGNATURE', 'expiresAt changed after signing (13.3).'),
+  hcase('handoverSignedByAnotherKey', signHandover(handoverBase, outsider), 'E_PRIVATE_NETWORK_BAD_SIGNATURE', 'Not signed by the key in from (13.3).'),
+  hcase('handoverSignedWithV1Context', signHandover(handoverBase, admin, 'palexplorer-private-network-handover-v1'), 'E_PRIVATE_NETWORK_HANDOVER', 'Context string of the Draft 0.6.x handover version 1 (13.3).'),
+  hcase('handoverSignedWithV2Context', signHandover(handoverBase, admin, 'palexplorer-private-network-handover-v2'), 'E_PRIVATE_NETWORK_HANDOVER', 'Context string of the Draft 0.6.x handover version 2 (13.3).'),
+  hcase('handoverSignedWithProfileContext', signHandover(handoverBase, admin, PROFILE_CONTEXT), 'E_PRIVATE_NETWORK_BAD_SIGNATURE', 'Signed under the profile context, not the handover context (13.3).'),
+  hcase('handoverLifetimeOf31Days', signHandover({ ...handoverBase, expiresAt: '2026-12-16T10:00:00.000Z' }), 'E_PRIVATE_NETWORK_BAD_VALIDITY', 'The lifetime is 31 days, above 30 (13.3).'),
+  hcase('handoverToSameKey', signHandover({ ...handoverBase, to: admin.publicKey }), 'E_PRIVATE_NETWORK_HANDOVER', 'to equals from (13.3).'),
+  hcase('handoverToKeyThatIsNoMember', signHandover({ ...handoverBase, to: outsider.publicKey }), 'E_PRIVATE_NETWORK_NOT_MEMBER', 'to is not a member of the active profile (13.3).'),
+  hcase('handoverToRevokedMember', signHandover({ ...handoverBase, to: memberTwo.publicKey }), 'E_PRIVATE_NETWORK_NOT_MEMBER', 'to is a revoked member of the active profile (13.3).'),
+  hcase('handoverFromNotTheCurrentAdministrator', signHandover({ ...handoverBase, from: memberOne.publicKey, to: memberTwo.publicKey }, memberOne), 'E_PRIVATE_NETWORK_ADMIN_MISMATCH', 'from is not the administrator of the active profile (13.3).'),
+  hcase('handoverKeyOfClassicalLength', signHandover({ ...handoverBase, to: memberOne.publicKey.slice(0, 64) }), 'E_PRIVATE_NETWORK_INVALID', 'to is 64 hexadecimal characters, not 5,184 (13.3).'),
+  hcase('handoverWithLegacyFields', { ...handover, fromDsaPublicKey: admin.publicKey, toDsaPublicKey: memberOne.publicKey }, 'E_PRIVATE_NETWORK_INVALID', 'The fields of handover version 2 are present (13.3).'),
+  hcase('handoverWithoutSignature', drop(handover, 'signature'), 'E_PRIVATE_NETWORK_INVALID', 'A handover without signature (13.3).'),
+  hcase('handoverFileAboveOneMebibyte', handover, 'E_PRIVATE_NETWORK_TOO_LARGE', 'A valid handover in a file of 1 MiB + 1 byte (13.6).', { fileSizeBytes: 1048577 }),
 ];
 
-const out = {
-  specVersion: '3.0.0-draft.6.23',
-  description: 'Private network profile and handover (section 13): legacy v3/v1 transition vectors and hybrid Ed25519+ML-DSA-65 v4/v2 vectors with strict-AND and no-downgrade rejections.',
-  keys: {
-    admin: { seedHex: admin.seedHex, publicKey: admin.publicHex, dsaSeedHex: admin.dsaSeedHex, dsaPublicKey: admin.dsaPublicHex, identityPinHex: identityPinHex(admin.publicHex, admin.dsaPublicHex) },
-    memberOne: { seedHex: memberOne.seedHex, publicKey: memberOne.publicHex, dsaSeedHex: memberOne.dsaSeedHex, dsaPublicKey: memberOne.dsaPublicHex, identityPinHex: identityPinHex(memberOne.publicHex, memberOne.dsaPublicHex) },
-    memberTwo: { seedHex: memberTwo.seedHex, publicKey: memberTwo.publicHex, dsaSeedHex: memberTwo.dsaSeedHex, dsaPublicKey: memberTwo.dsaPublicHex, identityPinHex: identityPinHex(memberTwo.publicHex, memberTwo.dsaPublicHex) },
-  },
-  profile: {
-    object: profileV3Object,
-    signedBytesUtf8: profileSigned.toString('utf8'),
-    signedBytesHex: profileSigned.toString('hex'),
-  },
-  handover: {
-    object: handoverV1Object,
-    signedBytesUtf8: handoverSigned.toString('utf8'),
-    signedBytesHex: handoverSigned.toString('hex'),
-  },
-  profileV4: {
-    object: profileV4Built.object,
-    signedBytesUtf8: profileV4Built.signedBytes.toString('utf8'),
-    signedBytesHex: profileV4Built.signedBytes.toString('hex'),
-    dsaContext: PROFILE_V4_DSA_CONTEXT,
-    adminIdentityPinHex: identityPinHex(admin.publicHex, admin.dsaPublicHex),
-  },
-  handoverV2: {
-    object: handoverV2Built.object,
-    signedBytesUtf8: handoverV2Built.signedBytes.toString('utf8'),
-    signedBytesHex: handoverV2Built.signedBytes.toString('hex'),
-    dsaContext: HANDOVER_V2_DSA_CONTEXT,
-  },
-  hybridRejected,
-  crossVerification: 'Pending: desktop implementation check tracked in hn2/palexplorer#1234.',
-};
+const keyEntry = (k) => ({ seedHex: k.seedHex, publicKey: k.publicKey, identityDigest: k.identityDigest });
+const withBytes = (object, bytes, extra = {}) => ({ object, signedBytesUtf8: bytes.toString('utf8'), signedBytesHex: bytes.toString('hex'), ...extra });
 
-writeFileSync(new URL('./pal3-v0.6-private-network-vectors.json', import.meta.url), JSON.stringify(out, null, 2) + '\n');
+const doc = {
+  specVersion: '0.7.0',
+  description: 'Private network profile version 5 and handover version 3 (section 13.1-13.3): ML-DSA-87 signatures over the context line and the compact JSON, exact signed bytes, and rejections.',
+  generatedBy: 'test-vectors/v3/pal3-v0.6-private-network-generate.mjs',
+  keys: { admin: keyEntry(admin), memberOne: keyEntry(memberOne), memberTwo: keyEntry(memberTwo), outsider: keyEntry(outsider) },
+  profile: withBytes(profile, profileBytes(profile), { context: PROFILE_CONTEXT, adminIdentityPinHex: admin.identityDigest }),
+  profileWithoutNetworkId: withBytes(profileMinimal, profileBytes(profileMinimal), { context: PROFILE_CONTEXT, adminIdentityPinHex: admin.identityDigest }),
+  handover: withBytes(handover, handoverBytes(handover), { context: HANDOVER_CONTEXT }),
+  rejected,
+};
+writeFileSync(out, `${JSON.stringify(doc, null, 2)}\n`);
+console.log(`wrote ${out}: ${rejected.length} rejected cases`);

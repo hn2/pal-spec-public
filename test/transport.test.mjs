@@ -10,7 +10,7 @@ const sha384Hex = (text) => createHash('sha384').update(text, 'utf8').digest('he
 test('mailbox location key vector matches SHA-384 of the specified input', () => {
   const v = vectors.mailboxLocationKey;
   assert.equal(v.dayIndex, Math.floor(v.unixSeconds / 86400));
-  assert.equal(v.inputUtf8, `palexplorer-mailbox-v1\n${v.recipientPublicKey}\n${v.dayIndex}`);
+  assert.equal(v.inputUtf8, `palexplorer-mailbox-v2\n${v.recipientIdentityDigest}\n${v.dayIndex}`);
   assert.equal(sha384Hex(v.inputUtf8), v.locationKeyHex);
 });
 
@@ -28,7 +28,7 @@ test('specification states the transport rules and error identifiers', () => {
 
 test('no address field is exchanged, published or returned (#1277 guard)', () => {
   const body = spec.split('\n').filter((line) => !line.startsWith('**Changes in Draft')).join('\n');
-  assert.ok(spec.includes('{ peers: [{ peerPk }] }'));
+  assert.ok(spec.includes('{ peers: [{ peerId }] }'));
   for (const text of ['{ peers: [{ peerPk, host, port }] }', 'direct.endpoint', 'direct.consent', 'E_PAL3_NO_RELAY', 'publishes its reachable endpoint', 'MUST reach a peer that is not another device of the same identity through a relay']) {
     assert.ok(!body.includes(text), text);
   }
@@ -45,7 +45,7 @@ test('both specification copies are identical', () => {
 test('section 14.5 states the identifier rule normatively (#35, #48)', () => {
   const spec = readFileSync(new URL('../spec/v3/PAL-3.0.md', import.meta.url), 'utf8');
   const section = spec.slice(spec.indexOf('### 14.5 Identifiers'), spec.indexOf('### 14.6'));
-  for (const text of ['pal3-id-peer-v1', 'SHA-384 of the file content', 'the Merkle root of the manifest', 'pal3-id-group-v1', 'pal3-id-network-v1', '96 lowercase hexadecimal characters', 'A 64-character value is not an identifier', 'as a map key', 'rejected, never matched by prefix', 'SHA-1, SHA-256, MD5, BLAKE2 and BLAKE3 MUST NOT be used for identifiers', 'BEP 10, BEP 44 targets and `btih`']) {
+  for (const text of ['pal3-id-peer-v1', 'SHA-384 of the file content', 'the Merkle root of the manifest', 'pal3-id-group-v1', 'pal3-id-network-v2', '96 lowercase hexadecimal characters', 'A 64-character value is not an identifier', 'as a map key', 'rejected, never matched by prefix', 'No hash other than SHA-384 may be used for an identifier', 'BEP 10, BEP 44 targets and `btih`']) {
     assert.ok(section.includes(text), text);
   }
 });

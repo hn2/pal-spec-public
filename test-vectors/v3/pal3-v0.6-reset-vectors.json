@@ -1,5 +1,5 @@
 {
-  "specVersion": "0.6.8",
+  "specVersion": "0.7.0",
   "section": "3.2 stateless reset",
   "statelessResetToken": [
     {
@@ -7,6 +7,12 @@
       "resetKeyHex": "4444444444444444444444444444444444444444444444444444444444444444",
       "connectionIdHex": "0102030405060708",
       "tokenHex": "31d11d75860e5c0154bd658fdf7fd116"
+    },
+    {
+      "description": "reset_token = HMAC-SHA-384(reset_key, \"pal3-stateless-reset-v1\" || cid)[0..16]",
+      "resetKeyHex": "4545454545454545454545454545454545454545454545454545454545454545",
+      "connectionIdHex": "a1a2a3a4a5a6a7a8",
+      "tokenHex": "1a6b286c291b0b5bf0f6a968cc670ff0"
     }
   ]
 }
