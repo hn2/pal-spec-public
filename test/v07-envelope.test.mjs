@@ -66,7 +66,7 @@ test('envelope_kemDerivationOfAnotherLabel_isRejectedByTheValidator', () => {
 
 const palCore = process.env.PAL_CORE_PATH;
 
-test('envelope_generator_twoRuns_areByteIdenticalAndMatchTheCommittedFile', { skip: palCore ? false : 'set PAL_CORE_PATH to a hn2/pal-core checkout, or an unpacked @hn2/protocol 11.2.0 laid out as packages/protocol/lib with node_modules, with dependencies installed' }, () => {
+test('envelope_generator_twoRuns_areByteIdenticalAndMatchTheCommittedFile', { skip: palCore ? false : 'set PAL_CORE_PATH to a hn2/pal-core checkout, or an unpacked @hn2/protocol 11.3.0 laid out as packages/protocol/lib with node_modules, with dependencies installed' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'pal-spec-vectors-'));
   try {
     const run = (out) => {

@@ -1,0 +1,60 @@
+theory PAL3_Ephemeral
+begin
+
+/*
+  Tamarin cross-check of pal3-ephemeral.pv (hn2/pal-spec#159, ProVerif model in #157): the full
+  handshake of spec 5.1-5.2 with leaks of ephemeral secrets and of session state. The attacker
+  can reveal, for any session at any time: the initiator's ML-KEM decapsulation key dk_I
+  (RevealEphI), the responder's ML-KEM shared secret ss (RevealEphR), and after READY the
+  epoch-0 state prk_0, exporter_secret_0 and record keys (RevealState). Sessions are named by the
+  initiator's nonce. Long-term keys can be revealed as in pal3-handshake.spthy.
+*/
+
+#include "pal3-core.spthy"
+
+/* Executable: an honest handshake completes with nothing revealed. */
+lemma executable:
+  exists-trace
+  "Ex I R n k #i #j. Secret0_I(I, R, n, k) @ i & Secret0_R(R, I, n, k) @ j"
+
+/* Epoch-0 keys leak only through this session's ephemeral secret (dk_I or ss), its state, or a
+   key of the pinned responder revealed before acceptance. */
+lemma secrecy_initiator:
+  "All I R n k #i. Secret0_I(I, R, n, k) @ i ==>
+     not (Ex #j. K(k) @ j)
+     | (Ex #r. RevealEphI(n) @ r) | (Ex #r. RevealEphR(n) @ r) | (Ex #r. RevealState(n) @ r)
+     | (Ex #r. RevealId(R) @ r & r < i) | (Ex #r. RevealDev(R) @ r & r < i)"
+
+lemma secrecy_responder:
+  "All R I n k #i. Secret0_R(R, I, n, k) @ i ==>
+     not (Ex #j. K(k) @ j)
+     | (Ex #r. RevealEphI(n) @ r) | (Ex #r. RevealEphR(n) @ r) | (Ex #r. RevealState(n) @ r)
+     | (Ex #r. RevealId(I) @ r & r < i) | (Ex #r. RevealDev(I) @ r & r < i)"
+
+/* Authentication survives ephemeral and state leaks: only the other peer's long-term keys,
+   revealed before, are exceptions. The initiator's own keys are not an exception in the first
+   lemma, nor the responder's in the second (key-compromise impersonation resistance). */
+lemma agreement_initiator:
+  "All I R t #i. Commit_I(I, R, t) @ i ==>
+     (Ex #j. Running_R(R, t) @ j & j < i)
+     | (Ex #r. RevealId(R) @ r & r < i) | (Ex #r. RevealDev(R) @ r & r < i)"
+
+/* Injective: th contains the fresh nonce nI, so each Running_I has a unique t and "no other
+   Commit_R with the same t" is the same as ProVerif's inj-event. */
+lemma injective_agreement_responder:
+  "All R I t #i. Commit_R(R, I, t) @ i ==>
+     (Ex #j. Running_I(I, R, t) @ j & j < i
+        & not (Ex R2 I2 #i2. Commit_R(R2, I2, t) @ i2 & not (#i2 = #i)))
+     | (Ex #r. RevealId(I) @ r & r < i) | (Ex #r. RevealDev(I) @ r & r < i)"
+
+#ifdef SANITY
+/* Expected FALSIFIED: without the ephemeral exceptions. One ML-KEM secret carries the whole
+   session, so a leaked dk_I or ss exposes it even to a passive attacker. */
+lemma sanity_secrecy_without_ephemeral_exception:
+  "All I R n k #i. Secret0_I(I, R, n, k) @ i ==>
+     not (Ex #j. K(k) @ j)
+     | (Ex #r. RevealState(n) @ r)
+     | (Ex #r. RevealId(R) @ r & r < i) | (Ex #r. RevealDev(R) @ r & r < i)"
+#endif
+
+end

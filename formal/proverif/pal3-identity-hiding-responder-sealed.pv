@@ -1,0 +1,19 @@
+(* Responder identity, active attacker, responder accepts only SEALED_HELLO (spec section
+   5.1, "responders that need more SHOULD accept only SEALED_HELLO from known contacts").
+   The attacker knows both responders' identity keys and certificates but NOT their
+   ML-KEM-1024 signaling keys (it never held their pal code). Honest initiators seal to the
+   signaling key of the responder that runs, with a hello_mac under their pair key (Draft 0.7.8). *)
+
+process
+  new idskA: skey; new devskA: skey; new dkSigA: kdk;
+  new idskB: skey; new devskB: skey; new dkSigB: kdk;
+  new idskI: skey; new devskI: skey;
+  new pairIA: bitstring; new pairIB: bitstring;
+  let certA = mkcert(idskA, pk(devskA)) in
+  let certB = mkcert(idskB, pk(devskB)) in
+  let certI = mkcert(idskI, pk(devskI)) in
+  out(c, (pk(idskA), certA, pk(idskB), certB, pk(idskI), certI));
+  (   (! ResponderSealed(choice[pk(idskA), pk(idskB)], choice[devskA, devskB], choice[certA, certB],
+                         choice[dkSigA, dkSigB], choice[pairIA, pairIB]))
+    | (! InitiatorSealed(pk(idskI), devskI, certI, caps0, choice[pk(idskA), pk(idskB)],
+                         choice[kpk(dkSigA), kpk(dkSigB)], choice[pairIA, pairIB])) )

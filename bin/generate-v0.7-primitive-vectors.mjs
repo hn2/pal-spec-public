@@ -5,6 +5,7 @@ import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadCnsa2, palCoreArg } from './cnsa2-reference.mjs';
+import { paddedHello, tlv, tlvMap } from './handshake-common.mjs';
 
 const { palCore, out: outArg } = palCoreArg('node bin/generate-v0.7-primitive-vectors.mjs --pal-core <path> [--out <file>]');
 const out = outArg || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.6-primitive-vectors.json');
@@ -63,6 +64,41 @@ const prk = Buffer.alloc(48, 0x11);
 const resumptionSecret = c.hkdfExpand(prk, 'pal3-res-v1', 32);
 const hello = Buffer.from(Array.from({ length: 200 }, (_, i) => (i * 7 + 3) % 251));
 const binder = c.hmac(c.hkdfExpand(resumptionSecret, 'pal3-binder-v1', 32), c.hash(hello));
+
+// 5.4/5.5 HELLO-level cookie retry of a resuming initiator (Draft 0.7.10). Each try carries its own binder over its own HELLO
+// without tag 0x000A; "HELLO without cookie" leaves tag 0x000A out, so the first try and the retry give the same cookie hash.
+const binderKey = c.hkdfExpand(resumptionSecret, 'pal3-binder-v1', 32);
+const retryTicket = Buffer.from(Array.from({ length: 160 }, (_, i) => (i * 13 + 5) % 251));
+const retryEk = kemKeyPair('cookie-retry-initiator').publicKey;
+const retryCookie = c.hash('pal3-vector-hello-cookie');
+const withoutTag = (helloBytes, drop) => tlv([...tlvMap(helloBytes)].filter(([t]) => t !== drop));
+const resumingHello = (cookieBytes) => {
+  const entries = (binderBytes) => [
+    [0x0001, Buffer.from('0003', 'hex')], [0x0002, Buffer.from('0004', 'hex')], [0x0003, c.hash('pal3-vector-cookie-retry-nonce').subarray(0, 32)],
+    [0x0004, cookieBytes], [0x0007, retryEk], [0x0009, retryTicket], [0x000a, binderBytes],
+  ];
+  const draft = paddedHello(entries(Buffer.alloc(48)));
+  const binderBytes = c.hmac(binderKey, c.hash(withoutTag(draft, 0x000a)));
+  return paddedHello(entries(binderBytes));
+};
+const firstTry = resumingHello(Buffer.alloc(0));
+const retry = resumingHello(retryCookie);
+const rf = tlvMap(retry);
+const helloWithoutCookie = tlv([
+  ...[...rf].filter(([t]) => t !== 0x0004 && t !== 0x000a && t !== 0x000f),
+  [0x0004, Buffer.alloc(0)],
+  [0x000f, Buffer.alloc(rf.get(0x000f).length + rf.get(0x0004).length)],
+].sort((a, b) => a[0] - b[0]));
+if (!helloWithoutCookie.equals(withoutTag(firstTry, 0x000a))) throw new Error('HELLO without cookie differs from the first try without its binder');
+if (tlvMap(firstTry).get(0x000a).equals(rf.get(0x000a))) throw new Error('the two tries should carry different binders');
+const helloCookieRetry = {
+  rule: 'HELLO without cookie = the HELLO TLV without tag 0x000A, with an empty tag 0x0004 and the padding (0x000F) lengthened by the cookie length; cookie hash = SHA-384(HELLO without cookie)',
+  binderKeyFrom: 'resumption.resumptionSecretHex',
+  firstTryHelloHex: hex(firstTry),
+  retryHelloHex: hex(retry),
+  helloWithoutCookieHex: hex(helloWithoutCookie),
+  cookieHashHex: hex(c.hash(helloWithoutCookie)),
+};
 
 // 8.2 manifest revision rules.
 const side = (counter, d, h) => ({ counter, deviceIdHex: d.repeat(16), hashHex: h.repeat(48) });
@@ -124,6 +160,7 @@ const doc = {
   merkle,
   cookie: { ...cookieIn, expectedCookieHex: hex(cookie), pow: { bits: cookieIn.powBits, nonce, domain: 'pal3-pow-v1' } },
   resumption: { prkHex: hex(prk), resumptionSecretHex: hex(resumptionSecret), helloWithoutBinderHex: hex(hello), binderHex: hex(binder) },
+  helloCookieRetry,
   manifestRevision,
   sha384,
   sealedBox,

@@ -1,0 +1,112 @@
+theory PAL3_Rekey
+begin
+
+/*
+  Tamarin cross-check of pal3-rekey.pv (hn2/pal-spec#159, ProVerif model in #157): the rekey of
+  spec 5.3 on top of the FULL handshake (the ProVerif model abstracts the handshake because it ran
+  out of memory; this one has no composition assumption). After READY the session initiator runs
+  one rekey: rekey_init{epoch 1, mlkem_ek'} and rekey_resp{epoch 1, mlkem_ct'} as records under
+  the epoch-0 keys, prk_1 = HKDF-Extract(salt = exporter_secret_0, ikm = mlkem_ss' ||
+  SHA-384(mlkem_ek') || SHA-384(mlkem_ct')), and the epoch-1 keys from prk_1. The attacker can
+  reveal the epoch-0 state of any session (RevealState), the handshake ephemeral secrets
+  (RevealEphI/R, which give it the epoch-0 state) and the rekey initiator's ephemeral
+  decapsulation key (RevealEph1).
+*/
+
+#include "pal3-core.spthy"
+
+rule I_4_RekeyInit:
+  [ St_I_3(~tid, $I, $R, nI, prk0, ex0, kI2R, kR2I), Fr(~dk1) ]
+  --[ RekeyStart_I(nI) ]->
+  [ St_I_4(~tid, $I, $R, nI, ex0, kI2R, kR2I, ~dk1), !Eph1(nI, ~dk1),
+    Out(aeenc(kI2R, 'seq1', <'rekey_init', 'e1', kpk(~dk1)>, 'ctl-ctrl-e0')) ]
+
+rule I_5_RekeyDone:
+  let ct1  = kenc(ss1, kpk(dk1))
+      prk1 = hkdfext(ex0, <ss1, h(kpk(dk1)), h(ct1)>)
+      k1   = hkdfexp(prk1, <'pal3-k-v1', 'e1', 'ch0', 'i2r'>)
+  in
+  [ St_I_4(~tid, $I, $R, nI, ex0, kI2R, kR2I, dk1),
+    In(aeenc(kR2I, 'seq1', <'rekey_resp', 'e1', ct1>, 'ctl-ctrl-e0')) ]
+  --[ Secret1_I($I, $R, nI, k1) ]->
+  [ ]
+
+rule R_3_RekeyResp:
+  let ct1  = kenc(~ss1, ek1)
+      prk1 = hkdfext(ex0, <~ss1, h(ek1), h(ct1)>)
+      k1   = hkdfexp(prk1, <'pal3-k-v1', 'e1', 'ch0', 'i2r'>)
+  in
+  [ St_R_2(~tid, $R, $I, nI, hc, prk0, ex0, kI2R, kR2I), Fr(~ss1),
+    In(aeenc(kI2R, 'seq1', <'rekey_init', 'e1', ek1>, 'ctl-ctrl-e0')) ]
+  --[ Secret1_R($R, $I, nI, k1) ]->
+  [ Out(aeenc(kR2I, 'seq1', <'rekey_resp', 'e1', ct1>, 'ctl-ctrl-e0')) ]
+
+rule Reveal_Eph1:
+  [ !Eph1(nI, dk) ] --[ RevealEph1(nI) ]-> [ Out(dk) ]
+
+/* A rekey the attacker only observes. Its epoch-0 state may be known to the attacker, and the
+   messages are not changed. */
+rule Passive_Rekey:
+  let ct1  = kenc(~ss1, kpk(~dk1))
+      prk1 = hkdfext(ex0, <~ss1, h(kpk(~dk1)), h(ct1)>)
+      k1   = hkdfexp(prk1, <'pal3-k-v1', 'e1', 'ch0', 'i2r'>)
+  in
+  [ !State(nI, <prk0, ex0, kI2R, kR2I>), Fr(~dk1), Fr(~ss1) ]
+  --[ PassiveRekey(nI, k1) ]->
+  [ Out(aeenc(kI2R, 'seq1', <'rekey_init', 'e1', kpk(~dk1)>, 'ctl-ctrl-e0')),
+    Out(aeenc(kR2I, 'seq1', <'rekey_resp', 'e1', ct1>, 'ctl-ctrl-e0')) ]
+
+/* Executable: an honest rekey completes with nothing revealed. */
+lemma executable:
+  exists-trace
+  "Ex I R n k #i #j. Secret1_I(I, R, n, k) @ i & Secret1_R(R, I, n, k) @ j"
+
+/* Epoch-1 keys (initiator view). They leak only if the epoch-0 state was known to the attacker
+   BEFORE the rekey finished (state or handshake ephemeral secrets revealed, or a long-term key
+   of the pinned responder revealed before the handshake), or if the epoch-0 state was
+   revealed at any time and the rekey ephemeral key too. A state leak after the rekey alone does
+   not expose them. */
+lemma epoch1_secrecy_initiator:
+  "All I R n k #i. Secret1_I(I, R, n, k) @ i ==>
+     not (Ex #j. K(k) @ j)
+     | (Ex #j. RevealState(n) @ j & j < i)
+     | (Ex #j. RevealEphI(n) @ j & j < i)
+     | (Ex #j. RevealEphR(n) @ j & j < i)
+     | (Ex #h #r. HsDone_I(I, R, n) @ h & RevealId(R) @ r & r < h)
+     | (Ex #h #r. HsDone_I(I, R, n) @ h & RevealDev(R) @ r & r < h)
+     | ((Ex #j. RevealEph1(n) @ j)
+        & ((Ex #j. RevealState(n) @ j) | (Ex #j. RevealEphI(n) @ j) | (Ex #j. RevealEphR(n) @ j)))"
+
+/* The same, responder view. */
+lemma epoch1_secrecy_responder:
+  "All R I n k #i. Secret1_R(R, I, n, k) @ i ==>
+     not (Ex #j. K(k) @ j)
+     | (Ex #j. RevealState(n) @ j & j < i)
+     | (Ex #j. RevealEphI(n) @ j & j < i)
+     | (Ex #j. RevealEphR(n) @ j & j < i)
+     | (Ex #h #r. HsDone_R(R, I, n) @ h & RevealId(I) @ r & r < h)
+     | (Ex #h #r. HsDone_R(R, I, n) @ h & RevealDev(I) @ r & r < h)
+     | ((Ex #j. RevealEph1(n) @ j)
+        & ((Ex #j. RevealState(n) @ j) | (Ex #j. RevealEphI(n) @ j) | (Ex #j. RevealEphR(n) @ j)))"
+
+/* Post-compromise security against an attacker that is passive during the rekey: the epoch-0
+   state of the session may be revealed (the rule takes it from the state the attacker also
+   holds), the rekey is only observed. */
+lemma passive_post_compromise:
+  "All n k #i. PassiveRekey(n, k) @ i ==> not (Ex #j. K(k) @ j)"
+
+lemma passive_rekey_after_state_leak:
+  exists-trace
+  "Ex n k #i #j. PassiveRekey(n, k) @ i & RevealState(n) @ j & j < i"
+
+#ifdef SANITY
+/* Expected FALSIFIED: without the "state before the rekey" exception. An active attacker that
+   holds the epoch-0 keys replaces mlkem_ek' in rekey_init (spec 5.3: "not against one who stays
+   active"). */
+lemma sanity_active_rekey_after_state_leak:
+  "All I R n k #i. Secret1_I(I, R, n, k) @ i ==>
+     not (Ex #j. K(k) @ j)
+     | ((Ex #j. RevealEph1(n) @ j) & (Ex #j. RevealState(n) @ j))"
+#endif
+
+end

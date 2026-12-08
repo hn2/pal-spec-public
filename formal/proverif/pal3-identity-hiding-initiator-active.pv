@@ -1,0 +1,22 @@
+(* Initiator identity, active network attacker, plain HELLO (spec section 5.1: "its identity
+   is protected even against an active attacker"). Initiator IA or IB dials the honest
+   responder R, which it pins. The attacker knows all identity keys and certificates, can
+   run its own sessions with R under its own identities, but holds no secret key of R, IA
+   or IB.
+   Draft 0.7.8 (hn2/pal-spec#156): the two candidates send DIFFERENT capabilities_I. They
+   travel in FINISH, under the record key, so the question also covers fingerprinting by
+   capabilities. With capabilities_I in the cleartext HELLO (Draft 0.7.7) the attacker tells
+   the two apart at once. *)
+
+process
+  new idskR: skey; new devskR: skey;
+  new idskIA: skey; new devskIA: skey;
+  new idskIB: skey; new devskIB: skey;
+  new capsIA: bitstring; new capsIB: bitstring;
+  let certR = mkcert(idskR, pk(devskR)) in
+  let certIA = mkcert(idskIA, pk(devskIA)) in
+  let certIB = mkcert(idskIB, pk(devskIB)) in
+  out(c, (pk(idskR), certR, pk(idskIA), certIA, pk(idskIB), certIB, capsIA, capsIB));
+  (   (! Responder(pk(idskR), devskR, certR))
+    | (! Initiator(choice[pk(idskIA), pk(idskIB)], choice[devskIA, devskIB],
+                   choice[certIA, certIB], choice[capsIA, capsIB], pk(idskR))) )

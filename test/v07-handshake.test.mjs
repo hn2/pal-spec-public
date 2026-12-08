@@ -20,7 +20,7 @@ test('handshake_committedVectors_validateWithoutPalCore', () => {
   assert.equal(rekey.positive, 3);
   assert.equal(rekey.negative, 10);
   assert.deepEqual(runHeaderProtectionValidation(), { positive: 4, negative: 8 });
-  assert.deepEqual(runSealedHelloValidation(), { positive: 3, negative: 12 });
+  assert.deepEqual(runSealedHelloValidation(), { positive: 3, negative: 19 });
   assert.deepEqual(runRegistryValidation(), { selection: 12, acceptCheck: 6, negative: 12 });
   assert.deepEqual(runSasValidation(), { positive: 5, negative: 7, handshake: 4 });
   assert.equal(runBeaconValidation().checked, 4);
@@ -119,6 +119,18 @@ test('sealedHello_tamperedRecord_isRejected', () => {
   const v = load('pal3-v0.6-sealed-hello-vectors.json');
   v.sealedHello[1].recordHex = flipHex(v.sealedHello[1].recordHex, 100);
   assert.throws(() => runSealedHelloValidation(v), /record mismatch|not accepted/);
+});
+
+test('sealedHello_tamperedHelloMac_isRejected', () => {
+  const v = load('pal3-v0.6-sealed-hello-vectors.json');
+  v.sealedHello[0].helloMacHex = flipHex(v.sealedHello[0].helloMacHex, 0);
+  assert.throws(() => runSealedHelloValidation(v), /hello_mac mismatch/);
+});
+
+test('sealedHello_helloKeyThatIsNotAContactKey_isRejected', () => {
+  const v = load('pal3-v0.6-sealed-hello-vectors.json');
+  v.sealedHello[2].contactKeysHex = [v.sealedHello[0].helloKeyHex];
+  assert.throws(() => runSealedHelloValidation(v), /not a contact key/);
 });
 
 test('sealedHello_wrongExpectedErrorForARejectedRecord_isRejected', () => {

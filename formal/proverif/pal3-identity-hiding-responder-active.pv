@@ -1,0 +1,16 @@
+(* Responder identity, active network attacker, plain HELLO (spec section 5.1).
+   The attacker knows the identity keys and device certificates of both candidate
+   responders A and B and of the initiator I, but none of their secret keys. Honest
+   initiators pin the responder that runs. Question: can the attacker tell whether A or B
+   is the responder at this address? *)
+
+process
+  new idskA: skey; new devskA: skey;
+  new idskB: skey; new devskB: skey;
+  new idskI: skey; new devskI: skey;
+  let certA = mkcert(idskA, pk(devskA)) in
+  let certB = mkcert(idskB, pk(devskB)) in
+  let certI = mkcert(idskI, pk(devskI)) in
+  out(c, (pk(idskA), certA, pk(idskB), certB, pk(idskI), certI));
+  (   (! Responder(choice[pk(idskA), pk(idskB)], choice[devskA, devskB], choice[certA, certB]))
+    | (! Initiator(pk(idskI), devskI, certI, caps0, choice[pk(idskA), pk(idskB)])) )

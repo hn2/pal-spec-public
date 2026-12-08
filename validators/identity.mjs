@@ -165,6 +165,44 @@ export function runPrimitiveValidation(v = vectorFile('pal3-v0.6-primitive-vecto
   const binder = hmac384(hkdfExpand384(rs, 'pal3-binder-v1', 32), sha384(unhex(v.resumption.helloWithoutBinderHex)));
   if (hex(binder) !== v.resumption.binderHex) fail('psk binder');
 
+  // 5.4/5.5 HELLO-level cookie retry of a resuming initiator: each try has its own binder, and the cookie hash leaves tag
+  // 0x000A out, so the first try and its retry give the same hash.
+  const tlvEntries = (buf) => {
+    const out = [];
+    for (let off = 0; off < buf.length;) {
+      const len = buf.readUInt32BE(off + 2);
+      out.push([buf.readUInt16BE(off), buf.subarray(off + 6, off + 6 + len)]);
+      off += 6 + len;
+    }
+    return out;
+  };
+  const tlvBytes = (entries) => Buffer.concat(entries.flatMap(([t, val]) => {
+    const h = Buffer.alloc(6);
+    h.writeUInt16BE(t, 0);
+    h.writeUInt32BE(val.length, 2);
+    return [h, val];
+  }));
+  const binderKey = hkdfExpand384(rs, 'pal3-binder-v1', 32);
+  const withoutCookie = (helloBytes) => {
+    const fields = new Map(tlvEntries(helloBytes));
+    return tlvBytes([
+      ...[...fields].filter(([t]) => t !== 0x0004 && t !== 0x000a && t !== 0x000f),
+      [0x0004, Buffer.alloc(0)],
+      [0x000f, Buffer.alloc(fields.get(0x000f).length + fields.get(0x0004).length)],
+    ].sort((a, b) => a[0] - b[0]));
+  };
+  const cr = v.helloCookieRetry;
+  const tries = [['first try', unhex(cr.firstTryHelloHex), 0], ['retry', unhex(cr.retryHelloHex), 48]];
+  for (const [name, h, cookieLen] of tries) {
+    const fields = new Map(tlvEntries(h));
+    if (h.length !== 2048) fail(`cookie retry ${name}: HELLO is not 2,048 bytes`);
+    if (fields.get(0x0004)?.length !== cookieLen || !fields.has(0x0009)) fail(`cookie retry ${name}: cookie or ticket`);
+    const unbound = tlvBytes(tlvEntries(h).filter(([t]) => t !== 0x000a));
+    if (!hmac384(binderKey, sha384(unbound)).equals(fields.get(0x000a))) fail(`cookie retry ${name}: psk binder`);
+    if (hex(withoutCookie(h)) !== cr.helloWithoutCookieHex) fail(`cookie retry ${name}: HELLO without cookie`);
+  }
+  if (hex(sha384(unhex(cr.helloWithoutCookieHex))) !== cr.cookieHashHex) fail('cookie retry: cookie hash');
+
   // 8.2 manifest revision rules.
   const decide = (prev, next) => {
     if (!prev) return 'accept';
@@ -204,7 +242,7 @@ export function runPrimitiveValidation(v = vectorFile('pal3-v0.6-primitive-vecto
     if (got !== c.expectedError) fail(`sealed box ${c.name}: expected ${c.expectedError}, got ${got}`);
   }
   for (const needed of ['shorterThanTheOverhead', 'tamperedCiphertext', 'tamperedTag', 'wrongAad']) if (!sb.rejected.some((c) => c.name === needed)) fail(`sealed box: ${needed} is required`);
-  return { ok: true, version: v.specVersion, sha384: v.sha384.length, merkle: v.merkle.length, revisions: v.manifestRevision.length, sealed: sb.positive.length, sealedRejected: sb.rejected.length };
+  return { ok: true, version: v.specVersion, sha384: v.sha384.length, merkle: v.merkle.length, revisions: v.manifestRevision.length, sealed: sb.positive.length, sealedRejected: sb.rejected.length, cookieRetry: tries.length };
 }
 
 // 4.5 signed signaling prekeys: a model of the verifier.
@@ -486,8 +524,9 @@ const SIGNAL_WINDOW_MS = 5 * 60 * 1000;
 const SIGNAL_MAX_BLOB = 32768;
 // The PAL/3 compression magic (A.3): untrusted signaling input is never inflated, it is rejected.
 const isCompressed = (b) => Buffer.isBuffer(b) && b.length >= 9 && b[0] === 0x50 && b[1] === 0x33 && b[2] === 0x5a && b[3] === 0x01;
-export function openSignalingModel(blob, { kemSeed, prekeys = [], expectedSenderDigest = null, nowMs, cache = null }) {
+export function openSignalingModel(blob, { kemSeed, recipientDigest, prekeys = [], expectedSenderDigest = null, nowMs, cache = null }) {
   const err = (code) => ({ error: code });
+  if (!Buffer.isBuffer(recipientDigest) || recipientDigest.length !== 48) return err('E_PAL3_SIGNAL_INVALID');
   if (blob.length > SIGNAL_MAX_BLOB || isCompressed(blob)) return err('E_PAL3_SIGNAL_INVALID');
   let outer;
   try { outer = decodePalCbor(blob); } catch { return err('E_PAL3_SIGNAL_INVALID'); }
@@ -504,7 +543,7 @@ export function openSignalingModel(blob, { kemSeed, prekeys = [], expectedSender
     seed = hit.kemSeed;
   }
   if (!Buffer.isBuffer(seed) || seed.length !== SIZES.kemSeed) return err('E_PAL3_SIGNAL_INVALID');
-  const aad = Buffer.concat([Buffer.from(SIGNAL_CONTEXT, 'ascii'), outer.sessionId, u64(outer.timestampMs)]);
+  const aad = Buffer.concat([Buffer.from(SIGNAL_CONTEXT, 'ascii'), outer.sessionId, u64(outer.timestampMs), recipientDigest]);
   const plain = sealOpen(seed, Buffer.concat([outer.mlkemCt, outer.ciphertext]), aad);
   if (plain === null) return err('E_PAL3_SIGNAL_DECRYPT_FAILED');
   let signed;
@@ -516,12 +555,13 @@ export function openSignalingModel(blob, { kemSeed, prekeys = [], expectedSender
     if (isCompressed(signed.inner)) return err('E_PAL3_SIGNAL_INVALID');
     body = decodePalCbor(signed.inner);
   } catch { return err('E_PAL3_SIGNAL_INVALID'); }
-  if (!isMap(body) || !hasExactKeys(body, ['senderDsaPk', 'sessionId', 'signalSeq', 'timestampMs', 'payload']) || !Buffer.isBuffer(body.senderDsaPk) || body.senderDsaPk.length !== SIZES.dsaPublicKey
+  if (!isMap(body) || !hasExactKeys(body, ['senderDsaPk', 'sessionId', 'signalSeq', 'timestampMs', 'recipientDigest', 'payload']) || !Buffer.isBuffer(body.senderDsaPk) || !Buffer.isBuffer(body.recipientDigest) || body.recipientDigest.length !== 48 || body.senderDsaPk.length !== SIZES.dsaPublicKey
     || typeof body.signalSeq !== 'bigint' || typeof body.timestampMs !== 'bigint' || !Buffer.isBuffer(body.sessionId) || body.sessionId.length !== 16) return err('E_PAL3_SIGNAL_INVALID');
   const digest = identityDigest(body.senderDsaPk);
   if (!dsaVerify(signed.sigMldsa87, Buffer.concat([Buffer.from(SIGNAL_CONTEXT, 'ascii'), sha384(signed.inner)]), body.senderDsaPk, SIGNAL_CONTEXT)) return err('E_PAL3_SIGNAL_AUTH_FAILED');
   if (expectedSenderDigest && !digest.equals(expectedSenderDigest)) return err('E_PAL3_SIGNAL_SENDER_MISMATCH');
   if (body.timestampMs !== outer.timestampMs || !body.sessionId.equals(outer.sessionId)) return err('E_PAL3_SIGNAL_INVALID');
+  if (!body.recipientDigest.equals(recipientDigest)) return err('E_PAL3_SIGNAL_RECIPIENT_MISMATCH');
   if (cache) {
     const r = cache.check(hex(digest), hex(body.sessionId), body.signalSeq.toString(), nowMs);
     if (r) return err(r);
@@ -567,21 +607,22 @@ export function runSignalingValidation(v = vectorFile('pal3-v0.7-signaling-vecto
   if (hex(kemPublicKey(prekeys[0].kemSeed)) !== v.prekey.kemPublicKeyHex) fail('prekey');
   if (v.windowMs !== SIGNAL_WINDOW_MS) fail('window');
   const senderPk = unhex(v.senderDsaPublicKeyHex);
+  const recipientDigest = unhex(v.recipientIdentityDigestHex);
   if (hex(identityDigest(senderPk)) !== v.senderIdentityDigestHex) fail('sender digest');
   for (const c of v.positive) {
-    const got = openSignalingModel(unhex(c.blobHex), { kemSeed, prekeys, nowMs: c.verifyAtUnixMs });
+    const got = openSignalingModel(unhex(c.blobHex), { kemSeed, recipientDigest, prekeys, nowMs: c.verifyAtUnixMs });
     if (!got.ok) fail(`${c.name}: ${got.error}`);
     if (hex(got.inner) !== c.innerHex || hex(got.sessionId) !== c.sessionIdHex || got.signalSeq !== BigInt(c.signalSeq) || got.timestampMs !== BigInt(c.timestampMs)) fail(`${c.name}: inner body`);
     if (!isDeepStrictEqual(got.payload, c.payload)) fail(`${c.name}: payload`);
     if (hex(got.senderDigest) !== v.senderIdentityDigestHex) fail(`${c.name}: sender`);
     if (Boolean(decodePalCbor(unhex(c.blobHex)).prekeyId) !== c.usesPrekey) fail(`${c.name}: prekeyId presence`);
   }
-  for (const needed of ['staleTimestamp', 'outerSessionIdChanged', 'outerTimestampChanged', 'tamperedCiphertext', 'senderPinMismatch', 'badSignature', 'innerOuterSessionMismatch', 'unknownPrekey', 'wrongRecipientKey', 'extraOuterKey', 'undecodableOuter', 'plaintextMissingInner', 'plaintextWrongTypes', 'expiredPrekey', 'badSignatureWrongPin', 'innerExtraKey', 'innerMissingPayload', 'compressedOuter', 'compressedPlaintext', 'compressedInner', 'outerVersionFloat']) {
+  for (const needed of ['resealedToAnotherRecipient', 'resealedWithOriginalAad', 'wrongRecipientDigest', 'innerRecipientDigestTampered', 'staleTimestamp', 'outerSessionIdChanged', 'outerTimestampChanged', 'tamperedCiphertext', 'senderPinMismatch', 'badSignature', 'innerOuterSessionMismatch', 'unknownPrekey', 'wrongRecipientKey', 'extraOuterKey', 'undecodableOuter', 'plaintextMissingInner', 'plaintextWrongTypes', 'expiredPrekey', 'badSignatureWrongPin', 'innerExtraKey', 'innerMissingPayload', 'compressedOuter', 'compressedPlaintext', 'compressedInner', 'outerVersionFloat']) {
     if (!v.rejected.some((c) => c.name === needed)) fail(`${needed} is required`);
   }
   for (const c of v.rejected) {
     const got = openSignalingModel(unhex(c.blobHex), {
-      kemSeed: unhex(c.recipientKemSeedHex), prekeys: c.usesPrekeyList ? prekeys.map((p) => ({ ...p, expiresAtMs: c.prekeyExpiresAtMs })) : [], expectedSenderDigest: c.expectedSenderDigestHex ? unhex(c.expectedSenderDigestHex) : null, nowMs: c.verifyAtUnixMs,
+      kemSeed: unhex(c.recipientKemSeedHex), recipientDigest: unhex(c.recipientDigestHex), prekeys: c.usesPrekeyList ? prekeys.map((p) => ({ ...p, expiresAtMs: c.prekeyExpiresAtMs })) : [], expectedSenderDigest: c.expectedSenderDigestHex ? unhex(c.expectedSenderDigestHex) : null, nowMs: c.verifyAtUnixMs,
     });
     if (got.error !== c.expectedError) fail(`${c.name}: expected ${c.expectedError}, got ${got.error ?? 'accepted'}`);
   }
@@ -589,7 +630,7 @@ export function runSignalingValidation(v = vectorFile('pal3-v0.7-signaling-vecto
   for (const s of v.replay) {
     const cache = new SignalReplayModel(s.cache);
     for (const st of s.steps) {
-      const got = openSignalingModel(unhex(st.blobHex), { kemSeed, prekeys, nowMs: st.nowMs, cache });
+      const got = openSignalingModel(unhex(st.blobHex), { kemSeed, recipientDigest, prekeys, nowMs: st.nowMs, cache });
       if ((got.error ?? 'accept') !== st.expected) fail(`${s.name}/${st.label}: expected ${st.expected}, got ${got.error ?? 'accept'}`);
       steps++;
     }

@@ -1,0 +1,185 @@
+(*
+  ProVerif model of PAL/3 ephemeral-key and session-state leaks in the handshake (spec
+  section 5.1-5.2), hn2/pal-spec#157.
+
+  The full handshake is the one of pal3-handshake.pv (single-device identities). On top, the
+  attacker can reveal, for any session and at any time:
+  - the initiator's ephemeral ML-KEM decapsulation key dk_I (RevealEphI),
+  - the responder's ML-KEM shared secret ss (RevealEphR),
+  - the epoch-0 session state prk_0, exporter_secret_0 and the record keys, after READY
+    (RevealState).
+  Sessions are named by the initiator's nonce nI. Assumptions as in pal3-handshake.pv.
+  The rekey on top of this state is in pal3-rekey.pv.
+*)
+
+free c: channel.
+
+type skey.
+type pkey.
+type kdk.
+
+fun pk(skey): pkey.
+fun sign(bitstring, skey): bitstring.
+reduc forall m: bitstring, k: skey; verify(sign(m, k), m, pk(k)) = true.
+
+fun kpk(kdk): bitstring.
+fun kenc(bitstring, bitstring): bitstring.
+reduc forall ss: bitstring, dk: kdk; kdec(kenc(ss, kpk(dk)), dk) = ss.
+
+fun h(bitstring): bitstring.
+fun hkdfext(bitstring, bitstring): bitstring.
+fun hkdfexp(bitstring, bitstring): bitstring.
+
+fun aeenc(bitstring, bitstring, bitstring, bitstring): bitstring.
+reduc forall k: bitstring, n: bitstring, m: bitstring, ad: bitstring;
+  aedec(k, n, aeenc(k, n, m, ad), ad) = m.
+
+const t_hello, t_accept, suites0004, v3, s0004, t_devcert: bitstring.
+const ctx_devcert, ctx_hs, lbl_resp, lbl_init, lbl_id, lbl_identity: bitstring.
+const lbl_k, lbl_exp, e0, ch0, i2r, r2i: bitstring.
+const zero12, seq0, ctl_ctrl_e0, op_ready, rev_R, rev_I, caps0: bitstring.
+
+table honest(pkey).
+
+event RevealId(pkey).
+event RevealDev(pkey).
+event RevealEphI(bitstring).
+event RevealEphR(bitstring).
+event RevealState(bitstring).
+event Running_I(pkey, pkey, bitstring).
+event Commit_I(pkey, pkey, bitstring).
+event Running_R(pkey, bitstring).
+event Commit_R(pkey, pkey, bitstring).
+event Secret0_I(pkey, pkey, bitstring, bitstring).
+event Secret0_R(pkey, pkey, bitstring, bitstring).
+
+(* ---------------------------------------------------------------- queries *)
+
+(* Executable: an honest handshake completes with nothing revealed. Expected FALSE. *)
+query I: pkey, R: pkey, n: bitstring, k: bitstring;
+  event(Secret0_I(I, R, n, k)) && event(Secret0_R(R, I, n, k)) ==>
+    event(RevealId(R)) || event(RevealDev(R)) || event(RevealId(I)) || event(RevealDev(I))
+    || event(RevealEphI(n)) || event(RevealEphR(n)) || event(RevealState(n)).
+
+(* Epoch-0 keys: they leak only through this session's ephemeral secret (dk_I or ss), its
+   state, or a key of the pinned responder revealed before acceptance. *)
+query I: pkey, R: pkey, n: bitstring, k: bitstring, i: time, j: time;
+  event(Secret0_I(I, R, n, k))@i && attacker(k) ==>
+    event(RevealEphI(n)) || event(RevealEphR(n)) || event(RevealState(n))
+    || (event(RevealId(R))@j && j < i) || (event(RevealDev(R))@j && j < i).
+
+(* Sanity: without the ephemeral exceptions. Expected FALSE: one ML-KEM secret carries the
+   whole session, so a leaked dk_I or ss exposes it even to a passive attacker. *)
+query I: pkey, R: pkey, n: bitstring, k: bitstring, i: time, j: time;
+  event(Secret0_I(I, R, n, k))@i && attacker(k) ==>
+    event(RevealState(n))
+    || (event(RevealId(R))@j && j < i) || (event(RevealDev(R))@j && j < i).
+
+(* Authentication survives ephemeral and state leaks: the initiator still agrees with the
+   pinned responder unless a key of the responder leaked before; the responder still agrees
+   injectively with the initiator unless a key of the initiator leaked before. The initiator's
+   own keys are not exceptions in the first query, nor the responder's in the second:
+   key-compromise impersonation resistance. *)
+query I: pkey, R: pkey, t: bitstring, i: time, j: time;
+  event(Commit_I(I, R, t))@i ==>
+    (event(Running_R(R, t))@j && j < i)
+    || (event(RevealId(R))@j && j < i) || (event(RevealDev(R))@j && j < i).
+
+query I: pkey, R: pkey, t: bitstring, i: time, j: time;
+  inj-event(Commit_R(R, I, t))@i ==>
+    (inj-event(Running_I(I, R, t))@j && j < i)
+    || (event(RevealId(I))@j && j < i) || (event(RevealDev(I))@j && j < i).
+
+(* Epoch-0 keys, responder view. *)
+query I: pkey, R: pkey, n: bitstring, k: bitstring, i: time, j: time;
+  event(Secret0_R(R, I, n, k))@i && attacker(k) ==>
+    event(RevealEphI(n)) || event(RevealEphR(n)) || event(RevealState(n))
+    || (event(RevealId(I))@j && j < i) || (event(RevealDev(I))@j && j < i).
+
+(* ---------------------------------------------------------------- roles *)
+
+let Initiator(pkIdI: pkey, devskI: skey, certI: bitstring) =
+  get honest(pkIdR) in
+  new nI: bitstring;
+  new dkI: kdk;
+  let hello = (t_hello, suites0004, nI, kpk(dkI)) in
+  out(c, hello);
+  (   (event RevealEphI(nI); out(c, dkI))
+    | (
+  in(c, accept: bitstring);
+  let (accClear: bitstring, encId: bitstring) = accept in
+  let (=t_accept, =v3, =s0004, nR: bitstring, ct: bitstring) = accClear in
+  let ss = kdec(ct, dkI) in
+  let thHs = h((hello, accClear)) in
+  let prkHs = hkdfext(thHs, ss) in
+  let kId = hkdfexp(prkHs, lbl_id) in
+  let (idBodyR: bitstring, sigR: bitstring) = aedec(kId, zero12, encId, thHs) in
+  let (certR: bitstring, revR: bitstring) = idBodyR in
+  let ((=t_devcert, pkDevR: pkey, =pkIdR), csigR: bitstring) = certR in
+  if verify(csigR, (ctx_devcert, h((t_devcert, pkDevR, pkIdR))), pkIdR) = true then
+  if verify(sigR, (ctx_hs, lbl_resp, h((hello, accClear, idBodyR))), pkDevR) = true then
+  let th = h((hello, accept)) in
+  let prk0 = hkdfext(th, prkHs) in
+  let kI2R = hkdfexp(prk0, (lbl_k, e0, ch0, i2r)) in
+  let kR2I = hkdfexp(prk0, (lbl_k, e0, ch0, r2i)) in
+  let ex0 = hkdfexp(prk0, (lbl_exp, e0)) in
+  let t = (th, kI2R, kR2I) in
+  let finBody = (certI, rev_I, h((lbl_identity, pkIdR)), caps0) in
+  let sigI = sign((ctx_hs, lbl_init, h((hello, accept, finBody))), devskI) in
+  event Running_I(pkIdI, pkIdR, t);
+  event Commit_I(pkIdI, pkIdR, t);
+  event Secret0_I(pkIdI, pkIdR, nI, kI2R);
+  out(c, aeenc(kI2R, seq0, (finBody, sigI), ctl_ctrl_e0));
+  in(c, ready: bitstring);
+  if aedec(kR2I, seq0, ready, ctl_ctrl_e0) = op_ready then
+  event RevealState(nI); out(c, (prk0, ex0, kI2R, kR2I)) )).
+
+let Responder(pkIdR: pkey, devskR: skey, certR: bitstring) =
+  in(c, hello: bitstring);
+  let (=t_hello, =suites0004, nI: bitstring, ekI: bitstring) = hello in
+  new nR: bitstring;
+  new ss: bitstring;
+  let ct = kenc(ss, ekI) in
+  let accClear = (t_accept, v3, s0004, nR, ct) in
+  let thHs = h((hello, accClear)) in
+  let prkHs = hkdfext(thHs, ss) in
+  let kId = hkdfexp(prkHs, lbl_id) in
+  let idBodyR = (certR, rev_R) in
+  let sigR = sign((ctx_hs, lbl_resp, h((hello, accClear, idBodyR))), devskR) in
+  let accept = (accClear, aeenc(kId, zero12, (idBodyR, sigR), thHs)) in
+  let th = h((hello, accept)) in
+  let prk0 = hkdfext(th, prkHs) in
+  let kI2R = hkdfexp(prk0, (lbl_k, e0, ch0, i2r)) in
+  let kR2I = hkdfexp(prk0, (lbl_k, e0, ch0, r2i)) in
+  let ex0 = hkdfexp(prk0, (lbl_exp, e0)) in
+  let t = (th, kI2R, kR2I) in
+  event Running_R(pkIdR, t);
+  out(c, accept);
+  (   (event RevealEphR(nI); out(c, ss))
+    | (
+  in(c, finish: bitstring);
+  let (finBody: bitstring, sigI: bitstring) = aedec(kI2R, seq0, finish, ctl_ctrl_e0) in
+  let (certI: bitstring, revI: bitstring, expIdR: bitstring, capsI: bitstring) = finBody in
+  if expIdR = h((lbl_identity, pkIdR)) then
+  let ((=t_devcert, pkDevI: pkey, pkIdI: pkey), csigI: bitstring) = certI in
+  get honest(=pkIdI) in
+  if verify(csigI, (ctx_devcert, h((t_devcert, pkDevI, pkIdI))), pkIdI) = true then
+  if verify(sigI, (ctx_hs, lbl_init, h((hello, accept, finBody))), pkDevI) = true then
+  event Commit_R(pkIdR, pkIdI, t);
+  event Secret0_R(pkIdR, pkIdI, nI, kI2R);
+  out(c, aeenc(kR2I, seq0, op_ready, ctl_ctrl_e0)) )).
+
+let Identity =
+  new idsk: skey;
+  new devsk: skey;
+  let pkId = pk(idsk) in
+  let body = (t_devcert, pk(devsk), pkId) in
+  let cert = (body, sign((ctx_devcert, h(body)), idsk)) in
+  insert honest(pkId);
+  out(c, (pkId, cert));
+  (   (! Initiator(pkId, devsk, cert))
+    | (! Responder(pkId, devsk, cert))
+    | (event RevealId(pkId); out(c, idsk))
+    | (event RevealDev(pkId); out(c, devsk)) ).
+
+process ! Identity

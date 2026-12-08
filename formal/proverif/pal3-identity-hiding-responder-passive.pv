@@ -1,0 +1,38 @@
+(* Responder identity, passive attacker (spec section 5.1: "A passive observer learns
+   neither identity"). Honest handshakes between I and the responder (A or B) run to the
+   end; the attacker sees HELLO, ACCEPT, FINISH and READY of every run and can compute
+   offline, but does not change messages. It knows both responders' public keys and
+   certificates. *)
+
+process
+  new idskA: skey; new devskA: skey;
+  new idskB: skey; new devskB: skey;
+  new idskI: skey; new devskI: skey;
+  let certA = mkcert(idskA, pk(devskA)) in
+  let certB = mkcert(idskB, pk(devskB)) in
+  let certI = mkcert(idskI, pk(devskI)) in
+  out(c, (pk(idskA), certA, pk(idskB), certB, pk(idskI), certI));
+  ! (
+    let pkIdR = choice[pk(idskA), pk(idskB)] in
+    let devskR = choice[devskA, devskB] in
+    let certR = choice[certA, certB] in
+    new nI: bitstring; new dkI: kdk; new nR: bitstring; new ss: bitstring;
+    let hello = (t_hello, suites0004, nI, kpk(dkI)) in
+    let accClear = (t_accept, v3, s0004, nR, kenc(ss, kpk(dkI))) in
+    let thHs = h((hello, accClear)) in
+    let prkHs = hkdfext(thHs, ss) in
+    let kId = hkdfexp(prkHs, lbl_id) in
+    let idBodyR = (certR, rev_R) in
+    let sigR = sign((ctx_hs, lbl_resp, h((hello, accClear, idBodyR))), devskR) in
+    let accept = (accClear, aeenc(kId, zero12, (idBodyR, sigR), thHs)) in
+    let th = h((hello, accept)) in
+    let prk0 = hkdfext(th, prkHs) in
+    let kI2R = hkdfexp(prk0, (lbl_k, e0, ch0, i2r)) in
+    let kR2I = hkdfexp(prk0, (lbl_k, e0, ch0, r2i)) in
+    let finBody = (certI, rev_I, digest(pkIdR), caps0) in
+    let sigI = sign((ctx_hs, lbl_init, h((hello, accept, finBody))), devskI) in
+    out(c, hello);
+    out(c, accept);
+    out(c, aeenc(kI2R, seq0, (finBody, sigI), ctl_ctrl_e0));
+    out(c, aeenc(kR2I, seq0, op_ready, ctl_ctrl_e0))
+  )

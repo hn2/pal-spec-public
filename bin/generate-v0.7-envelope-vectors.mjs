@@ -1,4 +1,4 @@
-// Generates test-vectors/v3/pal3-v0.7-envelope-vectors.json (spec 16, sync envelope v2) with @hn2/protocol 11.2.0.
+// Generates test-vectors/v3/pal3-v0.7-envelope-vectors.json (spec 16, sync envelope v2) with @hn2/protocol 11.3.0.
 // Run: node bin/generate-v0.7-envelope-vectors.mjs --pal-core <path> [--out <file>]
 // <path> holds packages/protocol/lib and node_modules: a hn2/pal-core checkout, or the published package unpacked as
 //   <path>/packages/protocol/lib (copy of node_modules/@hn2/protocol/lib) with its dependencies in <path>/node_modules.
@@ -113,8 +113,9 @@ add('relayFlagAddedAfterSigning', '_relay added in transit (it is signed)', { ..
   add('signatureBitFlipped', 'One bit of sig flipped', { ...w, sig: sig.toString('base64url') }, 'E_UNAUTHORIZED');
 }
 add('signedByAnotherKey', 'from replaced by another identity key', { ...w, from: recipient.publicKey.toString('base64url') }, 'E_UNAUTHORIZED');
-add('cipherNotCanonical', 'sealed _cipher with b64 flag whose last character sets unused bits: not restored, so the signed form is not reproduced', { ...ws, payload: { ...ws.payload, _cipher: swap(ws.payload._cipher, ws.payload._cipher.length - 1, 'B') } }, 'E_UNAUTHORIZED');
-add('cipherHexWithB64Flag', 'sealed _cipher in hex while _b64 is true: not restored', { ...ws, payload: { ...ws.payload, _cipher: sealedEnv.payload._cipher } }, 'E_UNAUTHORIZED');
+add('cipherNotCanonical', 'sealed _cipher with b64 flag whose last character sets unused bits: not canonical base64url', { ...ws, payload: { ...ws.payload, _cipher: swap(ws.payload._cipher, ws.payload._cipher.length - 1, 'B') } }, 'E_INVALID');
+add('cipherHexWithB64Flag', 'sealed _cipher in hex while _b64 is true: not canonical base64url', { ...ws, payload: { ...ws.payload, _cipher: sealedEnv.payload._cipher } }, 'E_INVALID');
+{ const { _b64, ...noFlag } = ws.payload; add('cipherHexWithoutB64Flag', 'sealed _cipher in hex without _b64 (the earlier wire form)', { ...ws, payload: { ...noFlag, _cipher: sealedEnv.payload._cipher } }, 'E_INVALID'); }
 
 const kemDerivation = { label: KEM_LABEL, dsaSeedHex: hex(recipientSeed), kemSeedHex: hex(recipientKemSeed), kemPublicKeyHex: hex(recipientKem.publicKey) };
 if (hex(env.envelopeKemKeyPair({ publicKey: recipient.publicKey, privateKey: recipientSeed }).publicKey) !== kemDerivation.kemPublicKeyHex) throw new Error('kem derivation');

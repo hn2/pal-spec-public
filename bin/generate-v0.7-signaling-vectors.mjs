@@ -18,7 +18,7 @@ const CONTEXT = 'pal3-signal-v2';
 const WINDOW_MS = 5 * 60 * 1000;
 const tsMs = 1760000000000;
 const u64 = (n) => { const b = Buffer.alloc(8); b.writeBigUInt64BE(BigInt(n)); return b; };
-const aadOf = (sessionId, ts) => Buffer.concat([Buffer.from(CONTEXT, 'ascii'), sessionId, u64(ts)]);
+const aadOf = (sessionId, ts, recipient) => Buffer.concat([Buffer.from(CONTEXT, 'ascii'), sessionId, u64(ts), recipient]);
 
 const sender = signKeyPair('signal-sender');
 const senderSeed = seed('dsa-signal-sender');
@@ -31,6 +31,9 @@ const wrongKemSeed = Buffer.concat([c.hash('pal3-vector-kem-signal-wrong'), c.ha
 const wrongKem = kemKeyPair('signal-wrong');
 const prekeyId = c.hash('pal3-vector-signal-prekey-id').subarray(0, 8);
 const senderDigest = c.identityDigest(sender.publicKey);
+// The identity digest of the recipient pal (48 bytes): signed into inner and bound into the AAD (hn2/pal-core#704).
+const recipientDigest = c.hash('pal3-vector-signal-recipient-identity');
+const otherRecipientDigest = c.hash('pal3-vector-signal-other-recipient-identity');
 
 const payload = { kind: 'ice', candidates: [{ ip: '192.0.2.10', port: 41000 }, { ip: '2001:db8::7', port: 41001 }], note: 'pal3 signaling vector' };
 const floatPayload = { ...payload, quality: 0.5, weights: [0.25, -1.5] };
@@ -47,17 +50,19 @@ const compress = (raw) => {
 // Builds a signaling blob from the construction of spec 4. Options override single steps to produce a rejected blob.
 function build({
   label, sessionByte = 0x11, signalSeq = 0, timestampMs = tsMs, recipientKem = staticKem, recipientKemSeed = staticKemSeed, prekey = null,
-  signerSeed = senderSeed, signerPk = sender.publicKey, innerSessionByte = null, flipSig = false, version = 2, innerSignalSeq = null, innerExtra = null, omitPayload = false, payloadValue = payload,
+  signerSeed = senderSeed, signerPk = sender.publicKey, innerRecipient = recipientDigest, aadRecipient = recipientDigest, tamperInnerRecipient = null, innerSessionByte = null, flipSig = false, version = 2, innerSignalSeq = null, innerExtra = null, omitPayload = false, payloadValue = payload,
 }) {
   const sessionId = Buffer.alloc(16, sessionByte);
   const innerSession = Buffer.alloc(16, innerSessionByte ?? sessionByte);
-  const innerMap = { senderDsaPk: Buffer.from(signerPk), sessionId: innerSession, signalSeq: BigInt(innerSignalSeq ?? signalSeq), timestampMs: BigInt(timestampMs), payload: payloadValue, ...(innerExtra || {}) };
+  const innerMap = { senderDsaPk: Buffer.from(signerPk), sessionId: innerSession, signalSeq: BigInt(innerSignalSeq ?? signalSeq), timestampMs: BigInt(timestampMs), recipientDigest: innerRecipient, payload: payloadValue, ...(innerExtra || {}) };
   if (omitPayload) delete innerMap.payload;
   const inner = encodeValue(innerMap);
   const sig = Buffer.from(sign(Buffer.concat([Buffer.from(CONTEXT, 'ascii'), c.hash(inner)]), signerSeed, CONTEXT));
   if (flipSig) sig[100] ^= 0x01;
-  const plaintext = encodeValue({ inner, sigMldsa87: sig });
-  const sealed = seal(recipientKem.publicKey, plaintext, aadOf(sessionId, timestampMs), `signal-${label}`, recipientKemSeed);
+  // tamperInnerRecipient changes the signed recipientDigest after signing: the signature no longer matches.
+  const sentInner = tamperInnerRecipient ? encodeValue({ ...innerMap, recipientDigest: tamperInnerRecipient }) : inner;
+  const plaintext = encodeValue({ inner: sentInner, sigMldsa87: sig });
+  const sealed = seal(recipientKem.publicKey, plaintext, aadOf(sessionId, timestampMs, aadRecipient), `signal-${label}`, recipientKemSeed);
   const blob = encodeValue({
     v: version, sessionId, timestampMs: BigInt(timestampMs), mlkemCt: sealed.subarray(0, 1568), ciphertext: sealed.subarray(1568),
     ...(prekey ? { prekeyId: Buffer.from(prekey) } : {}),
@@ -69,9 +74,9 @@ const staticKeys = { kemSecretKey: staticKemSeed };
 const PREKEY_EXPIRES = tsMs + 14 * 24 * 3600 * 1000;
 const keysWithPrekey = { kemSecretKey: staticKemSeed, prekeys: [{ prekeyId, expiresAtMs: PREKEY_EXPIRES, kemPublicKey: prekeyKem.publicKey, kemSecretKey: prekeyKemSeed }] };
 
-function reference(blob, { nowMs = tsMs + 1000, keys = keysWithPrekey, expectedSender = null } = {}) {
+function reference(blob, { nowMs = tsMs + 1000, keys = keysWithPrekey, expectedSender = null, openerDigest = recipientDigest } = {}) {
   try {
-    const r = openSignalingBlob(blob, { recipientSignalingKeys: keys, expectedSender, nowMs });
+    const r = openSignalingBlob(blob, { recipientSignalingKeys: keys, recipientDigest: openerDigest, expectedSender, nowMs });
     return { accepted: true, r };
   } catch (e) { return { accepted: false, error: String(e.message).split(':')[0] }; }
 }
@@ -88,10 +93,10 @@ addPositive('signedPrekey', 'Sealed to a signed prekey; the outer map carries pr
 addPositive('fractionalFloatPayload', 'The payload carries finite non-integer floats (PAL-CBOR 0x05, A.3): 0.5, 0.25 and -1.5', build({ label: 'float', sessionByte: 0x24, payloadValue: floatPayload }), false, floatPayload);
 
 const rejected = [];
-const addRejected = (name, description, b, expectedError, { nowMs = tsMs + 1000, keys = keysWithPrekey, expectedSender = null, blob = b.blob } = {}) => {
-  const got = reference(blob, { nowMs, keys, expectedSender });
+const addRejected = (name, description, b, expectedError, { nowMs = tsMs + 1000, keys = keysWithPrekey, expectedSender = null, blob = b.blob, openerDigest = recipientDigest } = {}) => {
+  const got = reference(blob, { nowMs, keys, expectedSender, openerDigest });
   if (got.accepted || got.error !== expectedError) throw new Error(`${name}: expected ${expectedError}, reference gave ${got.accepted ? 'accept' : got.error}`);
-  rejected.push({ name, description, blobHex: hex(blob), verifyAtUnixMs: nowMs, expectedSenderDigestHex: expectedSender ? hex(expectedSender) : null, usesPrekeyList: Boolean(keys.prekeys), prekeyExpiresAtMs: keys.prekeys?.[0]?.expiresAtMs ?? null, recipientKemSeedHex: hex(keys.kemSecretKey), expectedError });
+  rejected.push({ name, description, blobHex: hex(blob), verifyAtUnixMs: nowMs, expectedSenderDigestHex: expectedSender ? hex(expectedSender) : null, usesPrekeyList: Boolean(keys.prekeys), prekeyExpiresAtMs: keys.prekeys?.[0]?.expiresAtMs ?? null, recipientKemSeedHex: hex(keys.kemSecretKey), recipientDigestHex: hex(openerDigest), expectedError });
 };
 const good = build({ label: 'static' });
 // Rewrites an outer field of a good blob (the outer map is not signed; the AAD binds sessionId and timestampMs).
@@ -101,7 +106,7 @@ const reencode = (blob, patch) => encodeValue({ ...decodeValue(blob), ...patch }
 // Seals an arbitrary plaintext to the static key under the correct outer header (for malformed-plaintext cases).
 const sealRaw = (label, plaintext, sessionByte, patch = {}) => {
   const sessionId = Buffer.alloc(16, sessionByte);
-  const sealed = seal(staticKem.publicKey, plaintext, aadOf(sessionId, tsMs), `signal-${label}`, staticKemSeed);
+  const sealed = seal(staticKem.publicKey, plaintext, aadOf(sessionId, tsMs, recipientDigest), `signal-${label}`, staticKemSeed);
   return encodeValue({ v: 2, sessionId, timestampMs: BigInt(tsMs), mlkemCt: sealed.subarray(0, 1568), ciphertext: sealed.subarray(1568), ...patch });
 };
 const sigLen = 4627;
@@ -113,7 +118,7 @@ addRejected('extraOuterKey', 'The outer map carries one key beyond v, sessionId,
 addRejected('undecodableOuter', 'Three bytes that are not a PAL-CBOR value', good, 'E_PAL3_SIGNAL_INVALID', { blob: Buffer.from([0xff, 0x00, 0x01]) });
 addRejected('plaintextMissingInner', 'Sealed correctly, but the plaintext map has no inner', good, 'E_PAL3_SIGNAL_INVALID', { blob: sealRaw('noinner', encodeValue({ sigMldsa87: Buffer.alloc(sigLen) }), 0x1b) });
 addRejected('plaintextWrongTypes', 'Sealed correctly, but signalSeq in the inner map is a text string', good, 'E_PAL3_SIGNAL_INVALID', {
-  blob: sealRaw('wrongtypes', encodeValue({ inner: encodeValue({ senderDsaPk: Buffer.from(sender.publicKey), sessionId: Buffer.alloc(16, 0x1c), signalSeq: 'x', timestampMs: BigInt(tsMs), payload }), sigMldsa87: Buffer.alloc(sigLen) }), 0x1c),
+  blob: sealRaw('wrongtypes', encodeValue({ inner: encodeValue({ senderDsaPk: Buffer.from(sender.publicKey), sessionId: Buffer.alloc(16, 0x1c), signalSeq: 'x', timestampMs: BigInt(tsMs), recipientDigest, payload }), sigMldsa87: Buffer.alloc(sigLen) }), 0x1c),
 });
 {
   const expired = { kemSecretKey: staticKemSeed, prekeys: [{ ...keysWithPrekey.prekeys[0], expiresAtMs: tsMs + 1000 }] };
@@ -128,13 +133,17 @@ addRejected('outerTimestampChanged', 'The outer timestamp moved by 1 s, still in
   addRejected('tamperedCiphertext', 'One bit of the AES-256-GCM ciphertext flipped', good, 'E_PAL3_SIGNAL_DECRYPT_FAILED', { blob: reencode(good.blob, { ciphertext: ct }) });
 }
 addRejected('wrongRecipientKey', 'The recipient holds another signaling key, so the blob does not open', good, 'E_PAL3_SIGNAL_DECRYPT_FAILED', { keys: { kemSecretKey: wrongKemSeed } });
+addRejected('wrongRecipientDigest', 'The receiver opens with an identity digest that differs from the one the sender sealed to by one bit: the AAD no longer matches', good, 'E_PAL3_SIGNAL_DECRYPT_FAILED', { openerDigest: Buffer.concat([recipientDigest.subarray(0, 47), Buffer.from([recipientDigest[47] ^ 0x01])]) });
+addRejected('resealedToAnotherRecipient', 'A pal that received a blob signed for it re-sealed the same signed body to this receiver (correct AAD for this receiver); the signed recipientDigest names the first pal', build({ label: 'reseal', sessionByte: 0x25, innerRecipient: otherRecipientDigest }), 'E_PAL3_SIGNAL_RECIPIENT_MISMATCH');
+addRejected('resealedWithOriginalAad', 'The same re-seal, but the forwarder kept the AAD of the first recipient: the AEAD does not open for this receiver', build({ label: 'reseal-aad', sessionByte: 0x26, innerRecipient: otherRecipientDigest, aadRecipient: otherRecipientDigest }), 'E_PAL3_SIGNAL_DECRYPT_FAILED');
+addRejected('innerRecipientDigestTampered', 'The signed recipientDigest was changed after signing (sealed correctly to this receiver): the signature fails', build({ label: 'tamper-rd', sessionByte: 0x27, tamperInnerRecipient: otherRecipientDigest }), 'E_PAL3_SIGNAL_AUTH_FAILED');
 addRejected('senderPinMismatch', 'The blob is correctly signed by a sender that is not the pinned identity', build({ label: 'other', sessionByte: 0x13 }), 'E_PAL3_SIGNAL_SENDER_MISMATCH', { expectedSender: c.identityDigest(otherSender.publicKey) });
 addRejected('badSignature', 'One bit of the ML-DSA-87 signature flipped (sealed correctly)', build({ label: 'badsig', sessionByte: 0x14, flipSig: true }), 'E_PAL3_SIGNAL_AUTH_FAILED');
 addRejected('badSignatureWrongPin', 'A forged signature and a pin that does not match: AUTH_FAILED, never SENDER_MISMATCH, so the pin is not revealed to a sender who cannot sign', build({ label: 'badsigpin', sessionByte: 0x1e, flipSig: true }), 'E_PAL3_SIGNAL_AUTH_FAILED', { expectedSender: c.identityDigest(otherSender.publicKey) });
 addRejected('signedByAnotherKey', 'The inner senderDsaPk names a key that did not make the signature', build({ label: 'otherkey', sessionByte: 0x15, signerPk: otherSender.publicKey }), 'E_PAL3_SIGNAL_AUTH_FAILED');
 addRejected('innerOuterSessionMismatch', 'The inner sessionId differs from the outer one; signed and sealed correctly', build({ label: 'mismatch', sessionByte: 0x16, innerSessionByte: 0x17 }), 'E_PAL3_SIGNAL_INVALID');
 addRejected('unknownPrekey', 'The blob names a prekeyId the recipient does not hold; sealed to a key the recipient does not hold, so the lookup precedes the AEAD open', build({ label: 'unknownprekey', sessionByte: 0x18, recipientKem: wrongKem, recipientKemSeed: wrongKemSeed, prekey: Buffer.alloc(8, 0xee) }), 'E_PAL3_SIGNAL_INVALID');
-addRejected('innerExtraKey', 'The inner map, signed and sealed correctly, carries a sixth key', build({ label: 'innerextra', sessionByte: 0x1f, innerExtra: { extra: 1 } }), 'E_PAL3_SIGNAL_INVALID');
+addRejected('innerExtraKey', 'The inner map, signed and sealed correctly, carries a seventh key', build({ label: 'innerextra', sessionByte: 0x1f, innerExtra: { extra: 1 } }), 'E_PAL3_SIGNAL_INVALID');
 addRejected('innerMissingPayload', 'The inner map, signed and sealed correctly, has no payload', build({ label: 'innernopayload', sessionByte: 0x20, omitPayload: true }), 'E_PAL3_SIGNAL_INVALID');
 addRejected('compressedOuter', 'The whole blob is wrapped in the PAL/3 compression container (A.3); a receiver never inflates untrusted input', good, 'E_PAL3_SIGNAL_INVALID', { blob: compress(good.blob) });
 addRejected('compressedPlaintext', 'Sealed correctly, but the plaintext is a compression container; it is rejected after the AEAD opens, never inflated', good, 'E_PAL3_SIGNAL_INVALID', { blob: sealRaw('cplain', compress(encodeValue({ inner: good.inner, sigMldsa87: Buffer.alloc(sigLen) })), 0x22) });
@@ -161,7 +170,7 @@ const run = (name, description, params, steps) => {
   const recorded = steps.map((s) => {
     const b = build(s.build);
     let result = 'accept';
-    try { openSignalingBlob(b.blob, { recipientSignalingKeys: staticKeys, replayCache: cache, nowMs: s.nowMs }); } catch (e) { result = String(e.message).split(':')[0]; }
+    try { openSignalingBlob(b.blob, { recipientSignalingKeys: staticKeys, recipientDigest, replayCache: cache, nowMs: s.nowMs }); } catch (e) { result = String(e.message).split(':')[0]; }
     if (result !== s.expected) throw new Error(`${name}: ${s.label} expected ${s.expected}, reference gave ${result}`);
     return { label: s.label, blobHex: hex(b.blob), nowMs: s.nowMs, expected: s.expected };
   });
@@ -206,16 +215,17 @@ run('expiredEntryFreesSpace', 'With room for 1 live entry, a second blob is refu
 }
 
 const doc = {
-  specVersion: '0.7.0',
+  specVersion: '0.7.7',
   section: '4 signaling blobs v2',
   generatedBy: 'bin/generate-v0.7-signaling-vectors.mjs',
-  description: 'Signaling blob v2 (spec 4). Outer PAL-CBOR map { v: 2, sessionId (16 B), timestampMs (u64), mlkemCt (1568 B), ciphertext (>= 16 B), prekeyId? (8 B) }, at most 32768 bytes. The recipient opens mlkemCt || ciphertext as a sealed box v2 (15.4) with aad = ascii("pal3-signal-v2") || sessionId || u64be(timestampMs). The plaintext is the PAL-CBOR map { inner, sigMldsa87 }; inner is the encoded map { senderDsaPk (2592 B), sessionId, signalSeq (u64), timestampMs (u64), payload } and sigMldsa87 is ML-DSA-87 over ascii("pal3-signal-v2") || SHA-384(inner) with context pal3-signal-v2. A receiver checks in this order: size and outer shape (E_PAL3_SIGNAL_INVALID), the +-5 minute window on the outer timestamp (E_PAL3_SIGNAL_EXPIRED), the lookup of an unexpired prekey (E_PAL3_SIGNAL_INVALID), the AEAD open (E_PAL3_SIGNAL_DECRYPT_FAILED), the exact shape of the plaintext and inner map (E_PAL3_SIGNAL_INVALID), the signature (E_PAL3_SIGNAL_AUTH_FAILED), the identity pin (E_PAL3_SIGNAL_SENDER_MISMATCH, compared only for a validly signed blob), inner equals outer sessionId and timestampMs (E_PAL3_SIGNAL_INVALID), then the replay cache.',
+  description: 'Signaling blob v2 (spec 4). Outer PAL-CBOR map { v: 2, sessionId (16 B), timestampMs (u64), mlkemCt (1568 B), ciphertext (>= 16 B), prekeyId? (8 B) }, at most 32768 bytes. The recipient opens mlkemCt || ciphertext as a sealed box v2 (15.4) with aad = ascii("pal3-signal-v2") || sessionId || u64be(timestampMs) || recipientDigest, where recipientDigest is the 48-byte identity digest of the receiving pal. The plaintext is the PAL-CBOR map { inner, sigMldsa87 }; inner is the encoded map { senderDsaPk (2592 B), sessionId, signalSeq (u64), timestampMs (u64), recipientDigest (48 B), payload } and sigMldsa87 is ML-DSA-87 over ascii("pal3-signal-v2") || SHA-384(inner) with context pal3-signal-v2. A receiver checks in this order: size and outer shape (E_PAL3_SIGNAL_INVALID), the +-5 minute window on the outer timestamp (E_PAL3_SIGNAL_EXPIRED), the lookup of an unexpired prekey (E_PAL3_SIGNAL_INVALID), the AEAD open (E_PAL3_SIGNAL_DECRYPT_FAILED), the exact shape of the plaintext and inner map (E_PAL3_SIGNAL_INVALID), the signature (E_PAL3_SIGNAL_AUTH_FAILED), the identity pin (E_PAL3_SIGNAL_SENDER_MISMATCH, compared only for a validly signed blob), inner equals outer sessionId and timestampMs (E_PAL3_SIGNAL_INVALID), the inner recipientDigest equals the own digest of the receiver (E_PAL3_SIGNAL_RECIPIENT_MISMATCH), then the replay cache.',
   windowMs: WINDOW_MS,
   recipientStaticKemSeedHex: hex(staticKemSeed),
   recipientStaticKemPublicKeyHex: hex(staticKem.publicKey),
   prekey: { prekeyIdHex: hex(prekeyId), kemSeedHex: hex(prekeyKemSeed), kemPublicKeyHex: hex(prekeyKem.publicKey), expiresAtMs: PREKEY_EXPIRES },
   senderDsaPublicKeyHex: hex(sender.publicKey),
   senderIdentityDigestHex: hex(senderDigest),
+  recipientIdentityDigestHex: hex(recipientDigest),
   positive,
   rejected,
   replay: scenarios,
