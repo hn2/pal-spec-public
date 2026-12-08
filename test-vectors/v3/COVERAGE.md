@@ -83,6 +83,13 @@ Out of scope for vectors, with the reason. These sections keep their `partial` s
 | 17.3 | Carriers | - | - | none |
 | 17.5 | Server Obligations | - | - | none |
 | 17.6 | Switching Between Peer-to-Peer and Client-Server | - | - | none |
+| 18 | Unreliable Datagrams (`dgram.v1`) | - | - | none |
+| 18.2 | Record | - | - | none |
+| 18.5 | Rate and Authorization | - | - | none |
+| 19.1 | Admins and Sequencer | - | - | none |
+| 19.2 | Members | - | - | none |
+| 19.3 | Commit | - | - | none |
+| 19.4 | Message Keys | - | - | none |
 | A.1 | Deterministic TLV Encoding | pal3-v0.5-vectors.json | tlv | covered |
 | A.4 | C2 PAL-UDP Datagram and Frame Layout | pal3-v0.6-header-protection-vectors.json, pal3-v0.6-primitive-vectors.json, pal3-v0.6-reset-vectors.json | protectedPackets,cookie,statelessResetToken | covered |
 | A.5 | Record Payloads and Signed Objects | pal3-v0.6-core-vectors.json, pal3-v0.6-grant-vectors.json, pal3-v0.6-extension-signing-vectors.json | objects,bundles,rejected | covered |

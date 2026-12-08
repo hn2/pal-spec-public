@@ -1,7 +1,7 @@
 # PAL/3.0 Peer-to-Peer Wire Protocol Specification
 
 > **Copyright © 2026 Palexplorer. All rights reserved.**
-> Canonical Specification: `hn2/pal-spec` · Status: **Draft 0.7.13** (2026-12-07)
+> Canonical Specification: `hn2/pal-spec` · Status: **Draft 0.8.1** (2026-12-08)
 > Permission is granted to read, copy, and cite this unmodified specification for security auditing, regulatory review, and interoperable extension development per the LICENSE. All rights to the Palexplorer runtime engine and trademarks are reserved.
 
 PAL/3.0 is an integrated, zero-TCP peer-to-peer protocol. PAL/3 uses NIST-standard post-quantum algorithms (ML-KEM-1024, ML-DSA-87). It carries peer discovery, mutual identity authentication with identity protection, capability permissions, Merkle-verified file transfer, low-latency media streaming, delta synchronization, encrypted messaging, and network diagnostics over UDP carriers. A small mandatory core is extended by signed, capability-negotiated extensions (§12).
@@ -20,6 +20,14 @@ PAL/3.0 is an integrated, zero-TCP peer-to-peer protocol. PAL/3 uses NIST-standa
   - Authenticated PEX (§8.4).
   - Commit-then-reveal SAS (§10.5).
   - Extension sandbox requirements (§12.3).
+
+**Changes in Draft 0.8.1** (2026-12-08): carrier C3 PAL-TCP is removed and D2 is restored (hn2/pal-spec#180). The owner did not approve the D2 amendment of Draft 0.8.0: PAL/3 stays pure UDP, with no TCP and no HTTP, on every route including the client-server profile. §3.4, the `"c3"` descriptor carrier, the C3 step of route selection (§17.6) and `allowC3` are gone. §17.3 now states that a network that passes no UDP cannot reach a server, by decision. Wire compatible with 0.8.0: yes for every UDP carrier. Stored-state compatible with 0.8.0: yes.
+
+**Changes in Draft 0.8.0** (2026-12-08): four communication types that needed specification work. Wire compatible with 0.7.13: yes (every addition is capability-negotiated or a new descriptor carrier; no byte, label, hash or key-schedule input of an existing message changes). Stored-state compatible with 0.7.13: yes.
+- New §18, unreliable datagrams (`dgram.v1`, hn2/pal-spec#175): channel 4 `pal3/dgram`, record type `0x1F DGRAM` with a 1,024-record replay window instead of strict sequencing, the C2 frame `0x0E DATAGRAM`, and an unordered C1 data channel with no retransmissions, for voice, video, game state and telemetry.
+- New §19, group keys (`groupkey.v1`, hn2/pal-spec#176): admin-signed commits chained by hash, an optional sequencer that orders commits without reading, one sealed box v2 per member device per epoch, per-sender hash-ratchet message keys and device-signed messages, for groups of up to 1,024 member devices.
+- New §3.4, carrier C3 PAL-TCP (hn2/pal-spec#177), with an amendment of D2. Removed again in Draft 0.8.1: the owner had not approved it, and PAL/3 stays pure UDP.
+- §17.3, browser to server without signaling (hn2/pal-spec#178): a `"c1"` endpoint can publish ICE-lite credentials and a SHA-384 DTLS fingerprint, so a browser builds the session description itself and opens pre-negotiated data channels. §17.7 keeps only the question of DNS descriptors.
 
 **Changes in Draft 0.7.13** (2026-12-07): a pin mismatch no longer aborts a dial (hn2/pal-spec#168). Draft 0.7.11 and 0.7.12 made a client abort, and end route selection, on an `ACCEPT` with the wrong identity. An `ACCEPT` is an unauthenticated INITIAL packet, and anyone who can inject one can sign it under their own identity, so that rule let one forged datagram end every attempt, which §3.2 forbids. §17.2 now drops such an `ACCEPT` like one that fails verification and reports `E_PAL3_HANDSHAKE_IDENTITY_MISMATCH` only when the attempt times out having seen nothing else. §17.6 counts that endpoint as failed and moves on, which is safe because every endpoint and route checks the same pin. `@hn2/protocol` already behaves this way. Wire compatible with 0.7.12: yes. Stored-state compatible with 0.7.12: yes.
 
@@ -199,7 +207,7 @@ The key words **MUST**, **MUST NOT**, **REQUIRED**, **SHALL**, **SHALL NOT**, **
 | # | Decision |
 |---|---|
 | D1 | Legacy BitTorrent/WebTorrent protocols (BEP 3, BEP 10, torrents, trackers, PEX, LSD, magnet links) are completely replaced by PAL/3.0. |
-| D2 | **No raw TCP and no HTTP** in the P2P stack (`net`, `tls`, `http`, `http2` are forbidden in core). All peer traffic is UDP-based. |
+| D2 | **No raw TCP and no HTTP** in the P2P stack (`net`, `tls`, `http`, `http2` are forbidden in core). All peer traffic is UDP-based. This holds for the client-server profile too (§17.3). |
 | D3 | **CNSA 2.0 only.** Every PAL/3 operation uses the algorithms of suite `0x0004` (A.6) and nothing else: ML-KEM-1024 (FIPS 203) key establishment, ML-DSA-87 (FIPS 204) authentication, AES-256, SHA-384 and the HMAC, HKDF and PBKDF2 constructions built on SHA-384. Classical public-key algorithms are forbidden in PAL/3, and so are hybrids and silent fallbacks. |
 | D4 | Granular capability permissions and byte-range media streaming are core protocol operations. Authorization is default-deny. |
 | D5 | Core works with zero central servers (LAN multicast + endpoint cache + mutual-peer introducer + serverless WAN mailbox). Servers (TURN, rendezvous, discovery, `@handles`) remain optional extensions. |
@@ -246,11 +254,11 @@ Each layer communicates only with its adjacent layers.
 
 ## 3. Carrier Layer
 
-Both carriers deliver four independent, ordered, reliable byte channels per peer device pair. Channel `0` is `pal3/ctl`, channel `1` is `pal3/media`, and channels `2..3` are `pal3/bulk/0..1`. Records (§6) are carried unchanged on either carrier.
+C1 and C2 deliver four independent, ordered, reliable byte channels per peer device pair. Channel `0` is `pal3/ctl`, channel `1` is `pal3/media`, and channels `2..3` are `pal3/bulk/0..1`. With `dgram.v1` they also carry channel `4`, `pal3/dgram`, which is unordered and unreliable (§18). Records (§6) are carried unchanged on either carrier.
 
 ### 3.1 C1 — WebRTC DataChannels (Required)
 - **Single-port UDP multiplexing:** Implementations SHOULD bind one UDP socket (`enableIceUdpMux`, default port `52474`, falling back to an OS-assigned port) with `enableIceTcp: false`.
-- **Channels:** `pal3/ctl` (ID 0) carries the handshake, control, chat, permission events and diagnostics. `pal3/media` (ID 1) has a small send high-water mark of `clamp(RTT × bandwidth, 256 KiB, 1 MiB)` so seeks are never queued behind bulk data. `pal3/bulk/0..1` (IDs 2–3) use `clamp(RTT × bandwidth, 512 KiB, 4 MiB)`. All are ordered and reliable.
+- **Channels:** `pal3/ctl` (ID 0) carries the handshake, control, chat, permission events and diagnostics. `pal3/media` (ID 1) has a small send high-water mark of `clamp(RTT × bandwidth, 256 KiB, 1 MiB)` so seeks are never queued behind bulk data. `pal3/bulk/0..1` (IDs 2–3) use `clamp(RTT × bandwidth, 512 KiB, 4 MiB)`. All are ordered and reliable. With `dgram.v1`, `pal3/dgram` (ID 4) is unordered with no retransmissions (§18.3).
 - **End-to-end security independent of DTLS:** the browser chooses the DTLS algorithms, which are not CNSA 2.0, and DTLS terminates at relays. DTLS is a carrier only: every record is authenticated and encrypted end-to-end at the Record layer under suite `0x0004`, and PAL/3 never trusts DTLS for authentication.
 
 ### 3.2 C2 — PAL-UDP (Normative)
@@ -294,7 +302,7 @@ type (u8: 0x02, or 0x03 with c2-key-update) || conn_id (u32be) || protected_pn (
 - **Violations** (`E_PAL3_C2_FRAME`): a connection ID frame on a connection that did not negotiate `c2-cid-v2`, retiring a sequence number that was never issued, reusing a sequence number for a different ID, and a peer holding more than 4 unretired IDs of ours.
 - A peer without `c2-cid-v2` never sees a packet type, header or frame defined in this paragraph.
 
-**Frames.** A frame starts with a u8 type. Frame types: `0x01 PADDING`, `0x02 ACK{largest u64, ack_delay_us u32, ranges}`, `0x03 STREAM{channel u8, offset u64, len u16, data}`, `0x04 MAX_DATA{channel u8, max_offset u64}`, `0x05 PING`, `0x06 CLOSE{code u8, reason_len u8, reason utf8}`, `0x07 PATH_CHALLENGE{data 8B}`, `0x08 PATH_RESPONSE{data 8B}`, `0x09 STREAM_RESET{channel u8, final_size u64}`, `0x0A STOP_SENDING{channel u8}`, `0x0B REPAIR` (capability `fec.v1`), `0x0C NEW_CONNECTION_ID{seq u32, cid 8B, reset_token 16B}` and `0x0D RETIRE_CONNECTION_ID{seq u32}` (capability `c2-cid-v2`). A sender MUST NOT send a `CLOSE` reason longer than 128 bytes, and cuts it on a UTF-8 character boundary. Byte-exact layouts are in A.4.
+**Frames.** A frame starts with a u8 type. Frame types: `0x01 PADDING`, `0x02 ACK{largest u64, ack_delay_us u32, ranges}`, `0x03 STREAM{channel u8, offset u64, len u16, data}`, `0x04 MAX_DATA{channel u8, max_offset u64}`, `0x05 PING`, `0x06 CLOSE{code u8, reason_len u8, reason utf8}`, `0x07 PATH_CHALLENGE{data 8B}`, `0x08 PATH_RESPONSE{data 8B}`, `0x09 STREAM_RESET{channel u8, final_size u64}`, `0x0A STOP_SENDING{channel u8}`, `0x0B REPAIR` (capability `fec.v1`), `0x0C NEW_CONNECTION_ID{seq u32, cid 8B, reset_token 16B}` and `0x0D RETIRE_CONNECTION_ID{seq u32}` (capability `c2-cid-v2`), and `0x0E DATAGRAM{len u16, record}` (capability `dgram.v1`, §18.3). A sender MUST NOT send a `CLOSE` reason longer than 128 bytes, and cuts it on a UTF-8 character boundary. Byte-exact layouts are in A.4.
 
 **Reliability and congestion.**
 - Loss detection and probe timeouts follow RFC 9002: a packet threshold of 3, a time threshold of 9/8 × max(SRTT, latest RTT), and PTO = SRTT + max(4·RTTVAR, 1 ms) + max_ack_delay. `max_ack_delay` is 25 ms.
@@ -460,7 +468,7 @@ In every transcript hash, `HELLO` and `ACCEPT` are the TLV payloads of those rec
   2. `th_hs = SHA-384(HELLO || ACCEPT_clear)`, which covers `mlkem_ek_I` and `mlkem_ct`. Then `prk_hs = HKDF-Extract(salt = th_hs, ikm = mlkem_ss)`.
   3. `k_id = HKDF-Expand(prk_hs, "pal3-hs-id-v2", 32)`.
   4. `th = SHA-384(HELLO || ACCEPT)`, then `prk_0 = HKDF-Extract(salt = th, ikm = prk_hs)`.
-  5. For each channel `ch_id` (0–3) and direction `dir` (`"i2r"` or `"r2i"`):
+  5. For each channel `ch_id` (0–3, and 4 when `dgram.v1` is negotiated, §18) and direction `dir` (`"i2r"` or `"r2i"`):
      - `key = HKDF-Expand(prk_e, "pal3-k-v1" || u16be(e) || u8(ch_id) || dir, 32)`
      - `salt = HKDF-Expand(prk_e, "pal3-s-v1" || u16be(e) || u8(ch_id) || dir, 4)`
   6. `exporter_secret_e = HKDF-Expand(prk_e, "pal3-exp-v1" || u16be(e), 32)`.
@@ -594,11 +602,11 @@ On a valid binder for an unexpired, unused ticket, the responder answers with a 
 ```
 - **AAD:** The 20-byte header. **AEAD:** AES-256-GCM.
 - **Nonce:** `salt (4) || u64be(channel_seq)`. Keys and salts are distinct per (epoch, channel, direction), and `channel_seq` never repeats within an epoch, so a nonce never repeats under a key. The rekey limits of §5.3 (at most 64 GiB per epoch) keep each key well within the AES-GCM usage bounds.
-- **Strict monotonicity:** `channel_seq` MUST equal the expected value before any decryption or state change. Any gap or repeat aborts the session. Carriers are reliable and ordered, and C2 drops unauthenticated packets below this layer.
+- **Strict monotonicity:** `channel_seq` MUST equal the expected value before any decryption or state change. Any gap or repeat aborts the session. The one exception is channel 4 (§18.2), which uses a replay window. Carriers are reliable and ordered, and C2 drops unauthenticated packets below this layer.
 - **Bounds:** `MAX_DATA_PAYLOAD = MAX_CONTROL_PAYLOAD = 65,536` bytes and `MAX_HANDSHAKE_WIRE = 32,768` bytes. Lengths are checked before allocation.
 - **Types:**
   - Unencrypted handshake frames: `0x01 HELLO`, `0x02 ACCEPT`, `0x03 COOKIE_REQ`, `0x04 SEALED_HELLO`.
-  - Encrypted records: `0x10 CTRL`, `0x11 REQ`, `0x12 RES`, `0x13 DATA`, `0x14 END`, `0x15 CANCEL`, `0x16 CREDIT`, `0x17 ERROR`, `0x18 PING`, `0x19 PONG`, `0x1A REKEY`, `0x1B PATH_SWITCH`, `0x1C RELAY`, `0x1D CLOSE`.
+  - Encrypted records: `0x10 CTRL`, `0x11 REQ`, `0x12 RES`, `0x13 DATA`, `0x14 END`, `0x15 CANCEL`, `0x16 CREDIT`, `0x17 ERROR`, `0x18 PING`, `0x19 PONG`, `0x1A REKEY`, `0x1B PATH_SWITCH`, `0x1C RELAY`, `0x1D CLOSE`, `0x1E FRAME` (§6.3), `0x1F DGRAM` (§18).
 - **Length rule:** `payload_length` is the plaintext length, and the wire record is exactly `20 + payload_length + 16` bytes.
 - **Metadata:** On C1 the record header is inside DTLS, and on C2 it is inside the packet AEAD (§3.2). Only relays see record headers in the clear, through `RELAY` frames. `pad.v1` (A.6) is advertised by default. When both peers negotiated it, a sender MUST pad every `CTRL` record sent after `READY` by adding a byte string under the map key `pad` so that `payload_length` is a multiple of 256; a receiver ignores `pad`. The reference implementation fills `pad` with random bytes; the record is encrypted, so the content is not significant. Three cases are not padded: the handshake `FINISH` and `READY` records, which are TLV and not maps; a map that already contains a `pad` key, which is sent unchanged; and a map whose encoding is longer than 65,536 − 256 bytes, so that padding never exceeds `MAX_CONTROL_PAYLOAD`. Without `pad.v1` no `CTRL` padding is applied.
 
@@ -1268,7 +1276,7 @@ A client reaches a server from a *server descriptor*: the server's identity and 
 | Field | Type | Rule |
 |---|---|---|
 | `id` | 96 lowercase hexadecimal characters | The server's identity digest (§4.4). Required. |
-| `endpoints` | array of 1 to 8 objects | Each `{ carrier, host, port }`: `carrier` is `"c2"` or `"c1"` (§3), `host` a DNS name, IPv4 or IPv6 address, `port` an integer from 1 to 65535. Required. |
+| `endpoints` | array of 1 to 8 objects | Each `{ carrier, host, port }`: `carrier` is `"c2"` or `"c1"` (§3), `host` a DNS name, IPv4 or IPv6 address, `port` a UDP port from 1 to 65535. A `"c1"` endpoint MAY add `ice` and `fingerprint` (§17.3). Required. |
 
 - **The pin is the trust anchor.** A client MUST obtain `id` from a channel it already trusts: the application build, configuration written by the administrator, a private network profile (§13), a session with that identity that it authenticated before, or a handshake SAS (§5.2) that the user compared with the server operator out of band. A client MUST NOT adopt the identity of the first server that answers (no silent trust on first use), and MUST NOT take `id` from the same unauthenticated source as the endpoints.
 - **Endpoints are not trusted.** The endpoints MAY come from any source, including DNS, because the handshake authenticates the server. A client tries the endpoints in the listed order and MAY race them as in §4.3.
@@ -1279,9 +1287,14 @@ A client reaches a server from a *server descriptor*: the server's identity and 
 
 ### 17.3 Carriers
 
-- **UDP only.** A client and a server use C2 PAL-UDP (§3.2) or C1 WebRTC data channels with UDP candidates only (§3.1). An implementation MUST NOT add a TCP, TLS or HTTP carrier for this profile, and MUST NOT fall back to one when UDP fails: the attempt fails with `E_PAL3_UNREACHABLE` (§14.1).
-- **Ports.** A server MAY listen on any UDP port. A server that serves clients behind restrictive firewalls SHOULD also publish an endpoint on UDP port 443, which networks that allow HTTP/3 commonly pass.
-- **Browsers.** A browser client uses C1 and MUST NOT offer or accept a TCP ICE candidate. Loading the web application itself over HTTPS is outside PAL/3; its session data runs only over C1. How a browser gets the server's session description without a separate signaling exchange is open (§17.7).
+- **UDP only.** A client and a server use C2 PAL-UDP (§3.2) or C1 WebRTC data channels with UDP candidates only (§3.1). An implementation MUST NOT add a TCP, TLS or HTTP carrier for this profile, and MUST NOT fall back to one when UDP fails: the attempt fails with `E_PAL3_UNREACHABLE` (§14.1). A network that passes no UDP cannot reach a server. This is a decision (D2), not an open question.
+- **Ports.** A server MAY listen on any port. A server that serves clients behind restrictive firewalls SHOULD also publish a C2 endpoint on UDP port 443, which networks that allow HTTP/3 commonly pass.
+- **Browsers.** A browser client uses C1 and MUST NOT offer or accept a TCP ICE candidate. Loading the web application itself over HTTPS is outside PAL/3; its session data runs only over C1. A browser reaches a server without a signaling exchange as follows (hn2/pal-spec#178):
+  0. **Addresses.** A client MUST NOT dial a loopback, link-local or private address from a descriptor whose endpoints came from an untrusted source such as DNS, on any carrier, unless the application allows local servers. The check applies to the resolved addresses, again at every re-resolution. A `"c1"` endpoint meant for browsers SHOULD give an IP address as `host`, because the browser places it in the candidate as is and not every browser resolves a DNS name there. A server keeps client addresses as transport state only (§17.5 item 2).
+  1. **Descriptor.** The `"c1"` endpoint carries `ice: { ufrag, pwd }` (`ufrag` 4 to 32 and `pwd` 22 to 256 ICE characters, RFC 8445 §5.3) and `fingerprint`, the text `"sha-384 "` followed by the 48 bytes of SHA-384 over the server's DTLS certificate as uppercase hexadecimal pairs separated by colons (RFC 8122). An endpoint without them needs a signaling exchange that this profile does not define.
+  2. **Server.** The server runs ICE-lite (RFC 8445 §2.5) on that UDP host and port, keeps the DTLS certificate whose fingerprint it published, and is the DTLS server. It checks STUN `MESSAGE-INTEGRITY` with its published `pwd`, learns the browser's `ufrag` from the STUN `USERNAME` (`ufrag_server:ufrag_browser`), and tells browsers apart by source address and port. It accepts any DTLS client certificate.
+  3. **Browser.** The browser creates its offer and sets as remote description an answer that it builds from the endpoint: `a=ice-lite`, `a=ice-ufrag`, `a=ice-pwd`, `a=fingerprint`, `a=setup:passive`, one UDP host `a=candidate` with the endpoint host and port, `a=sctp-port:5000` and `a=max-message-size:262144`, which the server MUST accept, so that a record of `MAX_RECORD_WIRE` bytes fits one message. It opens the PAL/3 channels as data channels with `negotiated: true` and ids 0 to 3, and 4 with `dgram.v1` (§18.3), so no DCEP message and no signaling round trip are needed.
+  4. **Security.** The ICE password and the DTLS certificate are public and authenticate nothing: DTLS is only a carrier (§3.1) and the PAL/3 handshake authenticates the server by its pin (§17.2). Each DTLS handshake costs the server a key exchange before any PAL/3 cookie. A server therefore MUST require the DTLS cookie exchange (HelloVerifyRequest, or the HelloRetryRequest cookie of DTLS 1.3) bound to the source address before it keeps any DTLS state or does any key exchange, MUST count DTLS handshakes per source prefix in the handshake budget of §5.4, and MUST NOT let an unauthenticated ClientHello replace or reset an established association. A STUN Binding request creates no state beyond a 30 s entry per source address. Until its first PAL/3 `ACCEPT` on an association, a server holds at most 64 pending DTLS associations per source prefix and a bounded total (reference default 1,024). It then applies the HELLO-level `COOKIE_REQ` as on any C1 session. A server changes its certificate or ICE password only by publishing a new descriptor.
 
 ### 17.4 Parts That the Profile Does Not Use
 
@@ -1305,7 +1318,7 @@ A server's own operations are capability-negotiated extension operations (§12.2
 - **Identities across modes.** The identity a client presents to a server links that client's sessions on that server. A client SHOULD NOT present its peer-to-peer identity to a server unless the server is meant to know that identity, for example the user's own account server (§17.1).
 - **Automatic route selection.** A connection names its target and a route. The route is `server` (dial the endpoints of a descriptor, §17.2), `peer` (rendezvous and introduction, §4 and §14.2) or `auto`. When the target is an identity digest and the application names no route, the route is `auto`:
   1. If the implementation holds a trusted descriptor (§17.2) whose `id` equals the target, it takes the server route first. Otherwise it takes the peer route only.
-  2. It starts the peer route only after every endpoint of the descriptor failed to complete a handshake (no valid `ACCEPT` before the attempt timed out, `E_PAL3_HANDSHAKE_IDENTITY_MISMATCH`, `E_PAL3_POW_TOO_HARD`, or `E_PAL3_UNREACHABLE`). It does not race the two routes, so a client that reaches its server never sends rendezvous traffic for it.
+  2. On the server route it tries the endpoints in the listed order. It starts the peer route only after every endpoint of the descriptor failed to complete a handshake (no valid `ACCEPT` before the attempt timed out, `E_PAL3_HANDSHAKE_IDENTITY_MISMATCH`, `E_PAL3_POW_TOO_HARD`, or `E_PAL3_UNREACHABLE`). It does not race the two routes, so a client that reaches its server never sends rendezvous traffic for it.
   3. Moving to another endpoint or to the peer route never weakens authentication, because every endpoint and route checks the same pin: an endpoint that answers with the wrong identity can delay the client but cannot make it accept another identity. A failure after a session was authenticated (for example a revoked device, §11.3, or a closed session) is not a reason to change route; it ends the attempt with its error.
   4. When both routes fail, the attempt fails with `E_PAL3_UNREACHABLE`.
 - **What a route never changes.** The pin, `expected_id_R` (§5.2), the suite, the handshake and the records are the same on every route. The client identity that an implementation presents is chosen by the target identity and not by the route, so falling back from the server route to the peer route never shows the other side a different client identity. An implementation MUST keep all of these the same whichever route connects.
@@ -1314,9 +1327,146 @@ A server's own operations are capability-negotiated extension operations (§12.2
 
 ### 17.7 Open Questions (informative)
 
-1. **Networks that block UDP.** Some networks pass no UDP at all, and this profile cannot reach a server from them. A stream carrier that carries the same PAL/3 records over TCP would reach them, but it changes D2 and needs the owner's decision (hn2/pal-spec#164).
-2. **Browser to server without signaling.** A browser needs the server's ICE credentials and DTLS fingerprint before C1 can connect. A server could run ICE-lite with a fixed fingerprint published in the descriptor, so that the browser builds the session description itself and no signaling exchange is needed. The exact rules are not specified yet.
-3. **Publishing descriptors.** A DNS record type for descriptors would let a client find endpoints by name. The pin would still come from a trusted channel (§17.2).
+1. **Publishing descriptors.** A DNS record type for descriptors would let a client find endpoints by name. The pin would still come from a trusted channel (§17.2).
+
+Browsers without signaling are served by §17.3 (Draft 0.8.0). Networks that pass no UDP stay out of scope (§17.3, D2).
+
+---
+
+## 18. Unreliable Datagrams (`dgram.v1`)
+
+This section is normative unless marked informative. It adds a channel whose records the network may lose, reorder or duplicate, for data that is useless when late: voice and video frames, game and sensor state, telemetry. Capability `dgram.v1` (A.6) is optional and not advertised by default. Both peers MUST have advertised it before either sends a `DGRAM` record. There is no vector file for this section yet (hn2/pal-spec#175).
+
+### 18.1 Channel and Keys
+
+- Channel 4, `pal3/dgram`, exists only in a session that negotiated `dgram.v1`. Its key and salt per epoch and direction come from §5.2 step 5 with `ch_id = 4`. Channels 0 to 3 and every label are unchanged.
+- Only `DGRAM` records (type `0x1F`) are sent on channel 4, and a `DGRAM` record is sent only on channel 4. A `DGRAM` record in a session without `dgram.v1` closes the session with `E_PAL3_DGRAM_NOT_NEGOTIATED`. Another record type on channel 4, or a `DGRAM` record on channels 0 to 3, closes it with `E_PAL3_INVALID_RECORD_TYPE`.
+
+### 18.2 Record
+
+- **Layout.** A `DGRAM` record uses the header, AAD, AEAD and nonce of §6.1. `stream_id` is a flow identifier chosen by the application and opaque to the protocol. Every header flag MUST be zero: `FLAG_PLAINTEXT` (§6.2) and `CONT` (§6.3) do not exist on channel 4.
+- **Size.** `payload_length` is at most `MAX_DGRAM_PAYLOAD = 1,100` bytes, so a record is at most 1,136 bytes and fits one C2 datagram of 1,200 bytes with the 13-byte packet header, the 3-byte frame header and the 16-byte packet tag. A sender refuses a larger payload (`E_PAL3_DGRAM_TOO_LARGE`) and never fragments one.
+- **Sender.** `channel_seq` starts at 0 in each epoch and increases by one for every `DGRAM` record. It never repeats within an epoch, so the nonce rule of §6.1 is unchanged.
+- **Receiver.** It checks in this order and drops the record silently at the first check that fails, without changing any state:
+  1. The wire length is `20 + payload_length + 16` and `payload_length` is at most 1,100.
+  2. It holds channel-4 keys for `key_epoch` (§18.4).
+  3. `channel_seq` is greater than the largest accepted in that epoch, or at most 1,024 below it and not yet accepted (a sliding replay window of 1,024).
+  4. The AEAD opens.
+
+  Only after the record opened does the receiver mark `channel_seq` as accepted and move the window. An authenticated record with a header flag set closes the session (`E_PAL3_DGRAM_INVALID`). Otherwise the receiver delivers `(stream_id, payload)` to the application. A receiver closes the session after more than 2^36 `DGRAM` records that fail authentication in one epoch, the integrity limit of §3.2.
+- **Delivery.** There is no order, no retransmission and no deduplication beyond the replay window. The application handles loss.
+
+### 18.3 Carriage
+
+- **C2.** One `DATAGRAM` frame (`0x0E`, A.4) carries exactly one `DGRAM` record, and a packet MAY hold several `DATAGRAM` frames next to other frames. `DATAGRAM` frames are ack-eliciting and count against the congestion window like any other data (§3.2), but they are never retransmitted: a packet declared lost is not repeated for its `DATAGRAM` frames. A sender SHOULD drop a datagram that has waited longer than its deadline (chosen by the application, default 100 ms) instead of sending it late. A `DATAGRAM` frame in a connection without `dgram.v1` is a frame violation (`E_PAL3_C2_FRAME`).
+- **C1.** Both sides open a data channel with label `pal3/dgram`, `negotiated: true`, `id: 4`, `ordered: false` and `maxRetransmits: 0` when `dgram.v1` is negotiated. One message carries one record.
+- **Reliable paths.** On a session carried through relays (§14.10), `DGRAM` records arrive reliably and in order. This is allowed and the receiver rules do not change. An implementation MAY tell the application that datagrams on this session are not lossy.
+- A `DGRAM` record is never a plaintext bulk record (§6.2) and never part of a `FRAME` (§6.3).
+
+### 18.4 Rekey
+
+- `DGRAM` records count toward the soft and hard limits of §5.3 (records on a channel, bytes in a direction).
+- No `REKEY` marker is sent on channel 4. A sender moves channel 4 to epoch `e + 1`, with `channel_seq = 0`, when it sends the `REKEY` markers of its other channels.
+- A receiver installs the channel-4 keys of epoch `e + 1` with the other channels. It keeps the keys and the replay window of epoch `e` for `max(3 × PTO, 2 s)` after that, then erases them. A record of an epoch whose keys it does not hold, either not yet installed or already erased, is dropped, so the first datagrams after a rekey can be lost when the peer has not installed the new epoch yet. The `last_seq` of a `REKEY` marker has no meaning for channel 4.
+
+### 18.5 Rate and Authorization
+
+- `DGRAM` records are not credit-controlled (§7). A receiver drops what it cannot process, and MAY cap the datagrams it processes per session per second.
+- On C2 a sender never exceeds the rate its congestion controller allows. On C1 the browser's SCTP congestion control applies.
+- The protocol does not authorize flows. An application MUST accept datagrams only on a flow it set up through an operation that the permission engine authorized (§9), for example a call or media operation of an extension (§12.2), and MUST drop datagrams on any other flow.
+
+### 18.6 Error Identifiers (informative)
+
+`E_PAL3_DGRAM_NOT_NEGOTIATED`, `E_PAL3_DGRAM_TOO_LARGE` (sender only), `E_PAL3_DGRAM_INVALID`.
+
+### 18.7 Uses (informative)
+
+Voice and video calls peer to peer, a selective forwarding server for group calls in the client-server profile (§17), game state, sensor readings and live telemetry. A codec runs above this channel; the protocol carries opaque payloads.
+
+---
+
+## 19. Group Keys (`groupkey.v1`)
+
+This section is normative unless marked informative. It lets a member send one ciphertext that every member device of a group can open, whatever carries it: sessions to each member, a server hub (§17) that forwards messages it cannot read, or mailboxes (§14.6). Capability `groupkey.v1` (A.6) is optional, not advertised by default, and gates the operations of §19.6. There is no vector file for this section yet (hn2/pal-spec#176).
+
+Published group key protocols built on Diffie-Hellman, such as TreeKEM in MLS (RFC 9420), are not CNSA 2.0 (D3). This section uses only ML-KEM-1024 sealed boxes (§15.4), ML-DSA-87 device signatures (§11.4 item 8), HKDF-SHA-384 and AES-256-GCM.
+
+### 19.1 Admins and Sequencer
+
+- A group is named by its group identifier (§14.5). The signed creation record of a group that uses this section carries two more fields: `admins`, a sorted list of 1 to 16 admin devices, each `identity digest (48) || device_id (16)`, and optionally `sequencer`, the identity digest (§4.4) of a server that orders commits. A creation record without `admins` has as its only admin the device that signed the record, and no sequencer.
+- Admins are devices, not identities, so two devices of one identity cannot each sign a commit for the same epoch unless both are listed. A creation record SHOULD name at least 2 admin devices, together with a sequencer. A group whose admin devices are all revoked or lost can issue no further commit and is dead; the application creates a new group.
+- **Without a sequencer**, `admins` MUST hold exactly one device, so every epoch has exactly one commit.
+- **With a sequencer**, a commit is valid only with the sequencer's signature for its epoch (§19.3), and the sequencer signs at most one commit per epoch. The sequencer needs no group key: it is not a member unless the admins add it, so a server hub orders and forwards without reading.
+- **Changes.** A commit MAY change `admins` and `sequencer`. Commit `e + 1` is always validated against the `admins` and `sequencer` of commit `e` (or of the creation record for epoch 0), so a removed admin or sequencer cannot sign the commit that follows the one that removed it. A commit that changes or removes `sequencer` does not need `sequencerSig`; it needs the signatures of more than half of the admins of commit `e`, so that a sequencer cannot veto its own removal.
+
+### 19.2 Members
+
+- A member is a device: `member = identity digest (48) || device_id (16)`, 64 bytes, the form of a device grant subject (§7.1). Every member is listed in a valid device list of its identity (§11.4 item 5). An identity without a valid device list cannot be a member.
+- An admin takes device encryption keys only from a device list it verified (§11.4 items 5 to 7), leaves out revoked devices (§11.3) and devices whose certificate has expired, and MUST NOT take a key from anywhere else. An admin MUST NOT issue a commit with a device list that is stale (§11.4 item 5).
+- An epoch has at most `MAX_GROUP_MEMBERS = 1,024` members (`E_PAL3_GROUP_TOO_LARGE`).
+
+### 19.3 Commit
+
+- **Body.** PAL-CBOR map `{ v: 1, groupId (48 B), epoch (u64), prevCommit (48 B), admins, sequencer (optional), members, wrapsRoot (48 B), issuedAtMs }`. `members` is the sorted, unique list of 64-byte members. The wraps travel next to the body as a list in the order of `members`. `wrapsRoot` is the root of a binary SHA-384 Merkle tree over the wraps in that order: a leaf is `SHA-384(0x00 || wrap)`, a node is `SHA-384(0x01 || left || right)`, a node without a right child is its left child, and one wrap is its own leaf. A single wrap travels with its inclusion path (the sibling hashes from the leaf up), so a member can check its own wrap without the others. The side of each sibling, and the length of the path, follow from the member's index in `members` and the member count; a path of any other length is `E_PAL3_GROUP_COMMIT_INVALID`.
+- **Epoch secret.** Each commit carries a fresh random 32-byte `epoch_secret`, never derived from an earlier one. The wrap of member `m` is `sealedBox(ek_m, epoch_secret, aad)` (§15.4) with `aad = "pal3-grp-wrap-v1" || groupId || u64be(epoch) || prevCommit || m`, 1,616 bytes, where `ek_m` is the device encryption key of `m`.
+- **Signatures.** The admin signature is a `device_signed` object (§11.4 item 8) with context `pal3-grp-commit-v1` over the PAL-CBOR body, by an admin device of commit `e`. A commit that changes `sequencer` carries such a signature from more than half of those admins (`adminSigs`). `commitHash = SHA-384("pal3-grp-commit-v1" || encoded body)`. With a sequencer, the commit travels with `sequencerSig`, a `device_signed` object with context `pal3-grp-seq-v1` over `groupId || u64be(epoch) || commitHash`, by a device of the sequencer identity of commit `e`.
+- **Chain.** Epoch 0 is the first commit. It has no previous epoch, and its `prevCommit` is SHA-384 of the signed creation record. Every later `prevCommit` is the `commitHash` of the commit of the epoch before. The chain order is the only freshness: `issuedAtMs` is informative except for the bound in item 5 below.
+- **Size.** A body with its wraps is at most 2 MiB, which holds 1,024 members.
+- **Receiver.** It checks in this order and refuses the commit at the first failure:
+  1. The group is known, `v = 1`, the sizes hold, `members` is sorted and unique, `admins` is sorted and unique with 1 to 16 entries and exactly 1 when the commit names no sequencer, and either all wraps are present, one per member, and their tree root is `wrapsRoot`, or the receiver's own wrap is present with an inclusion path that leads to `wrapsRoot` (`E_PAL3_GROUP_COMMIT_INVALID`). A receiver MUST check the wrap against `wrapsRoot` before it decapsulates it: a sealed box does not authenticate its sender, so an unchecked wrap could carry an epoch secret chosen by a hub.
+  2. `epoch` is the current epoch plus one (or 0 for a receiver that holds only the creation record) and `prevCommit` is the `commitHash` of the current commit (`E_PAL3_GROUP_EPOCH`). A receiver ignores a commit for an epoch it already has.
+  3. The admin signatures verify and their devices are admins of commit `e`, and, when required, `sequencerSig` verifies, its issuer is the sequencer of commit `e` and it names this epoch and `commitHash` (the device signature errors of §11.4 item 8, or `E_PAL3_GROUP_COMMIT_INVALID` for a wrong issuer).
+  4. Every member is in a device list the receiver holds or obtains for that identity, with the same encryption key; a member the receiver cannot match is reported to the application but does not block the commit.
+  5. `issuedAtMs` is at most 5 minutes ahead of the receiver's clock (`E_PAL3_GROUP_COMMIT_INVALID`).
+  6. Its own member entry is present and its wrap opens with that `aad`. A receiver that is not listed has been removed: it erases its sender chains and epoch secrets and tells the application (`E_PAL3_GROUP_REMOVED`). A listed wrap that does not open is `E_PAL3_GROUP_COMMIT_INVALID`.
+- **Pending commits.** A receiver holds commits that arrive ahead of a missing one, at most 4 MiB per sending session and 16 MiB in total, until the missing one arrives. The cap and the eviction of the oldest apply per sending session, so one session never evicts the commits of another; a session over the total is refused (`E_BUSY`).
+- **Sequencer replacement.** A commit that changes `sequencer` (signed by more than half of the admins, §19.1) supersedes a commit for the same epoch that carries only one admin signature and a `sequencerSig`. A receiver that holds the latter and then receives a valid sequencer-change commit for that epoch replaces it, discards the epoch secret and chains of the replaced commit, and reports `E_PAL3_GROUP_REPLACED`; this is not equivocation. A commit that replaces another is itself never replaced. A replacement is accepted only while the receiver's current epoch is the replaced epoch; once the receiver accepted a later commit, a replacement for an earlier epoch is equivocation (`E_PAL3_GROUP_EQUIVOCATION`). Two sequencer-change commits for one epoch with different `commitHash` are equivocation.
+- **Equivocation.** Equivocation is two valid commits (items 1 to 3) for one epoch with different `commitHash`, other than a sequencer replacement. A member keeps the commit it accepted first, MUST report both to the application (`E_PAL3_GROUP_EQUIVOCATION`) and accepts no further commit for the group until the application decides. A message that names another `commitHash` for an epoch (§19.5) is not proof of equivocation and freezes nothing.
+- **New members.** A member added in epoch `e` receives the creation record, every commit body from epoch 0 to `e` without their wraps, the signatures of those commits, and its own wrap of epoch `e`. It checks the chain from the creation record with items 1 to 3 (item 1 without the wraps of the earlier commits) and opens its wrap. It cannot open earlier epochs.
+
+### 19.4 Message Keys
+
+For epoch `e` with `epoch_secret` `es` and a sending member `s` (the 64-byte member of the device that sends):
+
+- `chain_0 = HKDF-Expand(HKDF-Extract(salt = groupId, ikm = es), "pal3-grp-sender-v1" || u64be(e) || s, 32)`.
+- For message number `n` (u32): `key_n || nonce_n = HKDF-Expand(chain_n, "pal3-grp-msg-v1", 44)` (32-byte key, 12-byte nonce) and `chain_{n+1} = HKDF-Expand(chain_n, "pal3-grp-chain-v1", 32)`.
+- A sender erases `chain_n` once it derived `key_n` and `chain_{n+1}`, and uses each `n` once. It MUST store the next `n` durably before it sends message `n`. A device whose group state was restored from a backup or snapshot, or that cannot prove its stored `n` is current, MUST NOT send in that epoch and proposes an update (§19.6). Only the device named by `s` sends with that chain. A sender that reaches `n = 2^32 − 1` stops sending in that epoch and proposes an update.
+
+### 19.5 Message
+
+- **Form.** `group_msg` is the PAL-CBOR map `{ v: 1, groupId, epoch, commit (48 B), sender (64 B), n, ct }`. `commit` is the `commitHash` of epoch `epoch` as the sender holds it. `ct` is AES-256-GCM of the plaintext (at most 64 KiB) under `key_n` and `nonce_n`, with the additional data `SHA-384("pal3-grp-msg-v1" || groupId || u64be(epoch) || commit || sender || u32be(n))`. The sender device signs the encoded map as a `device_signed` object (§11.4 item 8) with context `pal3-grp-msg-v1`. The shared key alone would let any member forge any other member's messages; the device signature binds each message to its sending device.
+- **Receiver.** It checks in this order, cheapest first, and drops the message at the first failure:
+  1. It holds the epoch (`E_PAL3_GROUP_EPOCH`): the current one, or an older epoch only within 5 minutes after it accepted the commit that ended that epoch. Afterwards it erases the older epoch secrets and chains.
+  2. `sender` is a member of `epoch` and is not removed by a commit the receiver holds (`E_PAL3_GROUP_NOT_MEMBER`). A message from a member removed by a later commit is dropped even inside the 5-minute window.
+  3. `commit` equals the `commitHash` the receiver holds for `epoch`. Another value is dropped and reported for that sender (`E_PAL3_GROUP_COMMIT_MISMATCH`). The receiver MAY then ask that sender for its chain with `group.commit.get`; only a valid conflicting commit is equivocation (§19.3).
+  4. `n` is at most 1,000 above the next expected number of `sender` in that epoch, and the per-sender rate limit of the application is not exceeded. A repeat of a received `n` with the same `ct` is answered `duplicate` and dropped; for this a receiver keeps `n` and SHA-384 of `ct` for the last 1,000 accepted messages of each sender.
+  5. The device signature verifies and its device is `sender` (§11.4 item 8 errors, `E_PAL3_GROUP_SENDER_MISMATCH`).
+  6. A second, different `ct` for a received (`sender`, `epoch`, `n`) is reported as `E_PAL3_GROUP_EQUIVOCATION` for that sender.
+  7. `ct` opens (`E_PAL3_GROUP_AUTH_FAILED`). The receiver erases `key_n`.
+
+  The receiver keeps at most 1,000 skipped message keys per sender, evicting the oldest, and erases each when it is used or its epoch is erased. In the worst case (1,024 senders) that is about 1 million keys of 44 bytes and as many digests, which an implementation MAY lower with a smaller per-sender limit.
+
+### 19.6 Operations
+
+These are extension operations (§12.2) under capability `groupkey.v1`. Bodies are PAL-CBOR maps. A commit or a message larger than one record is carried as stream data (§7).
+
+| Operation | Request | Response | Rules |
+|---|---|---|---|
+| `group.commit.push` | `body`, `wraps`, `adminSigs`, optional `sequencerSig` | `accepted`, `epoch` | The caller is a member, an admin or the sequencer of the group (`E_PAL3_ACCESS_DENIED` otherwise), at most one push per 10 s per caller (`E_BUSY`). The receiver runs §19.3. A sequencer accepts from admins only and signs at most one commit per epoch. |
+| `group.commit.get` | `groupId`, `fromEpoch` (u64), `wraps` (boolean) | `commits` (from `fromEpoch` on, at most 4 MiB, each with its signatures, with the caller's own wrap only when `wraps` is true) | Members, admins and the sequencer only. A hub serves the commits that offline and new members missed. |
+| `group.propose` | `groupId`, `action` (`add`, `remove` or `update`), `members` (1 to 64 members for `add` and `remove`, empty for `update`) | `requestId` (16 B), `status = "pending"` | Sent to an admin by a member. A proposal never changes the group; only a commit does. An admin answers a repeat with the same `requestId`, and queues at most 8 proposals per identity. |
+| `group.msg` | `msg` (the signed `group_msg`, at most 80 KiB) | `accepted`, `duplicate` | Members, or a hub that forwards it. A hub that is not a member applies a per-device rate limit, checks items 1 to 5 of §19.5 without opening `ct`, and forwards the message unopened. |
+
+- An admin SHOULD commit an update (a new `epoch_secret`, same members) at least every 7 days, after each `update` proposal it accepts, and after every revocation of a member device (§11.3), which it commits as a removal.
+
+### 19.7 Security Considerations (informative)
+
+- **Removal.** A removed device receives no wrap for the next epoch and its messages are dropped once a receiver holds the removing commit, so it cannot read or send after that commit. It keeps what it already decrypted. A hub that withholds the removing commit from members delays the removal; members that compare chains (`group.commit.get`, the `commit` field of messages) detect it.
+- **Forward secrecy.** Wraps are sealed to long-lived device encryption keys and commits are stored, so a later theft of a device encryption key opens every epoch secret wrapped to that device since it joined. Erased chain keys protect only against a later theft of the chain state without the device key. Wrapping to signed prekeys whose secret keys are erased on use would give forward secrecy and is future work.
+- **Post-compromise security.** An update commit with a fresh `epoch_secret` locks out an attacker who copied a device's chain state and is no longer present, but not one who holds the device encryption key. A compromised device that stays a member keeps reading; removing it is the only remedy.
+- **Admins and sequencer.** In a group with one admin device, that admin alone is a majority, so it can replace the sequencer and supersede a commit of the current epoch; the sole admin is trusted by design. A compromised admin can add devices, so an application SHOULD show every membership change to its users. A sequencer can delay or withhold commits and messages, and sees members, message sizes and times, but it can neither read nor forge messages, and it cannot equivocate without detection.
+- **Non-repudiation.** Device signatures make every message attributable to its sending device, also to third parties.
+- **Cost.** A commit costs one ML-KEM-1024 encapsulation and 1,680 bytes (member and wrap) per member device, about 1.7 MB for 1,024 members. A tree-based scheme with logarithmic cost is future work.
 
 ---
 
@@ -1496,6 +1646,7 @@ Structured payloads (record bodies on `REQ`, `RES`, `ERROR`, `CANCEL`, `CREDIT`,
    | `0x0B` | `REPAIR` | `base_pn (u64be) \| count (u8, 1-8) \| reserved (u8, 0) \| parity_len (u16be) \| count × (pn_delta (u8) \| plaintext_len (u16be)) \| parity (parity_len bytes)` |
 | `0x0C` | `NEW_CONNECTION_ID` | `seq (u32be) \| cid (8B) \| reset_token (16B)` (ack-eliciting; capability `c2-cid-v2`) |
 | `0x0D` | `RETIRE_CONNECTION_ID` | `seq (u32be)` (ack-eliciting; capability `c2-cid-v2`) |
+| `0x0E` | `DATAGRAM` | `len (u16be) \| record (len bytes, one `DGRAM` record, §18)` (ack-eliciting, never retransmitted; capability `dgram.v1`) |
 
    - `REPAIR` (capability `fec.v1`, A.6): after every 8 packets that carry `STREAM` frames, the sender sends one packet holding a `REPAIR` frame. `parity` is the byte-wise XOR of the 8 packets' plaintext frame bytes, each zero-extended to `parity_len`, and the `pn_delta` list names those packets (`base_pn + pn_delta`). A sender that uses `fec.v1` limits the plaintext of data packets so the `REPAIR` packet fits in the datagram. When exactly one named packet is missing and the other seven were received, the receiver XORs them out of `parity`, truncates to the stated length, processes the frames as if the packet had arrived and acknowledges its packet number. A `REPAIR` packet is not ack-eliciting and is never retransmitted. A receiver without `fec.v1` negotiated parses and ignores `REPAIR`. ECN is not part of this version: the reference platform exposes neither the ECN bits on send nor on receive, so no ECN behavior is specified or negotiated.
 
@@ -1543,6 +1694,6 @@ Structured payloads (record bodies on `REQ`, `RES`, `ERROR`, `CANCEL`, `CREDIT`,
   | Password KDF | PBKDF2-HMAC-SHA-384 | at least 600,000 iterations, salt of at least 16 B |
 
   `0x0004` is the only suite. Every algorithm it names is a CNSA 2.0 algorithm, and no classical public-key algorithm, hybrid, hash other than SHA-384, HashML-DSA or SLH-DSA may be used in PAL/3 (D3). A new suite MUST name only CNSA 2.0 algorithms, MUST define the carriage of its key shares, and is a MAJOR change (§12.5 item 1). A registry implementation checks a proposed entry in this order: an id from `0x0001` to `0xFFFF` (`E_PAL3_SUITE_INVALID`), then algorithms that are exactly ML-KEM-1024, ML-DSA-87, AES-256-GCM and SHA-384 (`E_PAL3_SUITE_REJECTED`, which is what an entry for the withdrawn `0x0001` gets), then an id that is not already assigned (`E_PAL3_SUITE_INVALID`). Vectors: `pal3-v0.6-registry-vectors.json`.
-- **Capability tokens:** sorted, unique, comma-separated UTF-8 tokens in FINISH `0x0005` and in the encrypted identity `0x0002`. The initiator knows both lists after ACCEPT and the responder after FINISH; nothing sent before FINISH depends on the initiator's list. The session uses the intersection. Core tokens: `core.v1`, `stream.v1`, `grants.v1`; `seal.v1` is sealing to an identity and its devices (§11.4); `diag.v1` is the diagnostics extension (§11.0); `swarm.v1` is swarm offloading (§8.5); `pad.v1` is `CTRL` record padding (§6.1); `frame.v1` is application frames (§6.3, optional, not advertised by default); `fec.v1` is XOR forward error correction on C2 (A.4); `onion/4` is multi-hop relay cells (§15); `relay-seal.v1` is sealed relay reservations (§14.10); `relay-multihop.v1` is optional multi-hop carried sessions (§14.10). `c2-key-update` rotates the C2 packet keys with every record-layer rekey (§3.2, §5.3) and is advertised by default. `c2-cid-v2` issues and rotates 8-byte connection IDs on C2 (§3.2, A.4) and is advertised by default. Optional: `c2-bulk-plaintext-record` allows plaintext `DATA` records on `pal3/bulk/0..1` over direct paths; it takes effect only together with `c2-key-update` on carrier C2 (§6.2).
+- **Capability tokens:** sorted, unique, comma-separated UTF-8 tokens in FINISH `0x0005` and in the encrypted identity `0x0002`. The initiator knows both lists after ACCEPT and the responder after FINISH; nothing sent before FINISH depends on the initiator's list. The session uses the intersection. Core tokens: `core.v1`, `stream.v1`, `grants.v1`; `seal.v1` is sealing to an identity and its devices (§11.4); `diag.v1` is the diagnostics extension (§11.0); `swarm.v1` is swarm offloading (§8.5); `pad.v1` is `CTRL` record padding (§6.1); `frame.v1` is application frames (§6.3, optional, not advertised by default); `fec.v1` is XOR forward error correction on C2 (A.4); `onion/4` is multi-hop relay cells (§15); `relay-seal.v1` is sealed relay reservations (§14.10); `relay-multihop.v1` is optional multi-hop carried sessions (§14.10); `dgram.v1` is unreliable datagrams on channel 4 (§18, optional, not advertised by default); `groupkey.v1` is group keys (§19, optional, not advertised by default). `c2-key-update` rotates the C2 packet keys with every record-layer rekey (§3.2, §5.3) and is advertised by default. `c2-cid-v2` issues and rotates 8-byte connection IDs on C2 (§3.2, A.4) and is advertised by default. Optional: `c2-bulk-plaintext-record` allows plaintext `DATA` records on `pal3/bulk/0..1` over direct paths; it takes effect only together with `c2-key-update` on carrier C2 (§6.2).
 - **Swarm error codes** (`ERROR.code`): `E_BUSY` (text form `E_BUSY: retry after <n> ms`), `E_SWARM_PROOF_REQUIRED`, `E_SWARM_PROOF_INVALID`, `E_SWARM_NOT_REDISTRIBUTABLE`, `E_SWARM_NOT_NEGOTIATED`.
-- **This draft:** PAL/3 Draft 0.7.13. Drafts 0.7.11 to 0.7.13 add only the client-server profile and its route selection (§17) to Draft 0.7.10, and have no implementation yet. `@hn2/protocol` 11.4.0 (hn2/pal-core, `packages/protocol`, crypto in `@hn2/protocol/crypto`) implements Draft 0.7.7; hn2/pal-core main implements Draft 0.7.10 (hn2/pal-core#717, unreleased, to ship as `@hn2/protocol` 12.0.0). Conformance vectors: `test-vectors/v3/pal3-v0.5-vectors.json`, `test-vectors/v3/pal3-v0.6-beacon-vectors.json`, `test-vectors/v3/pal3-v0.6-chunk-outboard-vectors.json`, `test-vectors/v3/pal3-v0.6-core-operations.json`, `test-vectors/v3/pal3-v0.6-core-vectors.json`, `test-vectors/v3/pal3-v0.6-device-revocation-vectors.json`, `test-vectors/v3/pal3-v0.6-enrollment-binding-vectors.json`, `test-vectors/v3/pal3-v0.6-extension-signing-vectors.json`, `test-vectors/v3/pal3-v0.6-grant-vectors.json`, `test-vectors/v3/pal3-v0.6-hardening-vectors.json`, `test-vectors/v3/pal3-v0.6-header-protection-vectors.json`, `test-vectors/v3/pal3-v0.6-identifier-vectors.json`, `test-vectors/v3/pal3-v0.6-local-policy-vectors.json`, `test-vectors/v3/pal3-v0.6-multi-seal-vectors.json`, `test-vectors/v3/pal3-v0.6-nat-traversal-vectors.json`, `test-vectors/v3/pal3-v0.6-pair-rendezvous-vectors.json`, `test-vectors/v3/pal3-v0.6-pex-vectors.json`, `test-vectors/v3/pal3-v0.6-plaintext-record-vectors.json`, `test-vectors/v3/pal3-v0.6-prekey-vectors.json`, `test-vectors/v3/pal3-v0.6-primitive-vectors.json`, `test-vectors/v3/pal3-v0.6-private-network-accept-vectors.json`, `test-vectors/v3/pal3-v0.6-private-network-vectors.json`, `test-vectors/v3/pal3-v0.6-private-share-vectors.json`, `test-vectors/v3/pal3-v0.6-registry-vectors.json`, `test-vectors/v3/pal3-v0.6-rekey-vectors.json`, `test-vectors/v3/pal3-v0.6-reset-vectors.json`, `test-vectors/v3/pal3-v0.6-sas-vectors.json`, `test-vectors/v3/pal3-v0.6-sealed-hello-vectors.json`, `test-vectors/v3/pal3-v0.6-sealed-relay-vectors.json`, `test-vectors/v3/pal3-v0.6-swarm-vectors.json`, `test-vectors/v3/pal3-v0.6-transport-policy-vectors.json`, `test-vectors/v3/pal3-v0.6-transport-vectors.json`, `test-vectors/v3/pal3-v0.7-envelope-vectors.json`, `test-vectors/v3/pal3-v0.7-onion4-vectors.json`. The `*-generate.mjs` files in that directory and `bin/generate-*-vectors.mjs` regenerate the vector files from `@hn2/protocol/crypto` (`--pal-core <checkout>`).
+- **This draft:** PAL/3 Draft 0.8.1. Drafts 0.7.11 to 0.8.1 add the client-server profile and its route selection (§17), unreliable datagrams (§18) and group keys (§19) to Draft 0.7.10, and have no implementation yet. `@hn2/protocol` 11.4.0 (hn2/pal-core, `packages/protocol`, crypto in `@hn2/protocol/crypto`) implements Draft 0.7.7; hn2/pal-core main implements Draft 0.7.10 (hn2/pal-core#717, unreleased, to ship as `@hn2/protocol` 12.0.0). Conformance vectors: `test-vectors/v3/pal3-v0.5-vectors.json`, `test-vectors/v3/pal3-v0.6-beacon-vectors.json`, `test-vectors/v3/pal3-v0.6-chunk-outboard-vectors.json`, `test-vectors/v3/pal3-v0.6-core-operations.json`, `test-vectors/v3/pal3-v0.6-core-vectors.json`, `test-vectors/v3/pal3-v0.6-device-revocation-vectors.json`, `test-vectors/v3/pal3-v0.6-enrollment-binding-vectors.json`, `test-vectors/v3/pal3-v0.6-extension-signing-vectors.json`, `test-vectors/v3/pal3-v0.6-grant-vectors.json`, `test-vectors/v3/pal3-v0.6-hardening-vectors.json`, `test-vectors/v3/pal3-v0.6-header-protection-vectors.json`, `test-vectors/v3/pal3-v0.6-identifier-vectors.json`, `test-vectors/v3/pal3-v0.6-local-policy-vectors.json`, `test-vectors/v3/pal3-v0.6-multi-seal-vectors.json`, `test-vectors/v3/pal3-v0.6-nat-traversal-vectors.json`, `test-vectors/v3/pal3-v0.6-pair-rendezvous-vectors.json`, `test-vectors/v3/pal3-v0.6-pex-vectors.json`, `test-vectors/v3/pal3-v0.6-plaintext-record-vectors.json`, `test-vectors/v3/pal3-v0.6-prekey-vectors.json`, `test-vectors/v3/pal3-v0.6-primitive-vectors.json`, `test-vectors/v3/pal3-v0.6-private-network-accept-vectors.json`, `test-vectors/v3/pal3-v0.6-private-network-vectors.json`, `test-vectors/v3/pal3-v0.6-private-share-vectors.json`, `test-vectors/v3/pal3-v0.6-registry-vectors.json`, `test-vectors/v3/pal3-v0.6-rekey-vectors.json`, `test-vectors/v3/pal3-v0.6-reset-vectors.json`, `test-vectors/v3/pal3-v0.6-sas-vectors.json`, `test-vectors/v3/pal3-v0.6-sealed-hello-vectors.json`, `test-vectors/v3/pal3-v0.6-sealed-relay-vectors.json`, `test-vectors/v3/pal3-v0.6-swarm-vectors.json`, `test-vectors/v3/pal3-v0.6-transport-policy-vectors.json`, `test-vectors/v3/pal3-v0.6-transport-vectors.json`, `test-vectors/v3/pal3-v0.7-envelope-vectors.json`, `test-vectors/v3/pal3-v0.7-onion4-vectors.json`. The `*-generate.mjs` files in that directory and `bin/generate-*-vectors.mjs` regenerate the vector files from `@hn2/protocol/crypto` (`--pal-core <checkout>`).
