@@ -1,0 +1,172 @@
+theory PAL3_Resumption
+begin
+
+builtins: hashing
+
+functions: kpk/1, kenc/2, kdec/2, hkdfext/2, hkdfexp/2, aeenc/4, aedec/4, hmac/2
+
+equations:
+  kdec(kenc(ss, kpk(dk)), dk) = ss,
+  aedec(k, n, aeenc(k, n, m, ad), ad) = m
+
+#ifdef EXEC
+restriction NoLeaks:
+  "not (Ex x #r. RevealState(x) @ r) & not (Ex x #r. RevealTicketKey(x) @ r)
+   & not (Ex x #r. RevealEphI2(x) @ r) & not (Ex x #r. RevealEphR2(x) @ r)"
+#endif
+
+/*
+  Tamarin cross-check of pal3-resumption.pv (hn2/pal-spec#159, ProVerif model in #157): PSK
+  resumption of spec 5.5. Composition assumption, as in the ProVerif model: the original full
+  session is abstracted to its result, because a Tamarin model with the FULL handshake underneath
+  (all five lemmas, 4 GB heap, 16-22 min) did not terminate. The ticket R sealed under its ticket key
+    ticket = nonce || AEAD(ticket_key_R, nonce, ad = "pal3-ticket-v1", (resumption_secret, I, n)),
+  and the resumption secret are the result. pal3-ephemeral.spthy proves the original session's
+  secrets stay secret unless its long-term keys, ephemeral secrets or state leaked; that whole
+  case is RevealState here. The initiator presents the ticket once: HELLO2 = (hello, ticket,
+  binder = HMAC(HKDF-Expand(rs, "pal3-binder-v1"), SHA-384(HELLO2 without binder))); the resumed
+  ACCEPT has a fresh ML-KEM ciphertext and confirm = HMAC(k_id, th_hs) under k_id; prk_hs =
+  HKDF-Extract(th_hs, ss || rs); FINISH carries finished = HMAC(HKDF-Expand(prk_hs,
+  "pal3-res-fin-v1"), th). No signatures. The responder's used-ticket cache and the ticket lifetime
+  are not modelled. Reveals: RevealTicketKey(R), RevealState(n) (the original session's secrets),
+  RevealEphI2/RevealEphR2 (the resumed session's ML-KEM secrets, named by its initiator nonce).
+*/
+
+
+
+rule TicketKey:
+  [ Fr(~tk) ] --[ TicketKeyFor($R) ]-> [ !TicketKey($R, ~tk) ]
+
+restriction OneTicketKey:
+  "All R #i #j. TicketKeyFor(R) @ i & TicketKeyFor(R) @ j ==> #i = #j"
+
+rule Reveal_TicketKey:
+  [ !TicketKey(R, tk) ] --[ RevealTicketKey(R) ]-> [ Out(tk) ]
+
+/* The original full session is abstracted (composition assumption, as in pal3-resumption.pv: a
+   Tamarin model with the full handshake underneath ran out of memory). Its result for an honest
+   initiator I that pinned responder R is a fresh resumption secret known to both and a ticket R
+   sealed under its ticket key and delivered to I inside the encrypted session. pal3-ephemeral.spthy
+   proves that the original session's secrets stay secret unless its long-term keys, ephemeral
+   secrets or state leaked; that whole case is RevealState here. */
+rule Original_Session:
+  let ticket = <~nT, aeenc(tk, ~nT, <~rs, $I, ~n>, 'pal3-ticket-v1')>
+  in
+  [ Fr(~n), Fr(~rs), Fr(~nT), !TicketKey($R, tk) ]
+  --[ Original($I, $R, ~n) ]->
+  [ Ticket_I($I, $R, ~n, ~rs, ticket), !OrigState(~n, ~rs) ]
+
+rule Reveal_State:
+  [ !OrigState(n, rs) ] --[ RevealState(n) ]-> [ Out(rs) ]
+
+rule I_5_Hello2:
+  let helloNB = <'hello', 'suites-0004', ~nI2, kpk(~dkI2), ticket>
+      hello2  = <helloNB, hmac(hkdfexp(rs, 'pal3-binder-v1'), h(helloNB))>
+  in
+  [ Ticket_I($I, $R, n, rs, ticket), Fr(~nI2), Fr(~dkI2) ]
+  --[ Hello2_I($I, $R, n) ]->
+  [ St_RI_1($I, $R, n, rs, ~nI2, ~dkI2, hello2), !EphI2(~nI2, ~dkI2), Out(hello2) ]
+
+rule R_4_Accept2:
+  let helloNB  = <'hello', 'suites-0004', nI2, ekI2, <nT, aeenc(tk, nT, <rs, $I, n>, 'pal3-ticket-v1')>>
+      hello2   = <helloNB, hmac(hkdfexp(rs, 'pal3-binder-v1'), h(helloNB))>
+      ct2      = kenc(~ss2, ekI2)
+      accClear = <'accept', 'v3', 's0004', ~nR2, ct2, 'psk1'>
+      thHs     = h(<hello2, accClear>)
+      prkHs    = hkdfext(thHs, <~ss2, rs>)
+      kId      = hkdfexp(prkHs, 'pal3-hs-id-v2')
+      accept2  = <accClear, aeenc(kId, 'zero12', <'rev-R', hmac(kId, thHs)>, thHs)>
+      th2      = h(<hello2, accept2>)
+      prk02    = hkdfext(th2, prkHs)
+      kI2R2    = hkdfexp(prk02, <'pal3-k-v1', 'e0', 'ch0', 'i2r'>)
+      kR2I2    = hkdfexp(prk02, <'pal3-k-v1', 'e0', 'ch0', 'r2i'>)
+      finKey   = hkdfexp(prkHs, 'pal3-res-fin-v1')
+  in
+  [ In(hello2), !TicketKey($R, tk), Fr(~ss2), Fr(~nR2) ]
+  --[ ResRunning_R($R, <th2, kI2R2, kR2I2>) ]->
+  [ St_RR_1($R, $I, n, nI2, th2, kI2R2, kR2I2, finKey), !EphR2(nI2, ~ss2), Out(accept2) ]
+
+rule I_6_Finish2:
+  let ekI2     = kpk(~dkI2)
+      ct2      = kenc(ss2, ekI2)
+      accClear = <'accept', 'v3', 's0004', nR2, ct2, 'psk1'>
+      thHs     = h(<hello2, accClear>)
+      prkHs    = hkdfext(thHs, <ss2, rs>)
+      kId      = hkdfexp(prkHs, 'pal3-hs-id-v2')
+      accept2  = <accClear, aeenc(kId, 'zero12', <'rev-R', hmac(kId, thHs)>, thHs)>
+      th2      = h(<hello2, accept2>)
+      prk02    = hkdfext(th2, prkHs)
+      kI2R2    = hkdfexp(prk02, <'pal3-k-v1', 'e0', 'ch0', 'i2r'>)
+      kR2I2    = hkdfexp(prk02, <'pal3-k-v1', 'e0', 'ch0', 'r2i'>)
+      fin      = aeenc(kI2R2, 'seq0', <'rev-I', 'caps-I', hmac(hkdfexp(prkHs, 'pal3-res-fin-v1'), th2)>, 'ctl-ctrl-e0')
+  in
+  [ St_RI_1($I, $R, n, rs, ~nI2, ~dkI2, hello2), In(accept2) ]
+  --[ ResRunning_I($I, $R, <th2, kI2R2, kR2I2>),
+      ResCommit_I($I, $R, n, <th2, kI2R2, kR2I2>),
+      ResSecret_I($I, $R, n, ~nI2, kI2R2), ResSecret_I($I, $R, n, ~nI2, kR2I2) ]->
+  [ Out(fin) ]
+
+rule R_5_Ready2:
+  let fin = aeenc(kI2R2, 'seq0', <'rev-I', 'caps-I', hmac(finKey, th2)>, 'ctl-ctrl-e0')
+  in
+  [ St_RR_1($R, $I, n, nI2, th2, kI2R2, kR2I2, finKey), In(fin) ]
+  --[ ResCommit_R($R, $I, n, <th2, kI2R2, kR2I2>),
+      ResSecret_R($R, $I, n, nI2, kI2R2) ]->
+  [ ]
+
+rule Reveal_EphI2:
+  [ !EphI2(nI2, dk) ] --[ RevealEphI2(nI2) ]-> [ Out(dk) ]
+
+rule Reveal_EphR2:
+  [ !EphR2(nI2, ss) ] --[ RevealEphR2(nI2) ]-> [ Out(ss) ]
+
+lemma executable:
+  exists-trace
+  "Ex I R n n2 k #i #j. ResSecret_I(I, R, n, n2, k) @ i & ResSecret_R(R, I, n, n2, k) @ j"
+
+lemma resumed_secrecy_initiator:
+  "All I R n n2 k #i. ResSecret_I(I, R, n, n2, k) @ i ==>
+     not (Ex #j. K(k) @ j)
+     | (Ex #r. RevealEphI2(n2) @ r) | (Ex #r. RevealEphR2(n2) @ r)
+     | (Ex #r. RevealTicketKey(R) @ r & r < i)
+     | (Ex #r. RevealState(n) @ r & r < i)"
+
+lemma resumed_secrecy_responder:
+  "All R I n n2 k #i. ResSecret_R(R, I, n, n2, k) @ i ==>
+     not (Ex #j. K(k) @ j)
+     | (Ex #r. RevealEphI2(n2) @ r) | (Ex #r. RevealEphR2(n2) @ r)
+     | (Ex #r. RevealTicketKey(R) @ r & r < i)
+     | (Ex #r. RevealState(n) @ r & r < i)"
+
+lemma resumed_agreement_initiator:
+  "All I R n t #i. ResCommit_I(I, R, n, t) @ i ==>
+     (Ex #j. ResRunning_R(R, t) @ j & j < i)
+     | (Ex #r. RevealTicketKey(R) @ r & r < i)
+     | (Ex #r. RevealState(n) @ r & r < i)"
+
+lemma resumed_agreement_responder:
+  "All R I n t #i. ResCommit_R(R, I, n, t) @ i ==>
+     (Ex #j. ResRunning_I(I, R, t) @ j & j < i)
+     | (Ex #r. RevealTicketKey(R) @ r & r < i)
+     | (Ex #r. RevealState(n) @ r & r < i)"
+
+#ifdef SANITY
+/* Expected FALSIFIED: without the ticket-key exception. */
+lemma sanity_secrecy_initiator_without_ticket_key_exception:
+  "All I R n n2 k #i. ResSecret_I(I, R, n, n2, k) @ i ==>
+     not (Ex #j. K(k) @ j)
+     | (Ex #r. RevealEphI2(n2) @ r) | (Ex #r. RevealEphR2(n2) @ r)
+     | (Ex #r. RevealState(n) @ r & r < i)"
+
+lemma sanity_agreement_initiator_without_ticket_key_exception:
+  "All I R n t #i. ResCommit_I(I, R, n, t) @ i ==>
+     (Ex #j. ResRunning_R(R, t) @ j & j < i)
+     | (Ex #r. RevealState(n) @ r & r < i)"
+
+lemma sanity_agreement_responder_without_ticket_key_exception:
+  "All R I n t #i. ResCommit_R(R, I, n, t) @ i ==>
+     (Ex #j. ResRunning_I(I, R, t) @ j & j < i)
+     | (Ex #r. RevealState(n) @ r & r < i)"
+#endif
+
+end

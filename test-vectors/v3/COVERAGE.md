@@ -6,6 +6,8 @@ Status: `covered` = the normative rules of the section that can be expressed as 
 
 Sections 14.1, 14.2, 14.4 and 14.11 are product behaviour with no reference implementation in hn2/pal-core: their vectors record inputs and the expected decision, written from the specification text and checked by a model in `validate.mjs`. A product replays the file against its own code (hn2/pal-spec#94 item 6, hn2/palexplorer).
 
+Section 17 (client-server profile, Draft 0.7.11) has no reference implementation and no vectors yet; its rows are `none` until a server descriptor parser and the pin check have one (hn2/pal-spec#164).
+
 Section 16.4 is `partial`: the vectors hold the version and signature decisions after the strict wire decoding; the clock skew, replay, recipient and capability checks depend on the receiver clock and state and have no vector (hn2/pal-spec#143).
 
 Section 12.5 is `partial`: rule 4 (`E_PAL3_DOWNGRADE`) has the HELLO `version_list` and `suite_list` decisions in `selection` of the A.6 registry vectors (generated with the reference implementation, hn2/pal-core#437). Rules 1, 2 and 5 are release rules (version numbers, the acceptance window, the changelog) with no bytes to hold. Rule 3 (stored-state migration) applies from `1.0.0`; before it there is no stored state to migrate (the Draft 0.6.x rollover vector was removed in Draft 0.7.5, hn2/pal-spec#138), so it has no vector yet. The initiator side of the same code, an ACCEPT that names a suite the initiator did not offer (§5.1), is `acceptCheck` in the same file.
@@ -32,8 +34,8 @@ Out of scope for vectors, with the reason. These sections keep their `partial` s
 | 5.1 | Wire Messages (on `pal3/ctl`, Deterministic Binary TLV) | pal3-v0.5-vectors.json, pal3-v0.6-sealed-hello-vectors.json, pal3-v0.6-registry-vectors.json | tlv,sealedHello,sealedHelloRejected,selection,acceptCheck | partial |
 | 5.2 | Cryptographic Rules & Key Schedule | pal3-v0.5-vectors.json, pal3-v0.6-sas-vectors.json | keySchedule,handshakeSas,handshakeSasRejected | partial |
 | 5.3 | Rekey (`REKEY`) | pal3-v0.6-rekey-vectors.json | rekeyDerivation,epochLimits,peerRekeyRate | partial |
-| 5.4 | Address Validation & DoS Shield | pal3-v0.6-primitive-vectors.json | cookie | partial |
-| 5.5 | PSK Resumption | pal3-v0.6-primitive-vectors.json | resumption | partial |
+| 5.4 | Address Validation & DoS Shield | pal3-v0.6-primitive-vectors.json | cookie,helloCookieRetry | partial |
+| 5.5 | PSK Resumption | pal3-v0.6-primitive-vectors.json | resumption,helloCookieRetry | partial |
 | 6.1 | Wire Layout (20-Byte Header + Ciphertext + 16-Byte Tag) | pal3-v0.5-vectors.json, pal3-v0.6-header-protection-vectors.json | recordAead,protectedPackets | partial |
 | 6.2 | Plaintext bulk records (optional capability `c2-bulk-plaintext-record`) | pal3-v0.6-plaintext-record-vectors.json | records,rejected,sendSideRejected,gate,streamRule | covered |
 | 6.3 | Application Frames (`FRAME`, capability `frame.v1`) | pal3-v0.7-frame-vectors.json | seal,reassembly | covered |
@@ -76,6 +78,11 @@ Out of scope for vectors, with the reason. These sections keep their `partial` s
 | 16.2 | Wire Form | pal3-v0.7-envelope-vectors.json | positive,rejected | covered |
 | 16.3 | Sealed Payloads | pal3-v0.7-envelope-vectors.json | positive,kemDerivation | covered |
 | 16.4 | Receiver Order | pal3-v0.7-envelope-vectors.json | rejected | partial |
+| 17.1 | Roles | - | - | none |
+| 17.2 | Server Descriptor | - | - | none |
+| 17.3 | Carriers | - | - | none |
+| 17.5 | Server Obligations | - | - | none |
+| 17.6 | Switching Between Peer-to-Peer and Client-Server | - | - | none |
 | A.1 | Deterministic TLV Encoding | pal3-v0.5-vectors.json | tlv | covered |
 | A.4 | C2 PAL-UDP Datagram and Frame Layout | pal3-v0.6-header-protection-vectors.json, pal3-v0.6-primitive-vectors.json, pal3-v0.6-reset-vectors.json | protectedPackets,cookie,statelessResetToken | covered |
 | A.5 | Record Payloads and Signed Objects | pal3-v0.6-core-vectors.json, pal3-v0.6-grant-vectors.json, pal3-v0.6-extension-signing-vectors.json | objects,bundles,rejected | covered |

@@ -40,3 +40,11 @@ export function writeVector(file, doc) {
   writeFileSync(file, `${JSON.stringify(doc, null, 2)}\n`);
   console.log(`wrote ${file}`);
 }
+
+// 5.1 (Draft 0.7.8): a HELLO TLV is exactly 2,048 bytes; tag 0x000F (zero bytes) is the last tag and fills it up.
+export const HELLO_SIZE = 2048;
+export function paddedHello(entries) {
+  const unpadded = tlv(entries).length + 6;
+  if (unpadded > HELLO_SIZE) throw new Error('HELLO is larger than 2,048 bytes');
+  return tlv([...entries, [0x000f, Buffer.alloc(HELLO_SIZE - unpadded)]]);
+}

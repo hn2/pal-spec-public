@@ -1,0 +1,157 @@
+(*
+  Shared library for the PAL/3 identity-hiding models (spec/PAL3-PROTOCOL.md section 5.1,
+  "Identity protection", and SEALED_HELLO). Each pal3-identity-hiding-*.pv file is one
+  observational-equivalence (choice[]) scenario on top of this library:
+
+    proverif -lib pal3-identity-hiding pal3-identity-hiding-<scenario>.pv
+
+  Primitives, messages and key schedule are the same as in pal3-handshake.pv.
+  SEALED_HELLO (Draft 0.7.8) is the sealed box v2 (section 15.4) reduced to KEM + AEAD: an
+  ML-KEM-1024 encapsulation to the responder's signaling key and an AEAD, with aad
+  "pal3-sealed-hello-v3", of HELLO || hello_mac. hello_mac is an HMAC under a key expanded
+  from the pair key the initiator shares with the responder (section 4), over the label,
+  the ML-KEM ciphertext, the responder's identity digest and the HELLO.
+  capabilities_I travels in FINISH (encrypted), not in HELLO (Draft 0.7.8, section 5.1).
+*)
+
+free c: channel.
+
+type skey.
+type pkey.
+type kdk.
+
+fun pk(skey): pkey.
+fun sign(bitstring, skey): bitstring.
+reduc forall m: bitstring, k: skey; verify(sign(m, k), m, pk(k)) = true.
+
+fun kpk(kdk): bitstring.
+fun kenc(bitstring, bitstring): bitstring.
+reduc forall ss: bitstring, dk: kdk; kdec(kenc(ss, kpk(dk)), dk) = ss.
+
+fun h(bitstring): bitstring.
+fun hkdfext(bitstring, bitstring): bitstring.
+fun hkdfexp(bitstring, bitstring): bitstring.
+
+fun hmac(bitstring, bitstring): bitstring.
+
+fun aeenc(bitstring, bitstring, bitstring, bitstring): bitstring.
+reduc forall k: bitstring, n: bitstring, m: bitstring, ad: bitstring;
+  aedec(k, n, aeenc(k, n, m, ad), ad) = m.
+
+const t_hello, t_accept, suites0004, v3, s0004, t_devcert: bitstring.
+const ctx_devcert, ctx_hs, lbl_resp, lbl_init, lbl_id, lbl_identity: bitstring.
+const lbl_k, e0, ch0, i2r, r2i: bitstring.
+const zero12, seq0, ctl_ctrl_e0, op_ready, rev_R, rev_I: bitstring.
+const lbl_seal, aad_sealed, lbl_hmac, caps0: bitstring.
+
+(* The responder's check of a SEALED_HELLO plaintext: HELLO || hello_mac. It returns the HELLO
+   only when the MAC verifies under the pair key. Used inside one term with the KEM and the
+   AEAD, so the open and the MAC check fail together (nothing is sent between them). *)
+reduc forall k: bitstring, ct: bitstring, d: bitstring, m: bitstring;
+  checkmac((m, hmac(k, (aad_sealed, ct, d, m))), k, ct, d) = m.
+
+letfun mkcert(idsk: skey, pkDev: pkey) =
+  let body = (t_devcert, pkDev, pk(idsk)) in
+  (body, sign((ctx_devcert, h(body)), idsk)).
+
+letfun digest(pkId: pkey) = h((lbl_identity, pkId)).
+
+letfun sealhello(ss2: bitstring, ekSig: bitstring, pairk: bitstring, pkIdR: pkey, hello: bitstring) =
+  let ct2 = kenc(ss2, ekSig) in
+  let mac = hmac(hkdfexp(pairk, lbl_hmac), (aad_sealed, ct2, digest(pkIdR), hello)) in
+  (ct2, aeenc(hkdfexp(ss2, lbl_seal), zero12, (hello, mac), aad_sealed)).
+
+(* Initiator after HELLO: open ACCEPT, check pin, certificate and sig_R, send FINISH. *)
+let InitiatorRun(pkIdI: pkey, devskI: skey, certI: bitstring, capsI: bitstring, pkIdR: pkey,
+                 hello: bitstring, dkI: kdk) =
+  in(c, accept: bitstring);
+  let (accClear: bitstring, encId: bitstring) = accept in
+  let (=t_accept, =v3, =s0004, nR: bitstring, ct: bitstring) = accClear in
+  let ss = kdec(ct, dkI) in
+  let thHs = h((hello, accClear)) in
+  let prkHs = hkdfext(thHs, ss) in
+  let kId = hkdfexp(prkHs, lbl_id) in
+  let (idBodyR: bitstring, sigR: bitstring) = aedec(kId, zero12, encId, thHs) in
+  let (certR: bitstring, revR: bitstring) = idBodyR in
+  let ((=t_devcert, pkDevR: pkey, =pkIdR), csigR: bitstring) = certR in
+  if verify(csigR, (ctx_devcert, h((t_devcert, pkDevR, pkIdR))), pkIdR) = true then
+  if verify(sigR, (ctx_hs, lbl_resp, h((hello, accClear, idBodyR))), pkDevR) = true then
+  let th = h((hello, accept)) in
+  let prk0 = hkdfext(th, prkHs) in
+  let kI2R = hkdfexp(prk0, (lbl_k, e0, ch0, i2r)) in
+  let kR2I = hkdfexp(prk0, (lbl_k, e0, ch0, r2i)) in
+  let finBody = (certI, rev_I, digest(pkIdR), capsI) in
+  let sigI = sign((ctx_hs, lbl_init, h((hello, accept, finBody))), devskI) in
+  out(c, aeenc(kI2R, seq0, (finBody, sigI), ctl_ctrl_e0));
+  in(c, ready: bitstring);
+  if aedec(kR2I, seq0, ready, ctl_ctrl_e0) = op_ready then
+  0.
+
+(* Plain HELLO in the clear. *)
+let Initiator(pkIdI: pkey, devskI: skey, certI: bitstring, capsI: bitstring, pkIdR: pkey) =
+  new nI: bitstring;
+  new dkI: kdk;
+  let hello = (t_hello, suites0004, nI, kpk(dkI)) in
+  out(c, hello);
+  InitiatorRun(pkIdI, devskI, certI, capsI, pkIdR, hello, dkI).
+
+(* SEALED_HELLO to the responder's signaling key ekSig, authenticated with the pair key pairk. *)
+let InitiatorSealed(pkIdI: pkey, devskI: skey, certI: bitstring, capsI: bitstring, pkIdR: pkey,
+                    ekSig: bitstring, pairk: bitstring) =
+  new nI: bitstring;
+  new dkI: kdk;
+  new ss2: bitstring;
+  let hello = (t_hello, suites0004, nI, kpk(dkI)) in
+  out(c, sealhello(ss2, ekSig, pairk, pkIdR, hello));
+  InitiatorRun(pkIdI, devskI, certI, capsI, pkIdR, hello, dkI).
+
+(* Responder on a given HELLO: ACCEPT with the identity under k_id, then FINISH, READY.
+   It accepts any initiator whose certificate and sig_I verify, and checks that FINISH names
+   its own identity digest in expected_id_R (Draft 0.7.8, section 5.2). *)
+let RespondTo(pkIdR: pkey, devskR: skey, certR: bitstring, hello: bitstring) =
+  let (=t_hello, =suites0004, nI: bitstring, ekI: bitstring) = hello in
+  new nR: bitstring;
+  new ss: bitstring;
+  let accClear = (t_accept, v3, s0004, nR, kenc(ss, ekI)) in
+  let thHs = h((hello, accClear)) in
+  let prkHs = hkdfext(thHs, ss) in
+  let kId = hkdfexp(prkHs, lbl_id) in
+  let idBodyR = (certR, rev_R) in
+  let sigR = sign((ctx_hs, lbl_resp, h((hello, accClear, idBodyR))), devskR) in
+  let accept = (accClear, aeenc(kId, zero12, (idBodyR, sigR), thHs)) in
+  let th = h((hello, accept)) in
+  let prk0 = hkdfext(th, prkHs) in
+  let kI2R = hkdfexp(prk0, (lbl_k, e0, ch0, i2r)) in
+  let kR2I = hkdfexp(prk0, (lbl_k, e0, ch0, r2i)) in
+  out(c, accept);
+  in(c, finish: bitstring);
+  let (finBody: bitstring, sigI: bitstring) = aedec(kI2R, seq0, finish, ctl_ctrl_e0) in
+  let (certI: bitstring, revI: bitstring, expIdR: bitstring, capsI: bitstring) = finBody in
+  if expIdR = digest(pkIdR) then
+  let ((=t_devcert, pkDevI: pkey, pkIdI: pkey), csigI: bitstring) = certI in
+  if verify(csigI, (ctx_devcert, h((t_devcert, pkDevI, pkIdI))), pkIdI) = true then
+  if verify(sigI, (ctx_hs, lbl_init, h((hello, accept, finBody))), pkDevI) = true then
+  out(c, aeenc(kR2I, seq0, op_ready, ctl_ctrl_e0)).
+
+(* Responder that answers a plain HELLO from the network. *)
+let Responder(pkIdR: pkey, devskR: skey, certR: bitstring) =
+  in(c, hello: bitstring);
+  RespondTo(pkIdR, devskR, certR, hello).
+
+(* Responder that accepts only SEALED_HELLO under its signaling key dkSig, with a hello_mac
+   under the pair key pairk of a contact. It drops anything else without an answer. *)
+let ResponderSealed(pkIdR: pkey, devskR: skey, certR: bitstring, dkSig: kdk, pairk: bitstring) =
+  in(c, sealed: bitstring);
+  let (ct2: bitstring, body: bitstring) = sealed in
+  let hello = checkmac(aedec(hkdfexp(kdec(ct2, dkSig), lbl_seal), zero12, body, aad_sealed),
+                       hkdfexp(pairk, lbl_hmac), ct2, digest(pkIdR)) in
+  RespondTo(pkIdR, devskR, certR, hello).
+
+(* Draft 0.7.7 responder: SEALED_HELLO without hello_mac. Kept only for the regression
+   scenario responder-sealed-known-nomac, which shows the attack the MAC removes. *)
+let ResponderSealedNoMac(pkIdR: pkey, devskR: skey, certR: bitstring, dkSig: kdk) =
+  in(c, sealed: bitstring);
+  let (ct2: bitstring, body: bitstring) = sealed in
+  let (hello: bitstring, ignoredMac: bitstring) =
+    aedec(hkdfexp(kdec(ct2, dkSig), lbl_seal), zero12, body, aad_sealed) in
+  RespondTo(pkIdR, devskR, certR, hello).

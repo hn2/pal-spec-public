@@ -1,0 +1,19 @@
+(* Regression for hn2/pal-spec#154: the Draft 0.7.7 SEALED_HELLO without hello_mac.
+   As pal3-identity-hiding-responder-sealed-known.pv (the attacker holds the public signaling
+   keys of A and B), but the responder opens the sealed box and answers without checking a
+   MAC. Expected: cannot be proved, with the trace of attack 2 in README.md. *)
+
+process
+  new idskA: skey; new devskA: skey; new dkSigA: kdk;
+  new idskB: skey; new devskB: skey; new dkSigB: kdk;
+  new idskI: skey; new devskI: skey;
+  new pairIA: bitstring; new pairIB: bitstring;
+  let certA = mkcert(idskA, pk(devskA)) in
+  let certB = mkcert(idskB, pk(devskB)) in
+  let certI = mkcert(idskI, pk(devskI)) in
+  out(c, (pk(idskA), certA, pk(idskB), certB, pk(idskI), certI));
+  out(c, (kpk(dkSigA), kpk(dkSigB)));
+  (   (! ResponderSealedNoMac(choice[pk(idskA), pk(idskB)], choice[devskA, devskB], choice[certA, certB],
+                              choice[dkSigA, dkSigB]))
+    | (! InitiatorSealed(pk(idskI), devskI, certI, caps0, choice[pk(idskA), pk(idskB)],
+                         choice[kpk(dkSigA), kpk(dkSigB)], choice[pairIA, pairIB])) )

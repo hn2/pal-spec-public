@@ -1,0 +1,237 @@
+theory PAL3_Handshake
+begin
+
+/*
+  Symbolic model of the PAL/3 session handshake, spec/PAL3-PROTOCOL.md section 5.1-5.2
+  (suite 0x0004: ML-KEM-1024, ML-DSA-87, AES-256-GCM, HKDF/SHA-384).
+
+  Modelled: HELLO, ACCEPT (encrypted responder identity, sig_R), FINISH (first record,
+  sig_I, device certificate), READY; the key schedule th_hs, prk_hs, k_id, th, prk_0 and
+  the epoch-0 directional record keys of channel 0; device certificates under identity keys;
+  pinned responder identities.
+
+  Assumptions: ML-KEM is an ideal KEM (only the holder of dk recovers ss); ML-DSA-87 is an
+  ideal signature (EUF-CMA); AES-256-GCM is an ideal AEAD; SHA-384 and HKDF are free
+  functions (random oracles). Not modelled: rekey, PSK resumption, SEALED_HELLO, cookies
+  and proof of work, capabilities and extensions, revocation, clocks, channels 1-3.
+  See README.md.
+
+  Draft 0.7.8 (hn2/pal-spec#155): FINISH always carries expected_id_R (the 48-byte identity
+  digest of the responder the initiator authenticated) and the responder checks it against
+  its own identity. A multi-identity host (two identities whose device certificates
+  certify one device key) is registered next to ordinary identities.
+*/
+
+builtins: hashing, signing
+
+functions: kpk/1, kenc/2, kdec/2, hkdfext/2, hkdfexp/2, aeenc/4, aedec/4
+
+equations:
+  kdec(kenc(ss, kpk(dk)), dk) = ss,
+  aedec(k, n, aeenc(k, n, m, ad), ad) = m
+
+restriction Eq:
+  "All x y #i. Eq(x, y) @ i ==> x = y"
+
+restriction Neq:
+  "All x y #i. Neq(x, y) @ i ==> not (x = y)"
+
+restriction RegisterOnce:
+  "All A #i #j. Registered(A) @ i & Registered(A) @ j ==> #i = #j"
+
+/* An identity with one device: identity key certifies the device key (section 5.2). */
+rule Register_Identity:
+  let pkId  = pk(~idsk)
+      pkDev = pk(~devsk)
+      body  = <'devcert', pkDev, pkId>
+      cert  = <body, sign(<'pal3-devcert-v1', h(body)>, ~idsk)>
+  in
+  [ Fr(~idsk), Fr(~devsk) ]
+  --[ Registered($A) ]->
+  [ !IdKey($A, ~idsk), !DevKey($A, ~devsk), !OwnDevKey($A, ~devsk), !Cert($A, cert), !Pk($A, pkId),
+    Out(pkId), Out(cert) ]
+
+/* A multi-identity host: identities A and B certify the same device key and answer at one
+   address. Revealing that device key reveals it for both (Reveal_HostDevKey). */
+rule Register_MultiHost:
+  let pkA   = pk(~idskA)
+      pkB   = pk(~idskB)
+      pkDev = pk(~devsk)
+      bodyA = <'devcert', pkDev, pkA>
+      bodyB = <'devcert', pkDev, pkB>
+      certA = <bodyA, sign(<'pal3-devcert-v1', h(bodyA)>, ~idskA)>
+      certB = <bodyB, sign(<'pal3-devcert-v1', h(bodyB)>, ~idskB)>
+  in
+  [ Fr(~idskA), Fr(~idskB), Fr(~devsk) ]
+  --[ Registered($A), Registered($B), Neq($A, $B) ]->
+  [ !IdKey($A, ~idskA), !IdKey($B, ~idskB),
+    !DevKey($A, ~devsk), !DevKey($B, ~devsk), !HostDevKey($A, $B, ~devsk),
+    !Cert($A, certA), !Cert($B, certB), !Pk($A, pkA), !Pk($B, pkB),
+    Out(pkA), Out(certA), Out(pkB), Out(certB) ]
+
+rule Reveal_IdKey:
+  [ !IdKey(A, k) ] --[ RevealId(A) ]-> [ Out(k) ]
+
+rule Reveal_DevKey:
+  [ !OwnDevKey(A, k) ] --[ RevealDev(A) ]-> [ Out(k) ]
+
+rule Reveal_HostDevKey:
+  [ !HostDevKey(A, B, k) ] --[ RevealDev(A), RevealDev(B) ]-> [ Out(k) ]
+
+/* Initiator: fresh ML-KEM-1024 key pair, HELLO in the clear. It has pinned R's identity key. */
+rule I_1_Hello:
+  let hello = <'hello', 'suites-0004', ~nI, kpk(~dkI)>
+  in
+  [ Fr(~tid), Fr(~nI), Fr(~dkI), !Pk($R, pkIdR) ]
+  --[ Start_I(~tid, $I, $R) ]->
+  [ St_I_1(~tid, $I, $R, pkIdR, ~nI, ~dkI), Out(hello) ]
+
+/* Responder: encapsulate to ek_I, derive k_id, send its identity encrypted and signed. */
+rule R_1_Accept:
+  let hello    = <'hello', 'suites-0004', nI, ekI>
+      ct       = kenc(~ss, ekI)
+      accClear = <'accept', 'v3', 's0004', ~nR, ct>
+      thHs     = h(<hello, accClear>)
+      prkHs    = hkdfext(thHs, ~ss)
+      kId      = hkdfexp(prkHs, 'pal3-hs-id-v2')
+      idBodyR  = <certR, 'rev-R'>
+      sigR     = sign(<'pal3-hs-v2', 'pal3-hs-v2-responder', h(<hello, accClear, idBodyR>)>, ~devskR)
+      encId    = aeenc(kId, 'zero12', <idBodyR, sigR>, thHs)
+      accept   = <accClear, encId>
+      th       = h(<hello, accept>)
+      prk0     = hkdfext(th, prkHs)
+      kI2R     = hkdfexp(prk0, <'pal3-k-v1', 'e0', 'ch0', 'i2r'>)
+      kR2I     = hkdfexp(prk0, <'pal3-k-v1', 'e0', 'ch0', 'r2i'>)
+  in
+  [ In(hello), Fr(~tid), Fr(~nR), Fr(~ss), !DevKey($R, ~devskR), !Cert($R, certR) ]
+  --[ Running_R($R, <th, kI2R, kR2I>) ]->
+  [ St_R_1(~tid, $R, hello, accept, kI2R, kR2I), Out(accept) ]
+
+/* Initiator: decapsulate, open the identity, check the pin, the certificate and sig_R; send FINISH. */
+rule I_2_Finish:
+  let ekI      = kpk(~dkI)
+      hello    = <'hello', 'suites-0004', ~nI, ekI>
+      ct       = kenc(ss, ekI)
+      accClear = <'accept', 'v3', 's0004', nR, ct>
+      thHs     = h(<hello, accClear>)
+      prkHs    = hkdfext(thHs, ss)
+      kId      = hkdfexp(prkHs, 'pal3-hs-id-v2')
+      bodyR    = <'devcert', pkDevR, pkIdR>
+      certR    = <bodyR, csigR>
+      idBodyR  = <certR, revR>
+      encId    = aeenc(kId, 'zero12', <idBodyR, sigR>, thHs)
+      accept   = <accClear, encId>
+      th       = h(<hello, accept>)
+      prk0     = hkdfext(th, prkHs)
+      kI2R     = hkdfexp(prk0, <'pal3-k-v1', 'e0', 'ch0', 'i2r'>)
+      kR2I     = hkdfexp(prk0, <'pal3-k-v1', 'e0', 'ch0', 'r2i'>)
+      expIdR   = h(<'pal3-identity-v2', pkIdR>)
+      finBody  = <certI, 'rev-I', expIdR, 'caps-I'>
+      sigI     = sign(<'pal3-hs-v2', 'pal3-hs-v2-initiator', h(<hello, accept, finBody>)>, ~devskI)
+      finish   = aeenc(kI2R, 'seq0', <finBody, sigI>, 'ctl-ctrl-e0')
+  in
+  [ St_I_1(~tid, $I, $R, pkIdR, ~nI, ~dkI), In(accept),
+    !DevKey($I, ~devskI), !Cert($I, certI) ]
+  --[ Eq(verify(csigR, <'pal3-devcert-v1', h(bodyR)>, pkIdR), true),
+      Eq(verify(sigR, <'pal3-hs-v2', 'pal3-hs-v2-responder', h(<hello, accClear, idBodyR>)>, pkDevR), true),
+      Running_I($I, $R, <th, kI2R, kR2I>),
+      FinishFor_I($I, expIdR, <th, kI2R, kR2I>),
+      Commit_I($I, $R, <th, kI2R, kR2I>),
+      Secret_I($I, $R, kI2R), Secret_I($I, $R, kR2I) ]->
+  [ St_I_2(~tid, $I, $R, th, kI2R, kR2I), Out(finish) ]
+
+/* Responder: open FINISH, check the certificate and sig_I, learn the initiator identity; send READY. */
+rule R_2_Ready:
+  let bodyI   = <'devcert', pkDevI, pkIdI>
+      certI   = <bodyI, csigI>
+      finBody = <certI, revI, expIdR, capsI>
+      finish  = aeenc(kI2R, 'seq0', <finBody, sigI>, 'ctl-ctrl-e0')
+      th      = h(<hello, accept>)
+      ready   = aeenc(kR2I, 'seq0', 'ready', 'ctl-ctrl-e0')
+  in
+  [ St_R_1(~tid, $R, hello, accept, kI2R, kR2I), In(finish), !Pk($I, pkIdI), !Pk($R, pkIdR) ]
+  --[ Eq(expIdR, h(<'pal3-identity-v2', pkIdR>)),
+      Eq(verify(csigI, <'pal3-devcert-v1', h(bodyI)>, pkIdI), true),
+      Eq(verify(sigI, <'pal3-hs-v2', 'pal3-hs-v2-initiator', h(<hello, accept, finBody>)>, pkDevI), true),
+      AcceptFinish_R($R, $I, expIdR, h(<'pal3-identity-v2', pkIdR>), <th, kI2R, kR2I>),
+      Commit_R($R, $I, <th, kI2R, kR2I>),
+      Secret_R($R, $I, kI2R), Secret_R($R, $I, kR2I) ]->
+  [ Out(ready) ]
+
+/* Initiator: READY confirms that the responder derived the same keys. */
+rule I_3_Confirm:
+  [ St_I_2(~tid, $I, $R, th, kI2R, kR2I), In(aeenc(kR2I, 'seq0', 'ready', 'ctl-ctrl-e0')) ]
+  --[ Confirm_I($I, $R, <th, kI2R, kR2I>) ]->
+  [ ]
+
+/* ---------------------------------------------------------------- lemmas */
+
+lemma executable:
+  exists-trace
+  "Ex I R t #i #j. Confirm_I(I, R, t) @ i & Commit_R(R, I, t) @ j
+     & not (Ex A #r. RevealId(A) @ r) & not (Ex A #r. RevealDev(A) @ r)"
+
+/* Session keys stay secret, also when long-term keys leak after the handshake (forward secrecy). */
+lemma secrecy_initiator_pfs:
+  "All I R k #i. Secret_I(I, R, k) @ i ==>
+     not (Ex #j. K(k) @ j)
+     | (Ex #r. RevealId(R) @ r & r < i)
+     | (Ex #r. RevealDev(R) @ r & r < i)"
+
+lemma secrecy_responder_pfs:
+  "All R I k #i. Secret_R(R, I, k) @ i ==>
+     not (Ex #j. K(k) @ j)
+     | (Ex #r. RevealId(I) @ r & r < i)
+     | (Ex #r. RevealDev(I) @ r & r < i)"
+
+/* The initiator authenticates the pinned responder: same transcript and keys. */
+lemma agreement_initiator:
+  "All I R t #i. Commit_I(I, R, t) @ i ==>
+     (Ex #j. Running_R(R, t) @ j & j < i)
+     | (Ex #r. RevealId(R) @ r & r < i)
+     | (Ex #r. RevealDev(R) @ r & r < i)"
+
+lemma injective_initiator:
+  "All I R t #i #j. Commit_I(I, R, t) @ i & Commit_I(I, R, t) @ j ==> #i = #j"
+
+/* The responder authenticates the initiator, and the initiator meant this responder
+   (no identity misbinding / unknown key share). */
+lemma injective_agreement_responder:
+  "All R I t #i. Commit_R(R, I, t) @ i ==>
+     (Ex #j. Running_I(I, R, t) @ j & j < i
+        & not (Ex R2 I2 #i2. Commit_R(R2, I2, t) @ i2 & not (#i2 = #i)))
+     | (Ex #r. RevealId(I) @ r & r < i)
+     | (Ex #r. RevealDev(I) @ r & r < i)"
+
+/* After READY the initiator knows the responder accepted it with the same keys. */
+lemma key_confirmation_initiator:
+  "All I R t #i. Confirm_I(I, R, t) @ i ==>
+     (Ex #j. Commit_R(R, I, t) @ j & j < i)
+     | (Ex #r. RevealId(R) @ r & r < i)
+     | (Ex #r. RevealDev(R) @ r & r < i)
+     | (Ex #r. RevealId(I) @ r & r < i)
+     | (Ex #r. RevealDev(I) @ r & r < i)"
+
+/* expected_id_R (hn2/pal-spec#155): a FINISH that identity R accepts names R's identity
+   digest, and the initiator sent it with that expected_id_R and the same keys, also when R
+   shares its device key with another identity on a multi-identity host. */
+lemma finish_names_responder:
+  "All R I e d t #i. AcceptFinish_R(R, I, e, d, t) @ i ==> e = d"
+
+lemma finish_meant_for_responder:
+  "All R I e d t #i. AcceptFinish_R(R, I, e, d, t) @ i ==>
+     (Ex #j. FinishFor_I(I, e, t) @ j & j < i)
+     | (Ex #r. RevealId(I) @ r & r < i)
+     | (Ex #r. RevealDev(I) @ r & r < i)"
+
+#ifdef SANITY
+/* Expected FALSIFIED: these drop the exceptions above, to show the attacker in the model
+   is strong enough to break the properties once the peer's keys leak. */
+lemma sanity_secrecy_without_exception:
+  "All I R k #i. Secret_I(I, R, k) @ i ==> not (Ex #j. K(k) @ j)"
+
+lemma sanity_agreement_without_exception:
+  "All R I t #i. Commit_R(R, I, t) @ i ==> (Ex #j. Running_I(I, R, t) @ j & j < i)"
+#endif
+
+end

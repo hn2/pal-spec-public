@@ -1,1 +1,2 @@
 test-vectors/** -text
+*.sh text eol=lf

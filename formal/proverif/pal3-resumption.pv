@@ -1,0 +1,197 @@
+(*
+  ProVerif model of PAL/3 PSK resumption (spec section 5.5), hn2/pal-spec#157.
+
+  Composition: the original full handshake is abstracted. Its result, for an honest initiator
+  identity I that pinned responder identity R, is a fresh resumption_secret known to both and
+  a ticket that R sealed under its ticket key and sent to I inside the encrypted session:
+    ticket = nonce || AES-256-GCM(ticket_key_R, nonce, aad = "pal3-ticket-v1",
+                                  (resumption_secret, I, original session name))
+  (I stands for the certificate hash and the responder's certificate cache). pal3-handshake.pv
+  and pal3-ephemeral.pv prove that the original session's secrets are shared only by I and R
+  unless a long-term key leaked before it or its ephemeral secrets or state leaked; that whole
+  case is RevealState here. A model with the full handshake underneath exhausted memory.
+
+  Resumption: HELLO2 = (nonce, fresh mlkem_ek, ticket) and psk_binder = HMAC(HKDF-Expand(rs,
+  "pal3-binder-v1"), SHA-384(HELLO2 without binder)); the resumed ACCEPT carries psk_accepted,
+  mlkem_ct and confirm = HMAC(k_id, th_hs) under k_id; prk_hs = HKDF-Extract(th_hs, mlkem_ss ||
+  resumption_secret); FINISH carries finished = HMAC(HKDF-Expand(prk_hs, "pal3-res-fin-v1"),
+  th). No signatures. An initiator presents each ticket once (section 5.5); the responder's
+  used-ticket cache and the ticket lifetime are not modelled (a leaked ticket key is usable
+  "until expiry").
+
+  The attacker can reveal each responder's ticket key (RevealTicketKey), the resumption secret
+  of an original session (RevealState), and the ephemeral ML-KEM secrets of a resumed session
+  (RevealEphI2, RevealEphR2). Assumptions as in pal3-handshake.pv.
+*)
+
+free c: channel.
+
+type pkey.
+type kdk.
+
+fun kpk(kdk): bitstring.
+fun kenc(bitstring, bitstring): bitstring.
+reduc forall ss: bitstring, dk: kdk; kdec(kenc(ss, kpk(dk)), dk) = ss.
+
+fun h(bitstring): bitstring.
+fun hkdfext(bitstring, bitstring): bitstring.
+fun hkdfexp(bitstring, bitstring): bitstring.
+fun hmac(bitstring, bitstring): bitstring.
+
+fun aeenc(bitstring, bitstring, bitstring, bitstring): bitstring.
+reduc forall k: bitstring, n: bitstring, m: bitstring, ad: bitstring;
+  aedec(k, n, aeenc(k, n, m, ad), ad) = m.
+
+const t_hello, t_accept, suites0004, v3, s0004, zero12, seq0, ctl_ctrl_e0: bitstring.
+const lbl_id, lbl_k, e0, ch0, i2r, r2i, rev_R, rev_I, caps0: bitstring.
+const lbl_binder, lbl_resfin, aad_ticket, psk1: bitstring.
+
+(* An identity is named by a public value; its ticket key is private to it. *)
+fun idname(bitstring): pkey [data].
+
+event RevealTicketKey(pkey).
+event RevealState(bitstring).
+event RevealEphI2(bitstring).
+event RevealEphR2(bitstring).
+event ResRunning_I(pkey, pkey, bitstring).
+event ResCommit_I(pkey, pkey, bitstring, bitstring).
+event ResRunning_R(pkey, bitstring).
+event ResCommit_R(pkey, pkey, bitstring, bitstring).
+event ResSecret_I(pkey, pkey, bitstring, bitstring, bitstring).
+event ResSecret_R(pkey, pkey, bitstring, bitstring, bitstring).
+
+(* Executable: an honest resumption completes with nothing revealed. Expected FALSE. *)
+query I: pkey, R: pkey, n: bitstring, n2: bitstring, k: bitstring;
+  event(ResSecret_I(I, R, n, n2, k)) && event(ResSecret_R(R, I, n, n2, k)) ==>
+    event(RevealTicketKey(R)) || event(RevealState(n)).
+
+(* Secrecy of a resumed session (initiator view). It leaks only through its own ephemeral
+   secret, or through the ticket key or the original session's secrets revealed BEFORE the
+   resumption. Revealing them afterwards does not expose it (forward secrecy from the fresh
+   ML-KEM exchange). *)
+query I: pkey, R: pkey, n: bitstring, n2: bitstring, k: bitstring, i: time, j: time;
+  event(ResSecret_I(I, R, n, n2, k))@i && attacker(k) ==>
+    event(RevealEphI2(n2)) || event(RevealEphR2(n2))
+    || (event(RevealTicketKey(R))@j && j < i)
+    || (event(RevealState(n))@j && j < i).
+
+(* Sanity: without the ticket-key exception. Expected FALSE: whoever holds the ticket key
+   opens the ticket in the HELLO, learns the resumption secret, answers as the responder and
+   shares the keys with the initiator. *)
+query I: pkey, R: pkey, n: bitstring, n2: bitstring, k: bitstring, i: time, j: time;
+  event(ResSecret_I(I, R, n, n2, k))@i && attacker(k) ==>
+    event(RevealEphI2(n2)) || event(RevealEphR2(n2))
+    || (event(RevealState(n))@j && j < i).
+
+(* Secrecy of a resumed session (responder view, initiator named in the ticket). *)
+query I: pkey, R: pkey, n: bitstring, n2: bitstring, k: bitstring, i: time, j: time;
+  event(ResSecret_R(R, I, n, n2, k))@i && attacker(k) ==>
+    event(RevealEphI2(n2)) || event(RevealEphR2(n2))
+    || (event(RevealTicketKey(R))@j && j < i)
+    || (event(RevealState(n))@j && j < i).
+
+(* Agreement of the resuming initiator with the responder of the original session. *)
+query I: pkey, R: pkey, n: bitstring, t: bitstring, i: time, j: time;
+  event(ResCommit_I(I, R, n, t))@i ==>
+    (event(ResRunning_R(R, t))@j && j < i)
+    || (event(RevealTicketKey(R))@j && j < i)
+    || (event(RevealState(n))@j && j < i).
+
+(* Sanity: without the ticket-key exception. Expected FALSE: a stolen ticket key lets the
+   attacker impersonate the responder to the initiator. *)
+query I: pkey, R: pkey, n: bitstring, t: bitstring, i: time, j: time;
+  event(ResCommit_I(I, R, n, t))@i ==>
+    (event(ResRunning_R(R, t))@j && j < i)
+    || (event(RevealState(n))@j && j < i).
+
+(* Agreement of the responder with the initiator named in the ticket. *)
+query I: pkey, R: pkey, n: bitstring, t: bitstring, i: time, j: time;
+  event(ResCommit_R(R, I, n, t))@i ==>
+    (event(ResRunning_I(I, R, t))@j && j < i)
+    || (event(RevealTicketKey(R))@j && j < i)
+    || (event(RevealState(n))@j && j < i).
+
+(* Sanity: without the ticket-key exception. Expected FALSE: the responder's stolen ticket key
+   also lets the attacker impersonate the INITIATOR to that responder, with a ticket it saw in
+   a HELLO (it drops that HELLO and resumes in its place). *)
+query I: pkey, R: pkey, n: bitstring, t: bitstring, i: time, j: time;
+  event(ResCommit_R(R, I, n, t))@i ==>
+    (event(ResRunning_I(I, R, t))@j && j < i)
+    || (event(RevealState(n))@j && j < i).
+
+let InitiatorResume(pkIdI: pkey, pkIdR: pkey, n: bitstring, rs: bitstring, ticket: bitstring) =
+  new nI2: bitstring;
+  new dkI2: kdk;
+  let helloNB = (t_hello, suites0004, nI2, kpk(dkI2), ticket) in
+  let hello2 = (helloNB, hmac(hkdfexp(rs, lbl_binder), h(helloNB))) in
+  out(c, hello2);
+  (   (event RevealEphI2(nI2); out(c, dkI2))
+    | (
+  in(c, accept2: bitstring);
+  let (accClear2: bitstring, encId2: bitstring) = accept2 in
+  let (=t_accept, =v3, =s0004, nR2: bitstring, ct2: bitstring, =psk1) = accClear2 in
+  let thHs2 = h((hello2, accClear2)) in
+  let prkHs2 = hkdfext(thHs2, (kdec(ct2, dkI2), rs)) in
+  let kId2 = hkdfexp(prkHs2, lbl_id) in
+  let (=rev_R, confirm: bitstring) = aedec(kId2, zero12, encId2, thHs2) in
+  if confirm = hmac(kId2, thHs2) then
+  let th2 = h((hello2, accept2)) in
+  let prk02 = hkdfext(th2, prkHs2) in
+  let kI2R2 = hkdfexp(prk02, (lbl_k, e0, ch0, i2r)) in
+  let kR2I2 = hkdfexp(prk02, (lbl_k, e0, ch0, r2i)) in
+  let t2 = (th2, kI2R2, kR2I2) in
+  event ResRunning_I(pkIdI, pkIdR, t2);
+  event ResCommit_I(pkIdI, pkIdR, n, t2);
+  event ResSecret_I(pkIdI, pkIdR, n, nI2, kI2R2);
+  out(c, aeenc(kI2R2, seq0, (rev_I, caps0, hmac(hkdfexp(prkHs2, lbl_resfin), th2)), ctl_ctrl_e0)) )).
+
+let ResponderResume(pkIdR: pkey, tk: bitstring) =
+  in(c, hello2: bitstring);
+  let (helloNB: bitstring, binder: bitstring) = hello2 in
+  let (=t_hello, =suites0004, nI2: bitstring, ekI2: bitstring, (nT: bitstring, tc: bitstring)) = helloNB in
+  let (rs: bitstring, pkIdI: pkey, n: bitstring) = aedec(tk, nT, tc, aad_ticket) in
+  if binder = hmac(hkdfexp(rs, lbl_binder), h(helloNB)) then
+  new nR2: bitstring;
+  new ss2: bitstring;
+  let accClear2 = (t_accept, v3, s0004, nR2, kenc(ss2, ekI2), psk1) in
+  let thHs2 = h((hello2, accClear2)) in
+  let prkHs2 = hkdfext(thHs2, (ss2, rs)) in
+  let kId2 = hkdfexp(prkHs2, lbl_id) in
+  let accept2 = (accClear2, aeenc(kId2, zero12, (rev_R, hmac(kId2, thHs2)), thHs2)) in
+  let th2 = h((hello2, accept2)) in
+  let prk02 = hkdfext(th2, prkHs2) in
+  let kI2R2 = hkdfexp(prk02, (lbl_k, e0, ch0, i2r)) in
+  let kR2I2 = hkdfexp(prk02, (lbl_k, e0, ch0, r2i)) in
+  let t2 = (th2, kI2R2, kR2I2) in
+  event ResRunning_R(pkIdR, t2);
+  out(c, accept2);
+  (   (event RevealEphR2(nI2); out(c, ss2))
+    | (
+  in(c, fin: bitstring);
+  let (revI: bitstring, capsI: bitstring, finished: bitstring) = aedec(kI2R2, seq0, fin, ctl_ctrl_e0) in
+  if finished = hmac(hkdfexp(prkHs2, lbl_resfin), th2) then
+  event ResCommit_R(pkIdR, pkIdI, n, t2);
+  event ResSecret_R(pkIdR, pkIdI, n, nI2, kI2R2) )).
+
+(* An original full session between honest I and R: a fresh resumption secret and the ticket
+   R issued, delivered to I inside the encrypted session. *)
+let Original(pkIdI: pkey, pkIdR: pkey, tkR: bitstring) =
+  new n: bitstring;
+  new rs: bitstring;
+  new nT: bitstring;
+  let ticket = (nT, aeenc(tkR, nT, (rs, pkIdI, n), aad_ticket)) in
+  (   InitiatorResume(pkIdI, pkIdR, n, rs, ticket)
+    | (event RevealState(n); out(c, rs)) ).
+
+process
+  new nmI: bitstring; new nmR: bitstring;
+  new tkI: bitstring; new tkR: bitstring;
+  let pkI = idname(nmI) in
+  let pkR = idname(nmR) in
+  out(c, (pkI, pkR));
+  (   (! Original(pkI, pkR, tkR))
+    | (! Original(pkR, pkI, tkI))
+    | (! ResponderResume(pkR, tkR))
+    | (! ResponderResume(pkI, tkI))
+    | (event RevealTicketKey(pkR); out(c, tkR))
+    | (event RevealTicketKey(pkI); out(c, tkI)) )

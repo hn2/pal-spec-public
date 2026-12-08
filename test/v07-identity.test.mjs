@@ -37,7 +37,7 @@ test('identifier_networkIdUnderTheOldDomain_isRejected', () => {
 
 test('primitive_vectors_validate', () => {
   const r = runPrimitiveValidation();
-  assert.ok(r.sha384 >= 3 && r.merkle >= 6 && r.revisions >= 9 && r.sealed >= 2 && r.sealedRejected >= 4);
+  assert.ok(r.sha384 >= 3 && r.merkle >= 6 && r.revisions >= 9 && r.sealed >= 2 && r.sealedRejected >= 4 && r.cookieRetry === 2);
 });
 
 test('primitive_sealedBoxPositiveWithFlippedTag_isRejectedByTheValidator', () => {
@@ -58,6 +58,21 @@ test('primitive_cookieWithAnotherPort_isRejected', () => {
   const v = clone(vectors('pal3-v0.6-primitive-vectors.json'));
   v.cookie.port += 1;
   assert.throws(() => runPrimitiveValidation(v), /cookie/);
+});
+
+test('primitive_cookieRetryHashOverTheBinder_isRejected', () => {
+  const v = clone(vectors('pal3-v0.6-primitive-vectors.json'));
+  v.helloCookieRetry.helloWithoutCookieHex = v.helloCookieRetry.firstTryHelloHex;
+  assert.throws(() => runPrimitiveValidation(v), /HELLO without cookie/);
+});
+
+test('primitive_cookieRetryWithTheFirstTryBinder_isRejected', () => {
+  const v = clone(vectors('pal3-v0.6-primitive-vectors.json'));
+  const cr = v.helloCookieRetry;
+  const at = (h) => h.indexOf('000a00000030') + 12;
+  const firstBinder = cr.firstTryHelloHex.slice(at(cr.firstTryHelloHex), at(cr.firstTryHelloHex) + 96);
+  cr.retryHelloHex = cr.retryHelloHex.slice(0, at(cr.retryHelloHex)) + firstBinder + cr.retryHelloHex.slice(at(cr.retryHelloHex) + 96);
+  assert.throws(() => runPrimitiveValidation(v), /retry: psk binder/);
 });
 
 test('prekey_vectors_validate', () => {
@@ -147,19 +162,20 @@ test('signaling_missingOrInvalidRecipientSeed_isSignalInvalidNotAThrow', () => {
   const v = vectors('pal3-v0.7-signaling-vectors.json');
   const blob = Buffer.from(v.positive[0].blobHex, 'hex');
   const nowMs = v.positive[0].verifyAtUnixMs;
+  const recipientDigest = Buffer.from(v.recipientIdentityDigestHex, 'hex');
   for (const kemSeed of [undefined, null, Buffer.alloc(3)]) {
-    assert.deepEqual(openSignalingModel(blob, { kemSeed, nowMs }), { error: 'E_PAL3_SIGNAL_INVALID' });
+    assert.deepEqual(openSignalingModel(blob, { kemSeed, recipientDigest, nowMs }), { error: 'E_PAL3_SIGNAL_INVALID' });
   }
   const viaPrekey = Buffer.from(v.positive.find((c) => c.usesPrekey).blobHex, 'hex');
   const prekeys = [{ prekeyId: Buffer.from(v.prekey.prekeyIdHex, 'hex'), kemSeed: undefined, expiresAtMs: v.prekey.expiresAtMs }];
-  assert.deepEqual(openSignalingModel(viaPrekey, { kemSeed: undefined, prekeys, nowMs }), { error: 'E_PAL3_SIGNAL_INVALID' });
+  assert.deepEqual(openSignalingModel(viaPrekey, { kemSeed: undefined, recipientDigest, prekeys, nowMs }), { error: 'E_PAL3_SIGNAL_INVALID' });
 });
 
 test('signaling_fractionalFloatPayload_isAccepted_and_floatOuterVersionIsRejected', () => {
   const v = vectors('pal3-v0.7-signaling-vectors.json');
   const c = v.positive.find((x) => x.name === 'fractionalFloatPayload');
   assert.equal(c.payload.quality, 0.5);
-  const got = openSignalingModel(Buffer.from(c.blobHex, 'hex'), { kemSeed: Buffer.from(v.recipientStaticKemSeedHex, 'hex'), nowMs: c.verifyAtUnixMs });
+  const got = openSignalingModel(Buffer.from(c.blobHex, 'hex'), { kemSeed: Buffer.from(v.recipientStaticKemSeedHex, 'hex'), recipientDigest: Buffer.from(v.recipientIdentityDigestHex, 'hex'), nowMs: c.verifyAtUnixMs });
   assert.equal(got.ok, true);
   assert.equal(got.payload.weights[1], -1.5);
   const r = v.rejected.find((x) => x.name === 'outerVersionFloat');
@@ -170,7 +186,7 @@ test('signaling_compressedInputs_areRejectedNotInflated', () => {
   const v = vectors('pal3-v0.7-signaling-vectors.json');
   for (const name of ['compressedOuter', 'compressedPlaintext', 'compressedInner']) {
     const c = v.rejected.find((x) => x.name === name);
-    const got = openSignalingModel(Buffer.from(c.blobHex, 'hex'), { kemSeed: Buffer.from(c.recipientKemSeedHex, 'hex'), nowMs: c.verifyAtUnixMs });
+    const got = openSignalingModel(Buffer.from(c.blobHex, 'hex'), { kemSeed: Buffer.from(c.recipientKemSeedHex, 'hex'), recipientDigest: Buffer.from(c.recipientDigestHex, 'hex'), nowMs: c.verifyAtUnixMs });
     assert.deepEqual(got, { error: 'E_PAL3_SIGNAL_INVALID' }, name);
   }
 });

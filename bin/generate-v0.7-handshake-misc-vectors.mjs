@@ -5,7 +5,7 @@
 // Every seed is fixed and the encapsulation is deterministic (bin/cnsa2-reference.mjs), so two runs are byte-identical.
 import { resolve } from 'node:path';
 import { loadCnsa2, palCoreArg } from './cnsa2-reference.mjs';
-import { ascii, hex, tlv, u16, u64, vectorDir, writeVector } from './handshake-common.mjs';
+import { ascii, hex, paddedHello, tlv, u16, u64, vectorDir, writeVector } from './handshake-common.mjs';
 
 const { palCore, opt } = palCoreArg('node bin/generate-v0.7-handshake-misc-vectors.mjs --pal-core <path> [--out-dir <dir>]');
 const outDir = opt('--out-dir') || vectorDir;
@@ -29,13 +29,13 @@ const comprehensionBits = [1, 0x7fff, 0x8000, 0xbfff, 0xc000, 0xffff].map((tag) 
 const initiator = x.kemKeyPair('v05-initiator');
 const exchange = x.encapsulate(initiator.publicKey, 'v05-handshake', initiator.secretKey);
 const capabilities = ascii('c2-key-update,core.v1,stream.v1');
-const hello = tlv([
+// Draft 0.7.8: no capabilities_I in HELLO (they travel in FINISH), padded to exactly 2,048 bytes with tag 0x000F.
+const hello = paddedHello([
   [0x0001, Buffer.from('0003', 'hex')],
   [0x0002, Buffer.from('0004', 'hex')],
   [0x0003, x.seed('v05-nonce-i')],
   [0x0004, Buffer.alloc(0)],
   [0x0007, initiator.publicKey],
-  [0x0008, capabilities],
 ]);
 const acceptEntries = [
   [0x0001, Buffer.from('0003', 'hex')],

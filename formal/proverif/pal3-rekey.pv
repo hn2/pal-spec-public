@@ -1,0 +1,115 @@
+(*
+  ProVerif model of the PAL/3 rekey (spec section 5.3), hn2/pal-spec#157.
+
+  Composition: the full handshake is abstracted. An established session between an honest
+  initiator identity I and responder identity R is a fresh exporter_secret_0 and fresh epoch-0
+  record keys known to both, which is what pal3-handshake.pv and pal3-ephemeral.pv prove for
+  honest peers (secret unless a long-term key of the peer leaked before the handshake, or an
+  ephemeral secret or the state of that session leaked). A model with the full handshake
+  underneath exhausted memory (terms grow with the nested transcripts); this one keeps what the
+  rekey depends on.
+
+  On top of each session the session initiator runs one rekey:
+    rekey_init{epoch 1, mlkem_ek'}  and  rekey_resp{epoch 1, mlkem_ct'}
+  as records under the epoch-0 keys, then
+    prk_1 = HKDF-Extract(salt = exporter_secret_0, ikm = mlkem_ss' || SHA-384(mlkem_ek') ||
+            SHA-384(mlkem_ct'))
+  and the epoch-1 keys from prk_1. The attacker can reveal the epoch-0 state of any session at
+  any time (RevealState) and the rekey initiator's ephemeral decapsulation key (RevealEph1).
+  PassiveRekey is one session whose epoch-0 state is revealed BEFORE the rekey and whose rekey
+  messages the attacker reads but does not change.
+
+  Sessions are named by a fresh session name n. Assumptions as in pal3-handshake.pv.
+*)
+
+free c: channel.
+
+type kdk.
+
+fun kpk(kdk): bitstring.
+fun kenc(bitstring, bitstring): bitstring.
+reduc forall ss: bitstring, dk: kdk; kdec(kenc(ss, kpk(dk)), dk) = ss.
+
+fun h(bitstring): bitstring.
+fun hkdfext(bitstring, bitstring): bitstring.
+fun hkdfexp(bitstring, bitstring): bitstring.
+
+fun aeenc(bitstring, bitstring, bitstring, bitstring): bitstring.
+reduc forall k: bitstring, n: bitstring, m: bitstring, ad: bitstring;
+  aedec(k, n, aeenc(k, n, m, ad), ad) = m.
+
+const lbl_k, e1, ch0, i2r, seq1, ctl_ctrl_e0, op_rekey_init, op_rekey_resp: bitstring.
+
+event RevealState(bitstring).
+event RevealEph1(bitstring).
+event Secret1_I(bitstring, bitstring).
+event Secret1_R(bitstring, bitstring).
+event SecretPassive1(bitstring).
+
+(* Executable: an honest rekey completes with nothing revealed. Expected FALSE. *)
+query n: bitstring, k: bitstring;
+  event(Secret1_I(n, k)) && event(Secret1_R(n, k)) ==> event(RevealState(n)).
+
+(* Epoch-1 keys (initiator view) leak only if the epoch-0 state leaked BEFORE the rekey, or
+   if the state and the rekey ephemeral both leak. A state leak after the rekey alone does
+   not expose them. *)
+query n: bitstring, k: bitstring, i: time, j: time;
+  event(Secret1_I(n, k))@i && attacker(k) ==>
+    (event(RevealState(n))@j && j < i)
+    || (event(RevealState(n)) && event(RevealEph1(n))).
+
+(* The same, responder view. *)
+query n: bitstring, k: bitstring, i: time, j: time;
+  event(Secret1_R(n, k))@i && attacker(k) ==>
+    (event(RevealState(n))@j && j < i)
+    || (event(RevealState(n)) && event(RevealEph1(n))).
+
+(* Sanity: without the "state before the rekey" exception. Expected FALSE: an active
+   attacker that holds the epoch-0 keys replaces mlkem_ek' in rekey_init (section 5.3: "not
+   against one who stays active"). *)
+query n: bitstring, k: bitstring;
+  event(Secret1_I(n, k)) && attacker(k) ==>
+    event(RevealState(n)) && event(RevealEph1(n)).
+
+(* Post-compromise security against an attacker that is passive during the rekey. *)
+query k: bitstring;
+  event(SecretPassive1(k)) && attacker(k).
+
+let RekeyInitiator(n: bitstring, ex0: bitstring, kI2R: bitstring, kR2I: bitstring) =
+  new dk1: kdk;
+  out(c, aeenc(kI2R, seq1, (op_rekey_init, e1, kpk(dk1)), ctl_ctrl_e0));
+  (   (event RevealEph1(n); out(c, dk1))
+    | (
+  in(c, rr: bitstring);
+  let (=op_rekey_resp, =e1, ct1: bitstring) = aedec(kR2I, seq1, rr, ctl_ctrl_e0) in
+  let prk1 = hkdfext(ex0, (kdec(ct1, dk1), h(kpk(dk1)), h(ct1))) in
+  event Secret1_I(n, hkdfexp(prk1, (lbl_k, e1, ch0, i2r))) )).
+
+let RekeyResponder(n: bitstring, ex0: bitstring, kI2R: bitstring, kR2I: bitstring) =
+  in(c, ri: bitstring);
+  let (=op_rekey_init, =e1, ek1: bitstring) = aedec(kI2R, seq1, ri, ctl_ctrl_e0) in
+  new ss1: bitstring;
+  let ct1 = kenc(ss1, ek1) in
+  let prk1 = hkdfext(ex0, (ss1, h(ek1), h(ct1))) in
+  event Secret1_R(n, hkdfexp(prk1, (lbl_k, e1, ch0, i2r)));
+  out(c, aeenc(kR2I, seq1, (op_rekey_resp, e1, ct1), ctl_ctrl_e0)).
+
+(* An established session: fresh epoch-0 secrets shared by the two peers. *)
+let Session =
+  new n: bitstring;
+  new ex0: bitstring; new kI2R: bitstring; new kR2I: bitstring;
+  out(c, n);
+  (   RekeyInitiator(n, ex0, kI2R, kR2I)
+    | RekeyResponder(n, ex0, kI2R, kR2I)
+    | (event RevealState(n); out(c, (ex0, kI2R, kR2I))) ).
+
+let PassiveRekey =
+  new ex0: bitstring; new kI2R: bitstring; new kR2I: bitstring;
+  out(c, (ex0, kI2R, kR2I));
+  new dk1: kdk; new ss1: bitstring;
+  let ct1 = kenc(ss1, kpk(dk1)) in
+  out(c, aeenc(kI2R, seq1, (op_rekey_init, e1, kpk(dk1)), ctl_ctrl_e0));
+  out(c, aeenc(kR2I, seq1, (op_rekey_resp, e1, ct1), ctl_ctrl_e0));
+  event SecretPassive1(hkdfexp(hkdfext(ex0, (ss1, h(kpk(dk1)), h(ct1))), (lbl_k, e1, ch0, i2r))).
+
+process (! Session) | (! PassiveRekey)

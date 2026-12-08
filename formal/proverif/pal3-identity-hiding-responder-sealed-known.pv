@@ -1,0 +1,21 @@
+(* As pal3-identity-hiding-responder-sealed.pv, but the attacker also holds the public
+   signaling keys of A and B, as any past contact (or anyone who saw their pal codes) does.
+   It still holds no secret key of A, B or I, and no pair key of I with A or B.
+   Draft 0.7.8 (hn2/pal-spec#154): the responder answers only a SEALED_HELLO whose hello_mac
+   verifies under the pair key of a contact, so holding the public signaling key is no
+   longer enough to make it reveal its identity. *)
+
+process
+  new idskA: skey; new devskA: skey; new dkSigA: kdk;
+  new idskB: skey; new devskB: skey; new dkSigB: kdk;
+  new idskI: skey; new devskI: skey;
+  new pairIA: bitstring; new pairIB: bitstring;
+  let certA = mkcert(idskA, pk(devskA)) in
+  let certB = mkcert(idskB, pk(devskB)) in
+  let certI = mkcert(idskI, pk(devskI)) in
+  out(c, (pk(idskA), certA, pk(idskB), certB, pk(idskI), certI));
+  out(c, (kpk(dkSigA), kpk(dkSigB)));
+  (   (! ResponderSealed(choice[pk(idskA), pk(idskB)], choice[devskA, devskB], choice[certA, certB],
+                         choice[dkSigA, dkSigB], choice[pairIA, pairIB]))
+    | (! InitiatorSealed(pk(idskI), devskI, certI, caps0, choice[pk(idskA), pk(idskB)],
+                         choice[kpk(dkSigA), kpk(dkSigB)], choice[pairIA, pairIB])) )

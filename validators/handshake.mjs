@@ -108,6 +108,7 @@ export function runValidation(v = vectorFile('pal3-v0.5-vectors.json')) {
   const clearFields = parseTlv(acceptClear);
   if (!helloFields || !clearFields) fail('HELLO or ACCEPT does not parse');
   eq(helloFields.get(0x0007), kem.ek, 'HELLO tag 0x0007 ek');
+  if (!helloTlvOk(hello)) fail('HELLO is not a 2,048-byte HELLO of Draft 0.7.8 (no capabilities_I, zero padding last)');
   eq(clearFields.get(0x0006), kem.ct, 'ACCEPT tag 0x0006 ct');
   const thHs = c2.sha384(hello, acceptClear);
   eq(thHs, e.thHsHex, 'th_hs');
@@ -303,8 +304,25 @@ export function runHeaderProtectionValidation(v = vectorFile('pal3-v0.6-header-p
 }
 
 // --- pal3-v0.6-sealed-hello-vectors.json ----------------------------------------------------------------------------------
-const HELLO_AAD = ascii('pal3-sealed-hello-v2');
-function decideSealedHello({ recordHex, openedWith, heldPrekeyIdHex }) {
+const HELLO_AAD = ascii('pal3-sealed-hello-v3');
+const HELLO_MAC = 48;
+const HELLO_TS = 8;
+const HELLO_WINDOW_MS = 5 * 60 * 1000;
+export const HELLO_SIZE = 2048;
+const helloMac = (helloKey, mlkemCt, digest, ts, helloRecord) =>
+  c2.hmac384(c2.hkdfExpand384(helloKey, 'pal3-sealed-hello-mac-v1', 32), HELLO_AAD, mlkemCt, digest, u64(ts), helloRecord);
+
+// 5.1 (Draft 0.7.8): a HELLO TLV is exactly 2,048 bytes, carries no tag 0x0006, 0x0008 or extension tag, and ends with zero padding (0x000F).
+export function helloTlvOk(tlvBytes) {
+  if (tlvBytes.length !== HELLO_SIZE) return false;
+  const fields = parseTlv(tlvBytes);
+  if (!fields) return false;
+  const tags = [...fields.keys()];
+  if (tags.some((t) => t === 0x0006 || t === 0x0008 || t >= 0x8000) || tags.at(-1) !== 0x000f) return false;
+  return fields.get(0x000f).every((b) => b === 0);
+}
+
+function decideSealedHello({ recordHex, openedWith, heldPrekeyIdHex, recipientDigestHex, contactKeysHex, receiverNowMs }) {
   const rec = unhex(recordHex);
   if (rec.length < 20 || rec[0] !== 0x04 || rec.readUInt32BE(16) !== rec.length - 20) return 'E_PAL3_HANDSHAKE_INVALID';
   const fields = parseTlv(rec.subarray(20));
@@ -314,7 +332,18 @@ function decideSealedHello({ recordHex, openedWith, heldPrekeyIdHex }) {
   const prekeyId = fields.get(0x0004);
   if (fields.has(0x0001) || ct?.length !== c2.SIZES.kemCiphertext || !body || body.length < c2.SIZES.gcmTag) return 'E_PAL3_HANDSHAKE_INVALID';
   if (prekeyId && (prekeyId.length !== 8 || hexOf(prekeyId) !== heldPrekeyIdHex)) return 'E_PAL3_HANDSHAKE_INVALID';
-  return c2.sealOpen(unhex(openedWith.mlkemSeedHex), Buffer.concat([ct, body]), HELLO_AAD) ? 'accepted' : 'E_PAL3_HANDSHAKE_AUTH_FAILED';
+  const plaintext = c2.sealOpen(unhex(openedWith.mlkemSeedHex), Buffer.concat([ct, body]), HELLO_AAD);
+  if (!plaintext) return 'E_PAL3_HANDSHAKE_AUTH_FAILED';
+  if (plaintext.length < 20 + HELLO_TS + HELLO_MAC) return 'E_PAL3_HANDSHAKE_AUTH_FAILED';
+  const helloRecord = plaintext.subarray(0, plaintext.length - HELLO_TS - HELLO_MAC);
+  const ts = Number(plaintext.readBigUInt64BE(plaintext.length - HELLO_TS - HELLO_MAC));
+  const mac = plaintext.subarray(plaintext.length - HELLO_MAC);
+  const digest = unhex(recipientDigestHex);
+  const verified = contactKeysHex.map((k) => helloMac(unhex(k), ct, digest, ts, helloRecord).equals(mac)).includes(true);
+  if (!verified) return 'E_PAL3_HANDSHAKE_AUTH_FAILED';
+  if (Math.abs(ts - receiverNowMs) > HELLO_WINDOW_MS) return 'E_PAL3_HANDSHAKE_AUTH_FAILED';
+  if (helloRecord[0] !== 0x01 || helloRecord.readUInt32BE(16) !== helloRecord.length - 20) return 'E_PAL3_HANDSHAKE_INVALID';
+  return helloTlvOk(helloRecord.subarray(20)) ? 'accepted' : 'E_PAL3_HANDSHAKE_INVALID';
 }
 
 export function runSealedHelloValidation(v = vectorFile('pal3-v0.6-sealed-hello-vectors.json')) {
@@ -326,7 +355,14 @@ export function runSealedHelloValidation(v = vectorFile('pal3-v0.6-sealed-hello-
     eq(unhex(s.aadHex), HELLO_AAD, `${label}: aad`);
     const key = c2.sealKey(kem.ss, kem.ct, kem.ek);
     eq(key, s.sealKeyHex, `${label}: seal key`);
+    const helloRecord = unhex(s.helloRecordHex);
+    const macKey = c2.hkdfExpand384(unhex(s.helloKeyHex), 'pal3-sealed-hello-mac-v1', 32);
+    eq(macKey, s.helloMacKeyHex, `${label}: hello_mac key`);
+    eq(helloMac(unhex(s.helloKeyHex), kem.ct, unhex(s.recipientDigestHex), s.timestampMs, helloRecord), s.helloMacHex, `${label}: hello_mac`);
+    if (!s.contactKeysHex.includes(s.helloKeyHex)) fail(`${label}: hello_key is not a contact key`);
     const plaintext = unhex(s.plaintextHex);
+    eq(plaintext, Buffer.concat([helloRecord, u64(s.timestampMs), unhex(s.helloMacHex)]), `${label}: plaintext`);
+    if (!helloTlvOk(helloRecord.subarray(20))) fail(`${label}: the inner HELLO is not a 2,048-byte HELLO of Draft 0.7.8`);
     const body = unhex(s.ciphertextHex);
     if (body.length !== plaintext.length + c2.SIZES.gcmTag) fail(`${label}: ciphertext length`);
     const opened = c2.aesGcmOpen(key, Buffer.alloc(12), body, HELLO_AAD);
@@ -340,7 +376,7 @@ export function runSealedHelloValidation(v = vectorFile('pal3-v0.6-sealed-hello-
     const payload = encodeTlv(entries);
     eq(payload, s.payloadHex, `${label}: payload`);
     eq(Buffer.concat([recordHeader({ type: 0x04, epoch: 0, streamId: 0, seq: 0, length: payload.length }), payload]), s.recordHex, `${label}: record`);
-    if (decideSealedHello({ recordHex: s.recordHex, openedWith: s.recipient, heldPrekeyIdHex: s.prekeyIdHex }) !== 'accepted') fail(`${label}: not accepted`);
+    if (decideSealedHello({ ...s, openedWith: s.recipient, heldPrekeyIdHex: s.prekeyIdHex }) !== 'accepted') fail(`${label}: not accepted`);
   });
   v.sealedHelloRejected.forEach((r, n) => {
     const got = decideSealedHello(r);

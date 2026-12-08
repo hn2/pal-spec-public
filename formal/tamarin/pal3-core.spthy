@@ -1,0 +1,150 @@
+/*
+  Shared part of the leak, rekey and resumption models (hn2/pal-spec#159): the primitives, the
+  restrictions, a single-device identity, key reveals and the FULL handshake of
+  pal3-handshake.spthy (spec 5.1-5.2, Draft 0.7.13) with the extra facts the three models build on.
+  There is no abstraction of the handshake: rekey and resumption run on top of it.
+  Not included from pal3-handshake.spthy: the multi-identity host (the models here are about
+  leaks, rekey and resumption of single-device identities, like the ProVerif models of #157).
+*/
+
+builtins: hashing, signing
+
+functions: kpk/1, kenc/2, kdec/2, hkdfext/2, hkdfexp/2, aeenc/4, aedec/4, hmac/2
+
+equations:
+  kdec(kenc(ss, kpk(dk)), dk) = ss,
+  aedec(k, n, aeenc(k, n, m, ad), ad) = m
+
+restriction Eq:
+  "All x y #i. Eq(x, y) @ i ==> x = y"
+
+restriction RegisterOnce:
+  "All A #i #j. Registered(A) @ i & Registered(A) @ j ==> #i = #j"
+
+rule Register_Identity:
+  let pkId  = pk(~idsk)
+      pkDev = pk(~devsk)
+      body  = <'devcert', pkDev, pkId>
+      cert  = <body, sign(<'pal3-devcert-v1', h(body)>, ~idsk)>
+  in
+  [ Fr(~idsk), Fr(~devsk) ]
+  --[ Registered($A) ]->
+  [ !IdKey($A, ~idsk), !DevKey($A, ~devsk), !OwnDevKey($A, ~devsk), !Cert($A, cert), !Pk($A, pkId),
+    Out(pkId), Out(cert) ]
+
+rule Reveal_IdKey:
+  [ !IdKey(A, k) ] --[ RevealId(A) ]-> [ Out(k) ]
+
+rule Reveal_DevKey:
+  [ !OwnDevKey(A, k) ] --[ RevealDev(A) ]-> [ Out(k) ]
+
+/* Initiator: fresh ML-KEM-1024 key pair, HELLO in the clear. It has pinned R's identity key. */
+rule I_1_Hello:
+  let hello = <'hello', 'suites-0004', ~nI, kpk(~dkI)>
+  in
+  [ Fr(~tid), Fr(~nI), Fr(~dkI), !Pk($R, pkIdR) ]
+  --[ Start_I(~tid, $I, $R) ]->
+  [ St_I_1(~tid, $I, $R, pkIdR, ~nI, ~dkI), !EphI(~nI, ~dkI), Out(hello) ]
+
+/* Responder: encapsulate to ek_I, derive k_id, send its identity encrypted and signed. */
+rule R_1_Accept:
+  let hello    = <'hello', 'suites-0004', nI, ekI>
+      ct       = kenc(~ss, ekI)
+      accClear = <'accept', 'v3', 's0004', ~nR, ct>
+      thHs     = h(<hello, accClear>)
+      prkHs    = hkdfext(thHs, ~ss)
+      kId      = hkdfexp(prkHs, 'pal3-hs-id-v2')
+      idBodyR  = <certR, 'rev-R'>
+      sigR     = sign(<'pal3-hs-v2', 'pal3-hs-v2-responder', h(<hello, accClear, idBodyR>)>, ~devskR)
+      encId    = aeenc(kId, 'zero12', <idBodyR, sigR>, thHs)
+      accept   = <accClear, encId>
+      th       = h(<hello, accept>)
+      prk0     = hkdfext(th, prkHs)
+      kI2R     = hkdfexp(prk0, <'pal3-k-v1', 'e0', 'ch0', 'i2r'>)
+      kR2I     = hkdfexp(prk0, <'pal3-k-v1', 'e0', 'ch0', 'r2i'>)
+      ex0      = hkdfexp(prk0, <'pal3-exp-v1', 'e0'>)
+  in
+  [ In(hello), Fr(~tid), Fr(~nR), Fr(~ss), !DevKey($R, ~devskR), !Cert($R, certR) ]
+  --[ Running_R($R, <th, kI2R, kR2I>) ]->
+  [ St_R_1(~tid, $R, nI, hello, accept, prk0, ex0, kI2R, kR2I), !EphR(nI, ~ss), Out(accept) ]
+
+/* Initiator: decapsulate, open the identity, check the pin, the certificate and sig_R; send FINISH. */
+rule I_2_Finish:
+  let ekI      = kpk(~dkI)
+      hello    = <'hello', 'suites-0004', ~nI, ekI>
+      ct       = kenc(ss, ekI)
+      accClear = <'accept', 'v3', 's0004', nR, ct>
+      thHs     = h(<hello, accClear>)
+      prkHs    = hkdfext(thHs, ss)
+      kId      = hkdfexp(prkHs, 'pal3-hs-id-v2')
+      bodyR    = <'devcert', pkDevR, pkIdR>
+      certR    = <bodyR, csigR>
+      idBodyR  = <certR, revR>
+      encId    = aeenc(kId, 'zero12', <idBodyR, sigR>, thHs)
+      accept   = <accClear, encId>
+      th       = h(<hello, accept>)
+      prk0     = hkdfext(th, prkHs)
+      kI2R     = hkdfexp(prk0, <'pal3-k-v1', 'e0', 'ch0', 'i2r'>)
+      kR2I     = hkdfexp(prk0, <'pal3-k-v1', 'e0', 'ch0', 'r2i'>)
+      ex0      = hkdfexp(prk0, <'pal3-exp-v1', 'e0'>)
+      expIdR   = h(<'pal3-identity-v2', pkIdR>)
+      finBody  = <certI, 'rev-I', expIdR, 'caps-I'>
+      sigI     = sign(<'pal3-hs-v2', 'pal3-hs-v2-initiator', h(<hello, accept, finBody>)>, ~devskI)
+      finish   = aeenc(kI2R, 'seq0', <finBody, sigI>, 'ctl-ctrl-e0')
+  in
+  [ St_I_1(~tid, $I, $R, pkIdR, ~nI, ~dkI), In(accept),
+    !DevKey($I, ~devskI), !Cert($I, certI) ]
+  --[ Eq(verify(csigR, <'pal3-devcert-v1', h(bodyR)>, pkIdR), true),
+      Eq(verify(sigR, <'pal3-hs-v2', 'pal3-hs-v2-responder', h(<hello, accClear, idBodyR>)>, pkDevR), true),
+      Running_I($I, $R, <th, kI2R, kR2I>),
+      Commit_I($I, $R, <th, kI2R, kR2I>),
+      HsDone_I($I, $R, ~nI),
+      Secret0_I($I, $R, ~nI, kI2R), Secret0_I($I, $R, ~nI, kR2I) ]->
+  [ St_I_2(~tid, $I, $R, ~nI, prk0, ex0, kI2R, kR2I), Out(finish) ]
+
+/* Responder: open FINISH, check the certificate and sig_I, learn the initiator identity; send READY. */
+rule R_2_Ready:
+  let bodyI   = <'devcert', pkDevI, pkIdI>
+      certI   = <bodyI, csigI>
+      finBody = <certI, revI, expIdR, capsI>
+      finish  = aeenc(kI2R, 'seq0', <finBody, sigI>, 'ctl-ctrl-e0')
+      th      = h(<hello, accept>)
+      ready   = aeenc(kR2I, 'seq0', 'ready', 'ctl-ctrl-e0')
+  in
+  [ St_R_1(~tid, $R, nI, hello, accept, prk0, ex0, kI2R, kR2I), In(finish), !Pk($I, pkIdI), !Pk($R, pkIdR) ]
+  --[ Eq(expIdR, h(<'pal3-identity-v2', pkIdR>)),
+      Eq(verify(csigI, <'pal3-devcert-v1', h(bodyI)>, pkIdI), true),
+      Eq(verify(sigI, <'pal3-hs-v2', 'pal3-hs-v2-initiator', h(<hello, accept, finBody>)>, pkDevI), true),
+      Commit_R($R, $I, <th, kI2R, kR2I>),
+      HsDone_R($R, $I, nI),
+      Secret0_R($R, $I, nI, kI2R), Secret0_R($R, $I, nI, kR2I) ]->
+  [ St_R_2(~tid, $R, $I, nI, h(certI), prk0, ex0, kI2R, kR2I), Out(ready) ]
+
+/* Initiator: READY confirms that the responder derived the same keys. The epoch-0 state of the
+   session (prk_0, exporter_secret_0, record keys) is then held by both sides. */
+rule I_3_Confirm:
+  [ St_I_2(~tid, $I, $R, nI, prk0, ex0, kI2R, kR2I), In(aeenc(kR2I, 'seq0', 'ready', 'ctl-ctrl-e0')) ]
+  --[ Confirm_I($I, $R, nI) ]->
+  [ St_I_3(~tid, $I, $R, nI, prk0, ex0, kI2R, kR2I), !State(nI, <prk0, ex0, kI2R, kR2I>) ]
+
+/* ------------------------------------------------------------ leaks of ephemeral secrets and state */
+
+rule Reveal_EphI:
+  [ !EphI(nI, dk) ] --[ RevealEphI(nI) ]-> [ Out(dk) ]
+
+rule Reveal_EphR:
+  [ !EphR(nI, ss) ] --[ RevealEphR(nI) ]-> [ Out(ss) ]
+
+rule Reveal_State:
+  [ !State(nI, s) ] --[ RevealState(nI) ]-> [ Out(s) ]
+
+#ifdef EXEC
+/* Used only for the executable lemmas (run with -DEXEC): no reveal rule ever fires. This prunes the
+   search far better than the same guard inside the lemma. */
+restriction NoLeaks:
+  "not (Ex A #r. RevealId(A) @ r) & not (Ex A #r. RevealDev(A) @ r)
+   & not (Ex x #r. RevealEphI(x) @ r) & not (Ex x #r. RevealEphR(x) @ r)
+   & not (Ex x #r. RevealState(x) @ r) & not (Ex x #r. RevealEph1(x) @ r)
+   & not (Ex x #r. RevealTicketKey(x) @ r) & not (Ex x #r. RevealEphI2(x) @ r)
+   & not (Ex x #r. RevealEphR2(x) @ r)"
+#endif

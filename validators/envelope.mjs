@@ -25,8 +25,8 @@ const sortKeys = (v) => (v === null || typeof v !== 'object' ? v : Array.isArray
 export const canonicalJson = (o) => JSON.stringify(sortKeys(o));
 export const signingHash = (envelope) => { const { sig: _s, ...rest } = envelope; return c2.sha384(Buffer.from(canonicalJson(rest), 'utf8')); };
 
-// Wire form -> in-memory form. A from or sig that is present and not the canonical compact form is E_INVALID. A sealed _cipher
-// with _b64 true is restored when it is canonical and left as it is otherwise (the signature then does not verify).
+// Wire form -> in-memory form (16.2). A from or sig that is present and not the canonical compact form is E_INVALID, and so is
+// a sealed _cipher without _b64 true or that is not canonical unpadded base64url.
 export function decodeWire(wire) {
   const out = { ...wire };
   for (const [name, bytes] of [['from', c2.SIZES.dsaPublicKey], ['sig', c2.SIZES.dsaSignature]]) {
@@ -36,10 +36,12 @@ export function decodeWire(wire) {
     out[name] = hex(buf);
   }
   const p = wire.payload;
-  if (p && typeof p === 'object' && p._b64 === true) {
+  if (p && typeof p === 'object' && p._cipher !== undefined) {
+    if (p._b64 !== true) return { error: 'E_INVALID' };
     const { _b64, ...rest } = p;
     const cipher = typeof rest._cipher === 'string' && B64URL.test(rest._cipher) ? Buffer.from(rest._cipher, 'base64url') : null;
-    out.payload = cipher && cipher.toString('base64url') === rest._cipher ? { ...rest, _cipher: hex(cipher) } : p;
+    if (!cipher || cipher.toString('base64url') !== rest._cipher) return { error: 'E_INVALID' };
+    out.payload = { ...rest, _cipher: hex(cipher) };
   }
   return { envelope: out };
 }
@@ -97,7 +99,7 @@ export function runEnvelopeValidation(v = vectorFile('pal3-v0.7-envelope-vectors
     }
     if (receive(p.wire, v.context) !== 'ok') fail(`${p.name}: receive`);
   }
-  for (const needed of ['hexWireForm', 'hexFromOnly', 'hexSigOnly', 'fromTruncated', 'sigPadded', 'sigStandardBase64Alphabet', 'sigNonCanonicalTrailingBits', 'versionOne', 'payloadChangedAfterSigning', 'relayFlagAddedAfterSigning', 'signatureBitFlipped', 'cipherNotCanonical', 'cipherHexWithB64Flag']) {
+  for (const needed of ['hexWireForm', 'hexFromOnly', 'hexSigOnly', 'fromTruncated', 'sigPadded', 'sigStandardBase64Alphabet', 'sigNonCanonicalTrailingBits', 'versionOne', 'payloadChangedAfterSigning', 'relayFlagAddedAfterSigning', 'signatureBitFlipped', 'cipherNotCanonical', 'cipherHexWithB64Flag', 'cipherHexWithoutB64Flag']) {
     if (!v.rejected.some((r) => r.name === needed)) fail(`${needed} is required`);
   }
   for (const r of v.rejected) {
