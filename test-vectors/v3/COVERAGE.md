@@ -27,7 +27,6 @@ Out of scope for vectors, with the reason. These sections keep their `partial` s
 | section | title | vector file | case ids | status |
 |---|---|---|---|---|
 | 3.2 | C2 — PAL-UDP (Normative) | pal3-v0.6-header-protection-vectors.json, pal3-v0.6-reset-vectors.json | protectedPackets,rejectedPackets,statelessResetToken | partial |
-| 3.4 | C3 — PAL-TCP (Client-Server Only) | - | - | none |
 | 4 | Rendezvous & NAT Traversal | pal3-v0.6-beacon-vectors.json, pal3-v0.6-pair-rendezvous-vectors.json, pal3-v0.6-prekey-vectors.json, pal3-v0.7-signaling-vectors.json | pairBeacon,pairKey,mailboxLocationsToB,mailboxLocationsToA,inboxLocations,signedPrekey,positive,rejected,replay | partial |
 | 4.1 | NAT Traversal Hierarchy (N1–N7) | pal3-v0.6-nat-traversal-vectors.json | addresses,observations,punchPlans,relay,punchPacing,portPrediction,dhtExternalAddress | partial |
 | 4.4 | Identity Pins | pal3-v0.5-vectors.json, pal3-v0.7-phrase-identity-vectors.json | identityDigest,phraseKeys | covered |
