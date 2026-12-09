@@ -1,4 +1,4 @@
-// Generates test-vectors/v3/pal3-v0.6-registry-vectors.json (spec appendix A.6 and sections 5.1, 12.5 item 4).
+// Generates test-vectors/v3/pal3-v0.7-registry-vectors.json (spec appendix A.6 and sections 5.1, 12.5 item 4).
 // Run: node bin/generate-v0.6-registry-vectors.mjs --pal-core <path to the hn2/pal-core checkout> [--out <file>]
 // The decisions are written from the rules of A.6 and 5.1 (one registered suite, 0x0004), nothing random reaches the file.
 import { resolve } from 'node:path';
@@ -92,7 +92,7 @@ const registrationRejected = [
   return { name, description, ...r, expectedError };
 });
 
-writeVector(out || resolve(vectorDir, 'pal3-v0.6-registry-vectors.json'), {
+writeVector(out || resolve(vectorDir, 'pal3-v0.7-registry-vectors.json'), {
   specVersion: '0.7.0',
   section: 'A.6',
   description: 'Protocol version and suite registry: the HELLO version_list and suite_list decision (the single E_PAL3_DOWNGRADE of 12.5 item 4), the initiator check of the ACCEPT suite (5.1), capability token encoding and intersection, and the registration rules of cipher suites (a new suite names only CNSA 2.0 algorithms). Suite 0x0004 is the only registered suite; 0x0001 is withdrawn and 0x0002, 0x0003 are not assigned.',

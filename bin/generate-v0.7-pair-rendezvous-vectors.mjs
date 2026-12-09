@@ -1,4 +1,4 @@
-// Generates test-vectors/v3/pal3-v0.6-pair-rendezvous-vectors.json (spec 4: first-contact pair key v2, inbox location, mailbox
+// Generates test-vectors/v3/pal3-v0.7-pair-rendezvous-vectors.json (spec 4: first-contact pair key v2, inbox location, mailbox
 // locations) with @hn2/protocol/crypto. Two identities come from fixed 32-byte phrase seeds through identityFromSeed.
 // Run: node bin/generate-v0.7-pair-rendezvous-vectors.mjs --pal-core <path to the hn2/pal-core checkout> [--out <file>]
 import { writeFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { loadCnsa2, palCoreArg } from './cnsa2-reference.mjs';
 
 const { palCore, out: outArg } = palCoreArg('node bin/generate-v0.7-pair-rendezvous-vectors.mjs --pal-core <path> [--out <file>]');
-const out = outArg || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.6-pair-rendezvous-vectors.json');
+const out = outArg || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.7-pair-rendezvous-vectors.json');
 const { crypto: c, seed, identity, hex } = await loadCnsa2(palCore);
 
 const A = identity('pair-A');

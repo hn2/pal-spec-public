@@ -1,10 +1,10 @@
-// Generates test-vectors/v3/pal3-v0.6-enrollment-binding-vectors.json (spec 11.3 item 2 and 11.2 item 2, hn2/pal-spec#94).
+// Generates test-vectors/v3/pal3-v0.7-enrollment-binding-vectors.json (spec 11.3 item 2 and 11.2 item 2, hn2/pal-spec#94).
 // Both are product behaviour with no reference implementation in pal-core: each case records inputs and the expected decision, written from the
 // specification text. validate.mjs checks them with a model written from the same text; a product replays the file against its own code.
 // Draft 0.7.0: identities are named by their 48-byte identity digest (96 hex). Run: node bin/generate-v0.6-enrollment-binding-vectors.mjs --pal-core <path> [--out <file>]
 import { init } from './objects-support.mjs';
 
-const g = await init('node bin/generate-v0.6-enrollment-binding-vectors.mjs --pal-core <path> [--out <file>]', import.meta.url, 'pal3-v0.6-enrollment-binding-vectors.json');
+const g = await init('node bin/generate-v0.6-enrollment-binding-vectors.mjs --pal-core <path> [--out <file>]', import.meta.url, 'pal3-v0.7-enrollment-binding-vectors.json');
 const idA = g.hex(g.person('binding-a').digest);
 const idB = g.hex(g.person('binding-b').digest);
 

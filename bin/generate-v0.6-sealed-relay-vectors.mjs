@@ -1,4 +1,4 @@
-// Generates test-vectors/v3/pal3-v0.6-sealed-relay-vectors.json for section 14.10 (relay-seal.v1 and relay-multihop.v1), Draft 0.7.0.
+// Generates test-vectors/v3/pal3-v0.7-sealed-relay-vectors.json for section 14.10 (relay-seal.v1 and relay-multihop.v1), Draft 0.7.0.
 // The reservation body is signed by the relay with ML-DSA-87 (context pal3-relay-sealed-v2); relay_token is sealed with AES-256-GCM.
 // Run: node bin/generate-v0.6-sealed-relay-vectors.mjs --pal-core <pal-core checkout> [--out <file>]
 import { createHmac, createHash } from 'node:crypto';
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { loadCnsa2, palCoreArg } from './cnsa2-reference.mjs';
 
 const { palCore, out: outArg } = palCoreArg('node bin/generate-v0.6-sealed-relay-vectors.mjs --pal-core <checkout> [--out <file>]');
-const out = outArg || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.6-sealed-relay-vectors.json');
+const out = outArg || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.7-sealed-relay-vectors.json');
 const { crypto: c, sign, identity, seed, encodeValue, hex } = await loadCnsa2(palCore);
 
 const SEALED_DOMAIN = 'pal3-relay-sealed-v2';

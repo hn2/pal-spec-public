@@ -1,13 +1,13 @@
-// Generates pal3-v0.6-transport-vectors.json: the mailbox location key v2 and the ML-DSA-87 mailbox blob v3 of section 14.6 (Draft 0.7.0).
-// Run: node test-vectors/v3/pal3-v0.6-transport-generate.mjs --pal-core <pal-core checkout> [--out <file>]
+// Generates pal3-v0.7-transport-vectors.json: the mailbox location key v2 and the ML-DSA-87 mailbox blob v3 of section 14.6 (Draft 0.7.0).
+// Run: node test-vectors/v3/pal3-v0.7-transport-generate.mjs --pal-core <pal-core checkout> [--out <file>]
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadCnsa2, palCoreArg } from '../../bin/cnsa2-reference.mjs';
 
-const { palCore, out: outArg } = palCoreArg('node pal3-v0.6-transport-generate.mjs --pal-core <checkout> [--out <file>]');
-const out = outArg || resolve(dirname(fileURLToPath(import.meta.url)), 'pal3-v0.6-transport-vectors.json');
+const { palCore, out: outArg } = palCoreArg('node pal3-v0.7-transport-generate.mjs --pal-core <checkout> [--out <file>]');
+const out = outArg || resolve(dirname(fileURLToPath(import.meta.url)), 'pal3-v0.7-transport-vectors.json');
 const { sign, identity, seed, hex } = await loadCnsa2(palCore);
 
 const MAILBOX_CONTEXT = 'palexplorer-mailbox-v3';
@@ -71,7 +71,7 @@ const mailboxBlobV3Rejected = [
 const out_ = {
   specVersion: '0.7.0',
   description: 'Chat mailbox location key v2 over a 96-hex identity digest and mailbox blob v3 signed with ML-DSA-87 (section 14.6).',
-  generatedBy: 'test-vectors/v3/pal3-v0.6-transport-generate.mjs',
+  generatedBy: 'test-vectors/v3/pal3-v0.7-transport-generate.mjs',
   mailboxLocationKey: {
     recipientIdentityDigest,
     unixSeconds,

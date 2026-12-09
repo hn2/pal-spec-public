@@ -1,4 +1,4 @@
-// Generates test-vectors/v3/pal3-v0.6-hardening-vectors.json (spec section 11.2 items 1, 3, 4, 5, 7).
+// Generates test-vectors/v3/pal3-v0.7-hardening-vectors.json (spec section 11.2 items 1, 3, 4, 5, 7).
 // Run: node bin/generate-v0.6-hardening-vectors.mjs --pal-core <path to the hn2/pal-core checkout> [--out <file>]
 // Nothing random reaches the file: reassembly scenarios use fixed frames and message ids, the clock is a scenario input, the
 // ML-KEM-1024 keys come from fixed seeds. URI and reassembly decisions come from pal-core (carrier.js); the ML-KEM-1024 input
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { loadCnsa2, palCoreArg } from './cnsa2-reference.mjs';
 
 const { palCore, out: outArg } = palCoreArg('node bin/generate-v0.6-hardening-vectors.mjs --pal-core <path> [--out <file>]');
-const out = outArg || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.6-hardening-vectors.json');
+const out = outArg || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.7-hardening-vectors.json');
 const { crypto: c, kemKeyPair, signKeyPair, sign, lib, hex } = await loadCnsa2(palCore);
 const carrier = await lib('pal3/carrier.js');
 const { MAX_DATA_PAYLOAD } = await lib('pal3/records.js');

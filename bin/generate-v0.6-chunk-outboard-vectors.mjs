@@ -1,4 +1,4 @@
-// Generates test-vectors/v3/pal3-v0.6-chunk-outboard-vectors.json (spec section 8.1.1) with the reference implementation.
+// Generates test-vectors/v3/pal3-v0.7-chunk-outboard-vectors.json (spec section 8.1.1) with the reference implementation.
 // Run: node bin/generate-v0.6-chunk-outboard-vectors.mjs --pal-core <path to the hn2/pal-core checkout> [--out <file>]
 // The content is a fixed byte pattern (byte i = (31 * i + 7) mod 251), so the file holds hashes and no content and two runs are byte-identical.
 import { writeFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
 const palCore = opt('--pal-core');
 if (!palCore) { console.error('usage: node bin/generate-v0.6-chunk-outboard-vectors.mjs --pal-core <path> [--out <file>]'); process.exit(2); }
-const out = opt('--out') || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.6-chunk-outboard-vectors.json');
+const out = opt('--out') || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.7-chunk-outboard-vectors.json');
 const lib = (file) => import(pathToFileURL(resolve(palCore, 'packages/protocol/lib', file)).href);
 
 const { ChunkOutboard, ChunkVerifier, EMPTY_CHUNK_ROOT, encodeBlockOutboard, decodeBlockOutboard, CHUNK_BYTES } = await lib('pal3/chunkOutboard.js');

@@ -1,7 +1,7 @@
 {
   "specVersion": "0.7.0",
   "description": "Chat mailbox location key v2 over a 96-hex identity digest and mailbox blob v3 signed with ML-DSA-87 (section 14.6).",
-  "generatedBy": "test-vectors/v3/pal3-v0.6-transport-generate.mjs",
+  "generatedBy": "test-vectors/v3/pal3-v0.7-transport-generate.mjs",
   "mailboxLocationKey": {
     "recipientIdentityDigest": "abababababababababababababababababababababababababababababababababababababababababababababababab",
     "unixSeconds": 1794744000,

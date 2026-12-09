@@ -1,9 +1,9 @@
-// Generates test-vectors/v3/pal3-v0.6-extension-signing-vectors.json (spec section 12.2, A.5 item 7) for Draft 0.7.0 (v: 4, ML-DSA-87, signerPk).
+// Generates test-vectors/v3/pal3-v0.7-extension-signing-vectors.json (spec section 12.2, A.5 item 7) for Draft 0.7.0 (v: 4, ML-DSA-87, signerPk).
 // Run: node bin/generate-v0.6-extension-signing-vectors.mjs --pal-core <path to the hn2/pal-core checkout with dependencies> [--out <file>]
 // Identities come from fixed seeds and ML-DSA-87 is signed in the deterministic mode (bin/cnsa2-reference.mjs), so two runs are byte-identical.
 import { init, flipAt } from './objects-support.mjs';
 
-const g = await init('node bin/generate-v0.6-extension-signing-vectors.mjs --pal-core <path> [--out <file>]', import.meta.url, 'pal3-v0.6-extension-signing-vectors.json');
+const g = await init('node bin/generate-v0.6-extension-signing-vectors.mjs --pal-core <path> [--out <file>]', import.meta.url, 'pal3-v0.7-extension-signing-vectors.json');
 const { hex, person, signedEntry, envelope, encodeValue: enc } = g;
 
 const root = person('ext-root');

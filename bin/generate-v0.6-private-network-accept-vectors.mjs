@@ -1,4 +1,4 @@
-// Generates test-vectors/v3/pal3-v0.6-private-network-accept-vectors.json (spec sections 13.2 network fields, 13.4, 13.5, 13.6), Draft 0.7.0.
+// Generates test-vectors/v3/pal3-v0.7-private-network-accept-vectors.json (spec sections 13.2 network fields, 13.4, 13.5, 13.6), Draft 0.7.0.
 // Run: node bin/generate-v0.6-private-network-accept-vectors.mjs --pal-core <pal-core checkout> [--out <file>]
 // Profiles and handovers are signed with ML-DSA-87 (context palexplorer-private-network-v5 and ...-handover-v3, deterministic mode). The expected
 // decision of every case is written here by hand from the specification text and the desktop implementation (hn2/palexplorer lib/core/privateNetwork.js,
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { loadCnsa2, palCoreArg } from './cnsa2-reference.mjs';
 
 const { palCore, out: outArg } = palCoreArg('node bin/generate-v0.6-private-network-accept-vectors.mjs --pal-core <checkout> [--out <file>]');
-const out = outArg || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.6-private-network-accept-vectors.json');
+const out = outArg || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.7-private-network-accept-vectors.json');
 const { sign, identity, seed, hex } = await loadCnsa2(palCore);
 
 const PROFILE_CONTEXT = 'palexplorer-private-network-v5';

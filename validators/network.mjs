@@ -85,7 +85,7 @@ export function verifyHandover(o, profile, { fileSizeBytes = 0 } = {}) {
 }
 
 // 13.1-13.3
-export function runPrivateNetworkValidation(v = vectorFile('pal3-v0.6-private-network-vectors.json')) {
+export function runPrivateNetworkValidation(v = vectorFile('pal3-v0.7-private-network-vectors.json')) {
   const fail = (m) => { throw new Error(`private-network vector: ${m}`); };
   requireSpec(v, fail);
   const ids = {};
@@ -131,7 +131,7 @@ export function runPrivateNetworkValidation(v = vectorFile('pal3-v0.6-private-ne
 export const runPrivateNetworkHybridValidation = runPrivateNetworkValidation;
 
 // 13.2, 13.4-13.6
-export function runPrivateNetworkAcceptValidation(v = vectorFile('pal3-v0.6-private-network-accept-vectors.json')) {
+export function runPrivateNetworkAcceptValidation(v = vectorFile('pal3-v0.7-private-network-accept-vectors.json')) {
   const fail = (m) => { throw new Error(`private network vectors (13.2, 13.4-13.6): ${m}`); };
   requireSpec(v, fail);
   const KEY_RE = /^[0-9a-f]{5184}$/i;
@@ -240,7 +240,7 @@ export function verifyMailboxBlob(o, expectedSenderPinHex) {
   return 'accepted';
 }
 
-export function runMailboxValidation(v = vectorFile('pal3-v0.6-transport-vectors.json')) {
+export function runMailboxValidation(v = vectorFile('pal3-v0.7-transport-vectors.json')) {
   const fail = (m) => { throw new Error(`mailbox-v3 vector: ${m}`); };
   requireSpec(v, fail);
   const loc = v.mailboxLocationKey;
@@ -336,7 +336,7 @@ function cborDecode(buf) {
 }
 
 // 14.10: sealed relay reservations (relay-seal.v1) and multi-hop carried sessions (relay-multihop.v1).
-export function runSealedRelayValidation(v = vectorFile('pal3-v0.6-sealed-relay-vectors.json')) {
+export function runSealedRelayValidation(v = vectorFile('pal3-v0.7-sealed-relay-vectors.json')) {
   const fail = (m) => { throw new Error(`sealed-relay vector: ${m}`); };
   requireSpec(v, fail);
   const L = v.limits;
@@ -444,7 +444,7 @@ export function runSealedRelayValidation(v = vectorFile('pal3-v0.6-sealed-relay-
 }
 
 // 4.1: N1 global unicast, N3 observations, N4 pacing, N5 ports, buddy.intro start times, N6 relay reservation.
-export function runNatTraversalValidation(v = vectorFile('pal3-v0.6-nat-traversal-vectors.json')) {
+export function runNatTraversalValidation(v = vectorFile('pal3-v0.7-nat-traversal-vectors.json')) {
   const fail = (m) => { throw new Error(`nat traversal vectors (4.1): ${m}`); };
   requireSpec(v, fail);
   const L = v.limits;
@@ -622,7 +622,7 @@ export function runNatTraversalValidation(v = vectorFile('pal3-v0.6-nat-traversa
 
 
 // 14.3: peer exchange without addresses, a model written from the specification text.
-export function runPexValidation(v = vectorFile('pal3-v0.6-pex-vectors.json')) {
+export function runPexValidation(v = vectorFile('pal3-v0.7-pex-vectors.json')) {
   const fail = (m) => { throw new Error(`pex vectors (14.3): ${m}`); };
   requireSpec(v, fail);
   const L = v.limits;
@@ -678,7 +678,7 @@ export function runPexValidation(v = vectorFile('pal3-v0.6-pex-vectors.json')) {
 
 
 // 5.2 / 6.1 / 6.2: plaintext bulk records. Keys are derived from the PRK, the sealed record is opened with AES-256-GCM.
-export function runPlaintextRecordValidation(v = vectorFile('pal3-v0.6-plaintext-record-vectors.json')) {
+export function runPlaintextRecordValidation(v = vectorFile('pal3-v0.7-plaintext-record-vectors.json')) {
   const fail = (m) => { throw new Error(`plaintext record vectors (6.2): ${m}`); };
   if (v.specVersion !== '0.7.0') fail('specVersion');
   if (v.flagPlaintext !== 0x80 || v.recordTypeData !== 0x13 || v.bulkChannelIds.join() !== '2,3') fail('flag, DATA type or bulk channel ids');
@@ -791,7 +791,7 @@ function promotedProof(width, index) {
   }
   return steps;
 }
-export function runChunkOutboardValidation(v = vectorFile('pal3-v0.6-chunk-outboard-vectors.json')) {
+export function runChunkOutboardValidation(v = vectorFile('pal3-v0.7-chunk-outboard-vectors.json')) {
   const fail = (m) => { throw new Error(`chunk outboard vectors (8.1.1): ${m}`); };
   if (v.specVersion !== '0.7.0') fail('specVersion');
   const CHUNK = v.chunkBytes;
@@ -872,7 +872,7 @@ export function runChunkOutboardValidation(v = vectorFile('pal3-v0.6-chunk-outbo
 // 8.3: private encrypted shares (encrypt-then-Merkle). Recomputed from node:crypto only.
 
 // 12.3 (a linter is not a boundary) and 12.4 (local limits refuse only with E_BUSY, never with a reason): written from the specification text.
-export function runLocalPolicyValidation(v = vectorFile('pal3-v0.6-local-policy-vectors.json')) {
+export function runLocalPolicyValidation(v = vectorFile('pal3-v0.7-local-policy-vectors.json')) {
   const fail = (m) => { throw new Error(`local policy vectors (12.3, 12.4): ${m}`); };
   if (v.specVersion !== '0.7.0') fail('specVersion');
   const BLOCKED = ['child_process', 'cluster', 'vm', 'v8', 'inspector', 'worker_threads', 'module', 'wasi'];
@@ -989,7 +989,7 @@ export function runLocalPolicyValidation(v = vectorFile('pal3-v0.6-local-policy-
 
 
 // 14.1, 14.2, 14.4, 14.11: path policy, address handling, address-free records and product boundaries, a model written from the specification text.
-export function runTransportPolicyValidation(v = vectorFile('pal3-v0.6-transport-policy-vectors.json')) {
+export function runTransportPolicyValidation(v = vectorFile('pal3-v0.7-transport-policy-vectors.json')) {
   const fail = (m) => { throw new Error(`transport policy vectors (14.1, 14.2, 14.4, 14.11): ${m}`); };
   if (v.specVersion !== '0.7.0') fail('specVersion');
   const sameList = (a, b) => JSON.stringify(a) === JSON.stringify(b);

@@ -1,4 +1,4 @@
-// Generates test-vectors/v3/pal3-v0.6-primitive-vectors.json (spec 5.4, 5.5, 8.1, 8.2, 14.5 and the sealed box of 15.4).
+// Generates test-vectors/v3/pal3-v0.7-primitive-vectors.json (spec 5.4, 5.5, 8.1, 8.2, 14.5 and the sealed box of 15.4).
 // Run: node bin/generate-v0.7-primitive-vectors.mjs --pal-core <path to the hn2/pal-core checkout> [--out <file>]
 // Everything is fixed input or deterministic: the sealed boxes use the deterministic encapsulation of bin/cnsa2-reference.mjs.
 import { writeFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { loadCnsa2, palCoreArg } from './cnsa2-reference.mjs';
 import { paddedHello, tlv, tlvMap } from './handshake-common.mjs';
 
 const { palCore, out: outArg } = palCoreArg('node bin/generate-v0.7-primitive-vectors.mjs --pal-core <path> [--out <file>]');
-const out = outArg || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.6-primitive-vectors.json');
+const out = outArg || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.7-primitive-vectors.json');
 const { crypto: c, kemKeyPair, encapsulate, hex } = await loadCnsa2(palCore);
 
 const u64 = (n) => { const b = Buffer.alloc(8); b.writeBigUInt64BE(BigInt(n)); return b; };

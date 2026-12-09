@@ -87,14 +87,14 @@ test('coverage check fails when a normative section row is removed', () => {
 });
 
 test('coverage check fails on a missing vector file and on an unknown case id', () => {
-  const badFile = table.replace('pal3-v0.6-rekey-vectors.json', 'pal3-v0.6-nope-vectors.json');
-  assert.match(checkCoverage(spec, badFile).join('\n'), /missing vector file pal3-v0\.6-nope/);
+  const badFile = table.replace('pal3-v0.7-rekey-vectors.json', 'pal3-v0.7-nope-vectors.json');
+  assert.match(checkCoverage(spec, badFile).join('\n'), /missing vector file pal3-v0.7-nope/);
   const badCase = table.replace('epochLimits', 'noSuchCase');
   assert.match(checkCoverage(spec, badCase).join('\n'), /case id noSuchCase/);
 });
 
 test('a case id whose value is a pending placeholder does not count as coverage', () => {
-  const row = '| 13.4 | Accepting a Profile | pal3-v0.6-private-network-vectors.json | crossVerification | partial |';
+  const row = '| 13.4 | Accepting a Profile | pal3-v0.7-private-network-vectors.json | crossVerification | partial |';
   const edited = table.split('\n').map((l) => (l.startsWith('| 13.4 |') ? row : l)).join('\n');
   assert.match(checkCoverage(spec, edited).join('\n'), /case id crossVerification/);
 });

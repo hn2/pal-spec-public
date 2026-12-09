@@ -1,4 +1,4 @@
-// Generates test-vectors/v3/pal3-v0.6-nat-traversal-vectors.json (spec section 4.1: N1 global unicast, N3 observations, N6 relay reservation, buddy.intro start times).
+// Generates test-vectors/v3/pal3-v0.7-nat-traversal-vectors.json (spec section 4.1: N1 global unicast, N3 observations, N6 relay reservation, buddy.intro start times).
 // Run: node bin/generate-v0.6-nat-traversal-vectors.mjs --pal-core <path to the hn2/pal-core checkout> [--out <file>]
 // Draft 0.7.0: the relay reservation is built here from the specification text (PAL-CBOR { body, sigMldsa87 }, ML-DSA-87, context pal3-relay-v2, deterministic mode
 // of bin/cnsa2-reference.mjs) and its decisions come from the model in this file; the pure non-crypto parts (addresses, observations, punch plans, pacing,
@@ -13,7 +13,7 @@ const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
 const palCore = opt('--pal-core');
 if (!palCore) { console.error('usage: node bin/generate-v0.6-nat-traversal-vectors.mjs --pal-core <path> [--out <file>]'); process.exit(2); }
-const out = opt('--out') || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.6-nat-traversal-vectors.json');
+const out = opt('--out') || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.7-nat-traversal-vectors.json');
 const cn = await loadCnsa2(palCore);
 const ref = { lib: cn.lib };
 const rv = await ref.lib('pal3/rendezvous.js');

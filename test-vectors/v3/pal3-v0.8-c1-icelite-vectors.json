@@ -1,0 +1,1612 @@
+{
+  "specVersion": "0.8.1",
+  "section": "17.3",
+  "note": "Browser to server over C1 without signaling. fingerprint[] maps certificate bytes (certHex) to the descriptor text: \"sha-384 \" and the 48 SHA-384 bytes as uppercase hex pairs separated by colons. descriptor[] gives a server descriptor (17.2) and its normalized form, descriptorRejected[] a descriptor and the error code. answerSdp[] gives the answer a browser builds from one c1 endpoint (lines end in CRLF), answerSdpRejected[] an endpoint it refuses. dataChannels lists the pre-negotiated channels (ids 0 to 3, and 4 with dgram.v1). addressRule[] says which hosts are loopback, link-local, private or otherwise non-public, dial[] whether a client may dial an address from a descriptor (trusted: the endpoints came from a trusted source). limits holds the numbers of 17.3 items 3 and 4.",
+  "limits": {
+    "sctpPort": 5000,
+    "maxMessageSize": 262144,
+    "maxRecordWire": 65572,
+    "stunEntryTtlMs": 30000,
+    "pendingPerPrefix": 64,
+    "pendingTotal": 1024,
+    "maxEndpoints": 8
+  },
+  "fingerprint": [
+    {
+      "name": "oneByte",
+      "certHex": "00",
+      "fingerprint": "sha-384 BE:C0:21:B4:F3:68:E3:06:91:34:E0:12:C2:B4:30:70:83:D3:A9:BD:D2:06:E2:4E:5F:0D:86:E1:3D:66:36:65:59:33:EC:2B:41:34:65:96:68:17:A9:C2:08:A1:17:17"
+    },
+    {
+      "name": "pattern32",
+      "certHex": "01080f161d242b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3da",
+      "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+    },
+    {
+      "name": "pattern700",
+      "certHex": "05121f2c394653606d7a8794a1aebbc8d5e2effc091623303d4a5764717e8b98a5b2bfccd9e6f3000d1a2734414e5b6875828f9ca9b6c3d0ddeaf704111e2b3845525f6c798693a0adbac7d4e1eefb0815222f3c495663707d8a97a4b1becbd8e5f2ff0c192633404d5a6774818e9ba8b5c2cfdce9f603101d2a3744515e6b7885929facb9c6d3e0edfa0714212e3b4855626f7c8996a3b0bdcad7e4f1fe0b1825323f4c596673808d9aa7b4c1cedbe8f5020f1c293643505d6a7784919eabb8c5d2dfecf90613202d3a4754616e7b8895a2afbcc9d6e3f0fd0a1724313e4b5865727f8c99a6b3c0cddae7f4010e1b2835424f5c697683909daab7c4d1deebf805121f2c394653606d7a8794a1aebbc8d5e2effc091623303d4a5764717e8b98a5b2bfccd9e6f3000d1a2734414e5b6875828f9ca9b6c3d0ddeaf704111e2b3845525f6c798693a0adbac7d4e1eefb0815222f3c495663707d8a97a4b1becbd8e5f2ff0c192633404d5a6774818e9ba8b5c2cfdce9f603101d2a3744515e6b7885929facb9c6d3e0edfa0714212e3b4855626f7c8996a3b0bdcad7e4f1fe0b1825323f4c596673808d9aa7b4c1cedbe8f5020f1c293643505d6a7784919eabb8c5d2dfecf90613202d3a4754616e7b8895a2afbcc9d6e3f0fd0a1724313e4b5865727f8c99a6b3c0cddae7f4010e1b2835424f5c697683909daab7c4d1deebf805121f2c394653606d7a8794a1aebbc8d5e2effc091623303d4a5764717e8b98a5b2bfccd9e6f3000d1a2734414e5b6875828f9ca9b6c3d0ddeaf704111e2b3845525f6c798693a0adbac7d4e1eefb0815222f3c495663707d8a97a4b1becbd8e5f2ff0c192633404d5a6774818e9ba8b5c2cfdce9f603101d2a3744515e6b7885929facb9c6d3e0edfa0714212e3b4855626f7c8996a3b0bdcad7e4f1fe0b1825323f4c596673808d9aa7b4c1cedbe8f5020f1c293643505d6a7784",
+      "fingerprint": "sha-384 E6:B8:70:96:F0:C2:14:50:8F:23:18:47:79:71:83:24:C1:F7:B8:E7:19:B4:AE:85:8F:EA:B8:FC:B3:4B:71:3D:D6:C1:9D:DF:E1:8A:68:C7:A1:78:9F:31:E9:93:8A:69"
+    }
+  ],
+  "fingerprintRejected": [
+    {
+      "name": "otherAlgorithm",
+      "text": "sha-256 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF",
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "lowercase",
+      "text": "sha-384 a2:19:43:9b:2d:81:9a:1a:e0:55:9b:f6:a4:08:03:a7:51:cd:42:7f:86:6b:01:d9:5a:0d:b3:6a:07:1b:73:df:5a:3f:72:d2:6b:22:67:04:e3:97:55:56:b4:4c:d5:22",
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "noColons",
+      "text": "sha-384 A219439B2D819A1AE0559BF6A40803A751CD427F866B01D95A0DB36A071B73DF5A3F72D26B226704E3975556B44CD522",
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "oneByteShort",
+      "text": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5",
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "oneByteLong",
+      "text": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22:00",
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "upperCaseAlgorithm",
+      "text": "SHA-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22",
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "doubleSpace",
+      "text": "sha-384  A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22",
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "empty",
+      "text": "",
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    }
+  ],
+  "descriptor": [
+    {
+      "name": "c2Only",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c2",
+            "host": "example.org",
+            "port": 443
+          }
+        ]
+      },
+      "normalized": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c2",
+            "host": "example.org",
+            "port": 443
+          }
+        ]
+      }
+    },
+    {
+      "name": "c1WithIce",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "normalized": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      }
+    },
+    {
+      "name": "mixedAndIpv6",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c2",
+            "host": "2001:db8::1",
+            "port": 443
+          },
+          {
+            "carrier": "c1",
+            "host": "2001:db8::1",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "normalized": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c2",
+            "host": "2001:db8::1",
+            "port": 443
+          },
+          {
+            "carrier": "c1",
+            "host": "2001:db8::1",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      }
+    },
+    {
+      "name": "c1WithoutIce",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 1
+          }
+        ]
+      },
+      "normalized": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "icelimits",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 65535,
+            "ice": {
+              "ufrag": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "pwd": "ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          },
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 1,
+            "ice": {
+              "ufrag": "aaaa",
+              "pwd": "//////////////////////"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "normalized": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 65535,
+            "ice": {
+              "ufrag": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "pwd": "ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          },
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 1,
+            "ice": {
+              "ufrag": "aaaa",
+              "pwd": "//////////////////////"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      }
+    },
+    {
+      "name": "eightEndpoints",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 1000,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          },
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 1001,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          },
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 1002,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          },
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 1003,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          },
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 1004,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          },
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 1005,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          },
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 1006,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          },
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 1007,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "normalized": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 1000,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          },
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 1001,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          },
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 1002,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          },
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 1003,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          },
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 1004,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          },
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 1005,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          },
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 1006,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          },
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 1007,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      }
+    }
+  ],
+  "descriptorRejected": [
+    {
+      "name": "idUpperCase",
+      "descriptor": {
+        "id": "ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "idShort",
+      "descriptor": {
+        "id": "ababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "noEndpoints",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": []
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "nineEndpoints",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          },
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          },
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          },
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          },
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          },
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          },
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          },
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          },
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "carrierC3",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c3",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "carrierTcp",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "tcp",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "hostWithSpace",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "a b",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "host_evil:com",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "evil:com",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "host_999.1.1.1",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "999.1.1.1",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "host_0177.0.0.1",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "0177.0.0.1",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "host_127.1",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "127.1",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "host_2130706433",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "2130706433",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "host_0x7f.0.0.1",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "0x7f.0.0.1",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "host_1.2.3",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "1.2.3",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "host_a..b",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "a..b",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "host_-a.com",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "-a.com",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "host_a_b.com",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "a_b.com",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "host_host.",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "host.",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "host_1::2::3",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "1::2::3",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "host_fe80::1%eth0",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "fe80::1%eth0",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "hostTooLong",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "portZero",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 0,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "port65536",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 65536,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "portString",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": "443",
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "ufragThree",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "abc",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "ufrag33",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "ufragColon",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "ab:c",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "pwd21",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "pwd257",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "pwdDash",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxx-"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "iceWithoutFingerprint",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            }
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "fingerprintWithoutIce",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "iceOnC2",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c2",
+            "host": "h",
+            "port": 1,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "fingerprintLowerCase",
+      "descriptor": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 a2:19:43:9b:2d:81:9a:1a:e0:55:9b:f6:a4:08:03:a7:51:cd:42:7f:86:6b:01:d9:5a:0d:b3:6a:07:1b:73:df:5a:3f:72:d2:6b:22:67:04:e3:97:55:56:b4:4c:d5:22"
+          }
+        ]
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    }
+  ],
+  "answerSdp": [
+    {
+      "name": "ipv4",
+      "endpoint": {
+        "carrier": "c1",
+        "host": "203.0.113.7",
+        "port": 4433,
+        "ice": {
+          "ufrag": "Ab1+",
+          "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+      },
+      "sdp": "v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0\r\na=ice-lite\r\nm=application 4433 UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP4 203.0.113.7\r\na=mid:0\r\na=ice-ufrag:Ab1+\r\na=ice-pwd:xxxxxxxxxxxxxxxxxxxxxx\r\na=fingerprint:sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22\r\na=setup:passive\r\na=sctp-port:5000\r\na=max-message-size:262144\r\na=candidate:1 1 udp 2130706431 203.0.113.7 4433 typ host\r\na=end-of-candidates\r\n"
+    },
+    {
+      "name": "ipv6",
+      "endpoint": {
+        "carrier": "c1",
+        "host": "2001:db8::1",
+        "port": 4433,
+        "ice": {
+          "ufrag": "Ab1+",
+          "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+      },
+      "sdp": "v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0\r\na=ice-lite\r\nm=application 4433 UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP6 2001:db8::1\r\na=mid:0\r\na=ice-ufrag:Ab1+\r\na=ice-pwd:xxxxxxxxxxxxxxxxxxxxxx\r\na=fingerprint:sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22\r\na=setup:passive\r\na=sctp-port:5000\r\na=max-message-size:262144\r\na=candidate:1 1 udp 2130706431 2001:db8::1 4433 typ host\r\na=end-of-candidates\r\n"
+    },
+    {
+      "name": "dnsName",
+      "endpoint": {
+        "carrier": "c1",
+        "host": "server.example.org",
+        "port": 443,
+        "ice": {
+          "ufrag": "Ab1+",
+          "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+      },
+      "sdp": "v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0\r\na=ice-lite\r\nm=application 443 UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP4 0.0.0.0\r\na=mid:0\r\na=ice-ufrag:Ab1+\r\na=ice-pwd:xxxxxxxxxxxxxxxxxxxxxx\r\na=fingerprint:sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22\r\na=setup:passive\r\na=sctp-port:5000\r\na=max-message-size:262144\r\na=candidate:1 1 udp 2130706431 server.example.org 443 typ host\r\na=end-of-candidates\r\n"
+    }
+  ],
+  "answerSdpRejected": [
+    {
+      "name": "noIce",
+      "endpoint": {
+        "carrier": "c1",
+        "host": "203.0.113.7",
+        "port": 1
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "c2Endpoint",
+      "endpoint": {
+        "carrier": "c2",
+        "host": "203.0.113.7",
+        "port": 1
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    },
+    {
+      "name": "lineInjectionInHost",
+      "endpoint": {
+        "carrier": "c1",
+        "host": "1.2.3.4\r\na=candidate:evil",
+        "port": 4433,
+        "ice": {
+          "ufrag": "Ab1+",
+          "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+      },
+      "error": "E_PAL3_DESCRIPTOR_INVALID"
+    }
+  ],
+  "dataChannels": {
+    "base": [
+      {
+        "label": "pal3/ctl",
+        "negotiated": true,
+        "id": 0,
+        "ordered": true
+      },
+      {
+        "label": "pal3/media",
+        "negotiated": true,
+        "id": 1,
+        "ordered": true
+      },
+      {
+        "label": "pal3/bulk/0",
+        "negotiated": true,
+        "id": 2,
+        "ordered": true
+      },
+      {
+        "label": "pal3/bulk/1",
+        "negotiated": true,
+        "id": 3,
+        "ordered": true
+      }
+    ],
+    "withDgram": [
+      {
+        "label": "pal3/ctl",
+        "negotiated": true,
+        "id": 0,
+        "ordered": true
+      },
+      {
+        "label": "pal3/media",
+        "negotiated": true,
+        "id": 1,
+        "ordered": true
+      },
+      {
+        "label": "pal3/bulk/0",
+        "negotiated": true,
+        "id": 2,
+        "ordered": true
+      },
+      {
+        "label": "pal3/bulk/1",
+        "negotiated": true,
+        "id": 3,
+        "ordered": true
+      },
+      {
+        "label": "pal3/dgram",
+        "negotiated": true,
+        "id": 4,
+        "ordered": false,
+        "maxRetransmits": 0
+      }
+    ]
+  },
+  "addressRule": [
+    {
+      "address": "127.0.0.1",
+      "nonPublic": true
+    },
+    {
+      "address": "127.8.8.8",
+      "nonPublic": true
+    },
+    {
+      "address": "10.0.0.1",
+      "nonPublic": true
+    },
+    {
+      "address": "172.16.0.1",
+      "nonPublic": true
+    },
+    {
+      "address": "172.31.255.255",
+      "nonPublic": true
+    },
+    {
+      "address": "192.168.1.1",
+      "nonPublic": true
+    },
+    {
+      "address": "169.254.1.1",
+      "nonPublic": true
+    },
+    {
+      "address": "100.64.0.1",
+      "nonPublic": true
+    },
+    {
+      "address": "100.127.255.255",
+      "nonPublic": true
+    },
+    {
+      "address": "0.0.0.0",
+      "nonPublic": true
+    },
+    {
+      "address": "192.0.0.1",
+      "nonPublic": true
+    },
+    {
+      "address": "198.18.0.1",
+      "nonPublic": true
+    },
+    {
+      "address": "224.0.0.1",
+      "nonPublic": true
+    },
+    {
+      "address": "255.255.255.255",
+      "nonPublic": true
+    },
+    {
+      "address": "::1",
+      "nonPublic": true
+    },
+    {
+      "address": "::",
+      "nonPublic": true
+    },
+    {
+      "address": "fe80::1",
+      "nonPublic": true
+    },
+    {
+      "address": "fc00::1",
+      "nonPublic": true
+    },
+    {
+      "address": "fd12::1",
+      "nonPublic": true
+    },
+    {
+      "address": "ff02::1",
+      "nonPublic": true
+    },
+    {
+      "address": "::ffff:10.0.0.1",
+      "nonPublic": true
+    },
+    {
+      "address": "::ffff:127.0.0.1",
+      "nonPublic": true
+    },
+    {
+      "address": "::ffff:7f00:1",
+      "nonPublic": true
+    },
+    {
+      "address": "[::1]",
+      "nonPublic": true
+    },
+    {
+      "address": "localhost",
+      "nonPublic": true
+    },
+    {
+      "address": "printer.local",
+      "nonPublic": true
+    },
+    {
+      "address": "0:0:0:0:0:0:0:1",
+      "nonPublic": true
+    },
+    {
+      "address": "FE80::1",
+      "nonPublic": true
+    },
+    {
+      "address": "0177.0.0.1",
+      "nonPublic": true
+    },
+    {
+      "address": "127.1",
+      "nonPublic": true
+    },
+    {
+      "address": "2130706433",
+      "nonPublic": true
+    },
+    {
+      "address": "0x7f.0.0.1",
+      "nonPublic": true
+    },
+    {
+      "address": "017700000001",
+      "nonPublic": true
+    },
+    {
+      "address": "1.2.3",
+      "nonPublic": true
+    },
+    {
+      "address": "999.1.1.1",
+      "nonPublic": true
+    },
+    {
+      "address": "localhost.",
+      "nonPublic": true
+    },
+    {
+      "address": "LOCALHOST.",
+      "nonPublic": true
+    },
+    {
+      "address": "foo.internal",
+      "nonPublic": true
+    },
+    {
+      "address": "home.arpa",
+      "nonPublic": true
+    },
+    {
+      "address": "x.home.arpa",
+      "nonPublic": true
+    },
+    {
+      "address": "local",
+      "nonPublic": true
+    },
+    {
+      "address": "x.local.",
+      "nonPublic": true
+    },
+    {
+      "address": "",
+      "nonPublic": true
+    },
+    {
+      "address": "64:ff9b::7f00:1",
+      "nonPublic": true
+    },
+    {
+      "address": "64:ff9b::a00:1",
+      "nonPublic": true
+    },
+    {
+      "address": "2002:7f00:1::",
+      "nonPublic": true
+    },
+    {
+      "address": "2002:a00:1::",
+      "nonPublic": true
+    },
+    {
+      "address": "::ffff:0:7f00:1",
+      "nonPublic": true
+    },
+    {
+      "address": "::ffff:0:a00:1",
+      "nonPublic": true
+    },
+    {
+      "address": "2001::1",
+      "nonPublic": true
+    },
+    {
+      "address": "2001:0:4136:e378::1",
+      "nonPublic": true
+    },
+    {
+      "address": "2001:db8::1",
+      "nonPublic": true
+    },
+    {
+      "address": "100::1",
+      "nonPublic": true
+    },
+    {
+      "address": "64:ff9b:1::1",
+      "nonPublic": true
+    },
+    {
+      "address": "1::2::3",
+      "nonPublic": true
+    },
+    {
+      "address": "gggg::1",
+      "nonPublic": true
+    },
+    {
+      "address": "::1.2.3",
+      "nonPublic": true
+    },
+    {
+      "address": "[fe80::1]",
+      "nonPublic": true
+    },
+    {
+      "address": "203.0.113.7",
+      "nonPublic": false
+    },
+    {
+      "address": "8.8.8.8",
+      "nonPublic": false
+    },
+    {
+      "address": "172.15.0.1",
+      "nonPublic": false
+    },
+    {
+      "address": "172.32.0.1",
+      "nonPublic": false
+    },
+    {
+      "address": "100.63.255.255",
+      "nonPublic": false
+    },
+    {
+      "address": "100.128.0.1",
+      "nonPublic": false
+    },
+    {
+      "address": "2606:4700::1",
+      "nonPublic": false
+    },
+    {
+      "address": "2a00:1450:4001::1",
+      "nonPublic": false
+    },
+    {
+      "address": "::ffff:8.8.8.8",
+      "nonPublic": false
+    },
+    {
+      "address": "64:ff9b::808:808",
+      "nonPublic": false
+    },
+    {
+      "address": "2002:808:808::",
+      "nonPublic": false
+    },
+    {
+      "address": "::ffff:0:808:808",
+      "nonPublic": false
+    },
+    {
+      "address": "example.org",
+      "nonPublic": false
+    },
+    {
+      "address": "server.example.org",
+      "nonPublic": false
+    },
+    {
+      "address": "2001:4860:4860::8888",
+      "nonPublic": false
+    }
+  ],
+  "dial": [
+    {
+      "address": "127.0.0.1",
+      "trusted": false,
+      "allowLocalServers": false,
+      "error": "E_PAL3_ADDRESS_NOT_ALLOWED"
+    },
+    {
+      "address": "192.168.0.9",
+      "trusted": false,
+      "allowLocalServers": false,
+      "error": "E_PAL3_ADDRESS_NOT_ALLOWED"
+    },
+    {
+      "address": "fe80::1",
+      "trusted": false,
+      "allowLocalServers": false,
+      "error": "E_PAL3_ADDRESS_NOT_ALLOWED"
+    },
+    {
+      "address": "127.0.0.1",
+      "trusted": false,
+      "allowLocalServers": true,
+      "error": null
+    },
+    {
+      "address": "127.0.0.1",
+      "trusted": true,
+      "allowLocalServers": false,
+      "error": null
+    },
+    {
+      "address": "203.0.113.7",
+      "trusted": false,
+      "allowLocalServers": false,
+      "error": null
+    },
+    {
+      "address": "10.1.2.3",
+      "trusted": true,
+      "allowLocalServers": false,
+      "error": null
+    }
+  ]
+}

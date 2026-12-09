@@ -1,4 +1,4 @@
-// Generates test-vectors/v3/pal3-v0.6-transport-policy-vectors.json (spec sections 14.1, 14.2, 14.4 and 14.11).
+// Generates test-vectors/v3/pal3-v0.7-transport-policy-vectors.json (spec sections 14.1, 14.2, 14.4 and 14.11).
 // These sections are product behaviour: pal-core has no implementation to generate from. Each case records inputs and the expected decision, written from the
 // specification text. validate.mjs checks them with a model written from the same text; a product replays the file against its own code.
 // Run: node bin/generate-v0.6-transport-policy-vectors.mjs [--pal-core <ignored>] [--out <file>]
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
-const out = opt('--out') || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.6-transport-policy-vectors.json');
+const out = opt('--out') || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.7-transport-policy-vectors.json');
 
 const path = (name, description, input, expected) => ({ name, description, input, expected });
 const D = 'direct';

@@ -1,9 +1,9 @@
-// Generates test-vectors/v3/pal3-v0.6-grant-vectors.json (spec section 9, A.5 item 3) for Draft 0.7.0: one ML-DSA-87 signature, issuerPk.
+// Generates test-vectors/v3/pal3-v0.7-grant-vectors.json (spec section 9, A.5 item 3) for Draft 0.7.0: one ML-DSA-87 signature, issuerPk.
 // Run: node bin/generate-v0.6-grant-vectors.mjs --pal-core <path to the hn2/pal-core checkout with dependencies> [--out <file>]
 // Identities come from fixed seeds and ML-DSA-87 is signed in the deterministic mode (bin/cnsa2-reference.mjs), so two runs are byte-identical.
 import { init, flipAt, NOW } from './objects-support.mjs';
 
-const g = await init('node bin/generate-v0.6-grant-vectors.mjs --pal-core <path> [--out <file>]', import.meta.url, 'pal3-v0.6-grant-vectors.json');
+const g = await init('node bin/generate-v0.6-grant-vectors.mjs --pal-core <path> [--out <file>]', import.meta.url, 'pal3-v0.7-grant-vectors.json');
 const { hex, person, signedEntry, fill, encodeValue: enc, decodeValue: dec } = g;
 
 const issuer = person('grant-issuer');

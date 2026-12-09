@@ -1,4 +1,4 @@
-// Generates test-vectors/v3/pal3-v0.6-sealed-hello-vectors.json (spec section 5.1, SEALED_HELLO = sealed box v2 of 15.4 of
+// Generates test-vectors/v3/pal3-v0.7-sealed-hello-vectors.json (spec section 5.1, SEALED_HELLO = sealed box v2 of 15.4 of
 // HELLO || hello_mac, Draft 0.7.8) with @hn2/protocol/crypto.
 // Run: node bin/generate-v0.6-sealed-hello-vectors.mjs --pal-core <path to the hn2/pal-core checkout> [--out <file>]
 // Keys, seeds and messages are fixed (the ML-KEM-1024 encapsulation is deterministic), so two runs give byte-identical output.
@@ -173,7 +173,7 @@ const unpaddedHello = sealTo({ label: 'case-7', r: staticKeys, helloRecord: unpa
 const shortPlain = sealTo({ label: 'case-8', r: staticKeys, helloRecord, plaintext: Buffer.alloc(40, 0x44) });
 const stale = sealTo({ label: 'case-9', r: staticKeys, helloRecord, helloKey: pairKey, ts: NOW_MS - WINDOW_MS - 1 });
 
-writeVector(out || resolve(vectorDir, 'pal3-v0.6-sealed-hello-vectors.json'), {
+writeVector(out || resolve(vectorDir, 'pal3-v0.7-sealed-hello-vectors.json'), {
   specVersion: '0.7.0',
   section: '5.1, SEALED_HELLO',
   description: 'Draft 0.7.8. SEALED_HELLO payload = TLV 0x0002 mlkem_ct (1568 B), 0x0003 ciphertext, optional 0x0004 prekey_id (8 B); tag 0x0001 is not used and is rejected. (ct, ss) = ML-KEM-1024.Encaps(ek) to the recipient key ek; hello_mac = HMAC-SHA-384(HKDF-Expand(hello_key, "pal3-sealed-hello-mac-v1", 32), ascii("pal3-sealed-hello-v3") || ct || recipient_identity_digest || u64be(timestampMs) || hello_record) (48 B), hello_key = the pair key of the two pals (section 4); plaintext = hello_record || u64be(timestampMs) || hello_mac; the responder drops a record whose timestampMs is more than 5 minutes from receiverNowMs (and, not shown here, one already in its replay cache); key = HKDF-SHA-384(ikm = ss, salt = SHA-384(ct || ek), info = "pal3-cnsa2-seal-v1", 32); sealed box = ct || AES-256-GCM(key, nonce = 0^12, plaintext, aad = ascii("pal3-sealed-hello-v3")), tag appended (15.4). Tag 0x0002 is the first 1568 bytes and tag 0x0003 the rest. The ML-KEM-1024 key pair is the one generated from mlkemSeedHex; recipientDigestHex is the responder identity digest (an opaque 48-byte value here) and contactKeysHex the pair keys of its contacts. hello_record is a HELLO record (type 0x01) whose TLV is exactly 2,048 bytes, without tag 0x0008 or extension tags, with zero padding in tag 0x000F last. recordHex is the 20-byte handshake record header (type 0x04, flags 0, epoch 0, stream 0, sequence 0, payload length) followed by the payload. A recipient that cannot open the record, whose contact keys do not verify hello_mac, or that finds the plaintext too short or the timestamp outside the window, drops it without an answer (E_PAL3_HANDSHAKE_AUTH_FAILED); one that cannot parse it, does not hold the named prekey, or finds a malformed inner HELLO answers E_PAL3_HANDSHAKE_INVALID.',

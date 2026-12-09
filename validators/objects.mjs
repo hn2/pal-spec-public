@@ -125,7 +125,7 @@ const legacyKey = /(EdPk|DsaPk|Ed25519|Mldsa65|X25519|Mlkem768)/;
 const flipHex = (h) => h.slice(0, -2) + (h.endsWith('00') ? '01' : '00');
 
 // ---- 7.1 and A.5 item 4: core operations and the signed objects they carry
-export function runCoreValidation(signed = vectorFile('pal3-v0.6-core-vectors.json'), ops = vectorFile('pal3-v0.6-core-operations.json')) {
+export function runCoreValidation(signed = vectorFile('pal3-v0.7-core-vectors.json'), ops = vectorFile('pal3-v0.7-core-operations.json')) {
   requireCnsa2();
   const fail = (m) => { throw new Error(`7.1 / A.5 vectors: ${m}`); };
   if (signed.specVersion !== '0.7.0' || ops.specVersion !== '0.7.0') fail('specVersion must be 0.7.0');
@@ -184,7 +184,7 @@ function specAccessDecision({ redistribution, proofKind, proofValid, ticketRedis
   return rule === 'link-holders' && ticketRedistribution === 'link-holders' ? 'allow' : 'E_SWARM_PROOF_INVALID';
 }
 
-export function runSwarmValidation(v = vectorFile('pal3-v0.6-swarm-vectors.json')) {
+export function runSwarmValidation(v = vectorFile('pal3-v0.7-swarm-vectors.json')) {
   requireCnsa2();
   const fail = (m) => { throw new Error(`8.5 vectors: ${m}`); };
   if (v.specVersion !== '0.7.0') fail('specVersion must be 0.7.0');
@@ -350,7 +350,7 @@ export function runSwarmValidation(v = vectorFile('pal3-v0.6-swarm-vectors.json'
 }
 
 // ---- 9 and A.5 items 3 and 4: signed grants
-export function runGrantValidation(v = vectorFile('pal3-v0.6-grant-vectors.json')) {
+export function runGrantValidation(v = vectorFile('pal3-v0.7-grant-vectors.json')) {
   requireCnsa2();
   const fail = (m) => { throw new Error(`grant vectors (9): ${m}`); };
   if (v.specVersion !== '0.7.0') fail('specVersion must be 0.7.0');
@@ -394,7 +394,7 @@ export function runGrantValidation(v = vectorFile('pal3-v0.6-grant-vectors.json'
 }
 
 // ---- 12.2 and A.5 item 7: extension bundles and publisher certificates
-export function runExtensionSigningValidation(v = vectorFile('pal3-v0.6-extension-signing-vectors.json')) {
+export function runExtensionSigningValidation(v = vectorFile('pal3-v0.7-extension-signing-vectors.json')) {
   requireCnsa2();
   const fail = (m) => { throw new Error(`extension signing vectors (12.2): ${m}`); };
   if (v.specVersion !== '0.7.0') fail('specVersion must be 0.7.0');
@@ -508,7 +508,7 @@ function checkRevocationStatement(bytes, trustedPkHex) {
 }
 
 // 11.3 items 3 to 7
-export function runDeviceRevocationValidation(v = vectorFile('pal3-v0.6-device-revocation-vectors.json')) {
+export function runDeviceRevocationValidation(v = vectorFile('pal3-v0.7-device-revocation-vectors.json')) {
   requireCnsa2();
   const fail = (m) => { throw new Error(`device revocation vectors (11.3): ${m}`); };
   if (v.specVersion !== '0.7.0') fail('specVersion must be 0.7.0');
@@ -601,7 +601,7 @@ export function runDeviceRevocationValidation(v = vectorFile('pal3-v0.6-device-r
 }
 
 // ---- 11.3 item 2 and 11.2 item 2: enrollment, receiver forms and caller binding
-export function runEnrollmentBindingValidation(v = vectorFile('pal3-v0.6-enrollment-binding-vectors.json')) {
+export function runEnrollmentBindingValidation(v = vectorFile('pal3-v0.7-enrollment-binding-vectors.json')) {
   const fail = (m) => { throw new Error(`enrollment and caller binding vectors (11.3 item 2, 11.2 item 2): ${m}`); };
   if (v.specVersion !== '0.7.0') fail('specVersion must be 0.7.0');
   const decideEnrollment = (c) => {
@@ -628,7 +628,7 @@ export function runEnrollmentBindingValidation(v = vectorFile('pal3-v0.6-enrollm
 }
 
 // ---- 11.4 and A.1: sealed_content v2, device_list, device_signed
-export function runMultiSealValidation(v = vectorFile('pal3-v0.6-multi-seal-vectors.json')) {
+export function runMultiSealValidation(v = vectorFile('pal3-v0.7-multi-seal-vectors.json')) {
   requireCnsa2();
   const fail = (m) => { throw new Error(`multi-seal vectors (11.4): ${m}`); };
   if (v.specVersion !== '0.7.0') fail('specVersion must be 0.7.0');

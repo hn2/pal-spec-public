@@ -1,10 +1,10 @@
-// Generates test-vectors/v3/pal3-v0.6-device-revocation-vectors.json (spec section 11.3, A.1 device_cert and revocation_statement) for Draft 0.7.0
+// Generates test-vectors/v3/pal3-v0.7-device-revocation-vectors.json (spec section 11.3, A.1 device_cert and revocation_statement) for Draft 0.7.0
 // (ML-DSA-87 only, identity_mldsa87_pk). The objects are built from the A.1 tables; the expected decisions are written from the specification text.
 // Run: node bin/generate-v0.6-device-revocation-vectors.mjs --pal-core <path to the hn2/pal-core checkout> [--out <file>]
 // Keys come from fixed seeds and ML-DSA-87 is signed in the deterministic mode (bin/cnsa2-reference.mjs), so two runs are byte-identical.
 import { init, flipAt, NOW, DAY } from './objects-support.mjs';
 
-const g = await init('node bin/generate-v0.6-device-revocation-vectors.mjs --pal-core <path> [--out <file>]', import.meta.url, 'pal3-v0.6-device-revocation-vectors.json');
+const g = await init('node bin/generate-v0.6-device-revocation-vectors.mjs --pal-core <path> [--out <file>]', import.meta.url, 'pal3-v0.7-device-revocation-vectors.json');
 const { hex, person, device, signBody, encodeTlv, u8Buf, u64Buf, fill } = g;
 
 const owner = person('revocation-owner');

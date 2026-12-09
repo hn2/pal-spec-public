@@ -1,0 +1,888 @@
+{
+  "specVersion": "0.8.1",
+  "section": "18",
+  "note": "DGRAM records (type 0x1F) on channel 4 (pal3/dgram). Keys: channel 4, initiator to responder, epoch e, from prk_e with the labels of 5.2 (prk0Hex for epoch 0, prk1Hex for epoch 1, wrongPrkHex for a forged record). payload byte i = (i * 7 + patternSeed) mod 256. seal[] lists the records of one sender in channel_seq order (epoch 0 from channel_seq 0, then epoch 1 from 0). receive[] runs the receiver of 18.2 on one record at a time: record gives the header fields and payload, tamper the change made to the sealed bytes, wireSha384Hex the record as received; a result is delivered, dropped (silently, no state change) or an error that closes the session. installEpoch gives the time the receiver installs the channel-4 keys of epoch 1; an earlier epoch stays readable until atMs > install time + max(3 x ptoMs, 2000).",
+  "limits": {
+    "maxDgramPayload": 1100,
+    "maxRecordWire": 1136,
+    "replayWindow": 1024,
+    "minEpochRetentionMs": 2000,
+    "authFailureLimitLog2": 36
+  },
+  "prk0Hex": "424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242",
+  "prk1Hex": "434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343",
+  "wrongPrkHex": "999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
+  "channelId": 4,
+  "direction": "i2r",
+  "seal": [
+    {
+      "name": "empty",
+      "flow": 0,
+      "payloadLength": 0,
+      "patternSeed": 0,
+      "epoch": 0,
+      "channelSeq": 0,
+      "wireLength": 36,
+      "wireSha384Hex": "4f89e18cf80787970a4d2fc1de2cb5290c61bf7ac4578cb6e85db8eb5c1d664e56c2c1d4b9649872a41654068e5f7bf6",
+      "wireHex": "1f00000000000000000000000000000000000000cff76c6da7c697bd56d479018a729313"
+    },
+    {
+      "name": "oneByte",
+      "flow": 7,
+      "payloadLength": 1,
+      "patternSeed": 1,
+      "epoch": 0,
+      "channelSeq": 1,
+      "wireLength": 37,
+      "wireSha384Hex": "7fd344fc652f89702addd2c0a984c5492e6be99cbf75c17990c63af53a6dc3b1242ead39d416a23944bd9a98c39fe206",
+      "wireHex": "1f000000000000070000000000000001000000012f4355d4f0151c050af93d2af0ab61d642"
+    },
+    {
+      "name": "hello",
+      "flow": 7,
+      "payloadLength": 12,
+      "patternSeed": 2,
+      "epoch": 0,
+      "channelSeq": 2,
+      "wireLength": 48,
+      "wireSha384Hex": "d27825347b88a5e259b665060c1bbcfb797d26ae0907ec262905779271dfafccde50083b93ebee7675f16fa5f6aa86c1",
+      "wireHex": "1f0000000000000700000000000000020000000c6a5d704e91992aa514956dfdfdb6cff938e5df974af78e837be9b8dc"
+    },
+    {
+      "name": "flowMax",
+      "flow": 4294967295,
+      "payloadLength": 100,
+      "patternSeed": 3,
+      "epoch": 0,
+      "channelSeq": 3,
+      "wireLength": 136,
+      "wireSha384Hex": "9a008860b1cf79c2ed246b10414b5eb7c6f81f16f49cc0e8b39530e52c09fbaab3e622279713b1f99a492f8fa65d62ef"
+    },
+    {
+      "name": "maximum",
+      "flow": 1,
+      "payloadLength": 1100,
+      "patternSeed": 4,
+      "epoch": 0,
+      "channelSeq": 4,
+      "wireLength": 1136,
+      "wireSha384Hex": "d53e75c30450b53c498302f48c4896606683b774cc1644262deae3218fa48d82d08a3a35367dd38b291cf4b5eb0e3541"
+    },
+    {
+      "name": "firstRecordOfEpoch1",
+      "flow": 9,
+      "payloadLength": 40,
+      "patternSeed": 5,
+      "epoch": 1,
+      "channelSeq": 0,
+      "wireLength": 76,
+      "wireSha384Hex": "8cc4fe2c564cd46387c8dcc8444dd9488fb7363e3dcd5cc698e6b398b8ba30a44baa2f7b3630064a895cfd083a8e3a29"
+    }
+  ],
+  "sealRejected": [
+    {
+      "name": "payloadOneByteOverTheLimit",
+      "payloadLength": 1101,
+      "error": "E_PAL3_DGRAM_TOO_LARGE"
+    }
+  ],
+  "receive": [
+    {
+      "name": "inOrder",
+      "ptoMs": 0,
+      "events": [
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 0,
+            "payloadLength": 4,
+            "seed": 0
+          },
+          "atMs": 0,
+          "wireSha384Hex": "7e2b21af12e3b60f4e0e6b447f4234000364a198c5e64994c2dcc485881311105e4c4362ddd77c37b12460f08a0bf9a5",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 0,
+            "payloadLength": 4
+          }
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 1,
+            "payloadLength": 4,
+            "seed": 1
+          },
+          "atMs": 0,
+          "wireSha384Hex": "1c718ce8aa998b65cc23e4e9adaeb4f2a7ef3789c03c61dae11dcf57ad3cf768722622b5c3cc19c821d1c38ff8d250e0",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 1,
+            "payloadLength": 4
+          }
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 2,
+            "payloadLength": 4,
+            "seed": 2
+          },
+          "atMs": 0,
+          "wireSha384Hex": "1f5bf89666e4c1b30e5ff4563fde45b6967df6e5deeb6b462caadb0e86ab4952b0a76488b90a29a1d710ca10f64383b9",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 2,
+            "payloadLength": 4
+          }
+        }
+      ]
+    },
+    {
+      "name": "duplicateIsDropped",
+      "ptoMs": 0,
+      "events": [
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 0,
+            "payloadLength": 4,
+            "seed": 0
+          },
+          "atMs": 0,
+          "wireSha384Hex": "7e2b21af12e3b60f4e0e6b447f4234000364a198c5e64994c2dcc485881311105e4c4362ddd77c37b12460f08a0bf9a5",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 0,
+            "payloadLength": 4
+          }
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 0,
+            "payloadLength": 4,
+            "seed": 0
+          },
+          "atMs": 0,
+          "wireSha384Hex": "7e2b21af12e3b60f4e0e6b447f4234000364a198c5e64994c2dcc485881311105e4c4362ddd77c37b12460f08a0bf9a5",
+          "dropped": true
+        }
+      ]
+    },
+    {
+      "name": "reorderInsideTheWindow",
+      "ptoMs": 0,
+      "events": [
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 5,
+            "payloadLength": 4,
+            "seed": 5
+          },
+          "atMs": 0,
+          "wireSha384Hex": "a79b3bd8c6bb71d3f804f0cb94b697246160542c9c4417060e838f4b1420b3086d5ff4236c58220367140f8136fcb455",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 5,
+            "payloadLength": 4
+          }
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 3,
+            "payloadLength": 4,
+            "seed": 3
+          },
+          "atMs": 0,
+          "wireSha384Hex": "49aa3b94dcbf12b603d85242f114ab931aae56037048200f505e05b93f715331754c4df1db5a3c37037a58ffbf265d99",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 3,
+            "payloadLength": 4
+          }
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 4,
+            "payloadLength": 4,
+            "seed": 4
+          },
+          "atMs": 0,
+          "wireSha384Hex": "b2dc2b50096df23123ec084857de9ed845d60d42716e650ef2a8349dbc1d45b40b73673f4ab4b4a80c2540d0fef339e2",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 4,
+            "payloadLength": 4
+          }
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 3,
+            "payloadLength": 4,
+            "seed": 3
+          },
+          "atMs": 0,
+          "wireSha384Hex": "49aa3b94dcbf12b603d85242f114ab931aae56037048200f505e05b93f715331754c4df1db5a3c37037a58ffbf265d99",
+          "dropped": true
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 5,
+            "payloadLength": 4,
+            "seed": 5
+          },
+          "atMs": 0,
+          "wireSha384Hex": "a79b3bd8c6bb71d3f804f0cb94b697246160542c9c4417060e838f4b1420b3086d5ff4236c58220367140f8136fcb455",
+          "dropped": true
+        }
+      ]
+    },
+    {
+      "name": "windowEdge",
+      "ptoMs": 0,
+      "events": [
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 1025,
+            "payloadLength": 4,
+            "seed": 1
+          },
+          "atMs": 0,
+          "wireSha384Hex": "0e063932aef4855e864972157df279ac25e4c85e3c7f1866c29a5db53f27fd2f24b10d0497d6c69ebdde8e0a572b7c39",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 1025,
+            "payloadLength": 4
+          }
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 1,
+            "payloadLength": 4,
+            "seed": 1
+          },
+          "atMs": 0,
+          "wireSha384Hex": "1c718ce8aa998b65cc23e4e9adaeb4f2a7ef3789c03c61dae11dcf57ad3cf768722622b5c3cc19c821d1c38ff8d250e0",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 1,
+            "payloadLength": 4
+          }
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 0,
+            "payloadLength": 4,
+            "seed": 0
+          },
+          "atMs": 0,
+          "wireSha384Hex": "7e2b21af12e3b60f4e0e6b447f4234000364a198c5e64994c2dcc485881311105e4c4362ddd77c37b12460f08a0bf9a5",
+          "dropped": true
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 1,
+            "payloadLength": 4,
+            "seed": 1
+          },
+          "atMs": 0,
+          "wireSha384Hex": "1c718ce8aa998b65cc23e4e9adaeb4f2a7ef3789c03c61dae11dcf57ad3cf768722622b5c3cc19c821d1c38ff8d250e0",
+          "dropped": true
+        }
+      ]
+    },
+    {
+      "name": "farForwardJump",
+      "ptoMs": 0,
+      "events": [
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 10,
+            "payloadLength": 4,
+            "seed": 10
+          },
+          "atMs": 0,
+          "wireSha384Hex": "b2dd3514a8d9f1d4e4338bea62f6756a89074304b172a538e589bf4bf36c5af245aaabad380021a3433e2f955eff2542",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 10,
+            "payloadLength": 4
+          }
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 5000,
+            "payloadLength": 4,
+            "seed": 136
+          },
+          "atMs": 0,
+          "wireSha384Hex": "d16a88e635f761ee7667e98b2b564e07c36e1ecd75559c8fd1b320a5882f920cd4b288f7d10d694b08ae4b50746141ad",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 5000,
+            "payloadLength": 4
+          }
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 3976,
+            "payloadLength": 4,
+            "seed": 136
+          },
+          "atMs": 0,
+          "wireSha384Hex": "324417e77ec61bcabfb5df6e7379333c822c4463703547d56b144778903e29711897b3124b6581153695d98fd38ce72f",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 3976,
+            "payloadLength": 4
+          }
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 3975,
+            "payloadLength": 4,
+            "seed": 135
+          },
+          "atMs": 0,
+          "wireSha384Hex": "700a81f05ef7af9f3e409bb57a4bca8f4d3a9c5f29fc6ef0df4f0c7f34591b9aea4660bef83e2b23606f4ed7e114b54e",
+          "dropped": true
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 10,
+            "payloadLength": 4,
+            "seed": 10
+          },
+          "atMs": 0,
+          "wireSha384Hex": "b2dd3514a8d9f1d4e4338bea62f6756a89074304b172a538e589bf4bf36c5af245aaabad380021a3433e2f955eff2542",
+          "dropped": true
+        }
+      ]
+    },
+    {
+      "name": "forgedRecordDoesNotMoveTheWindow",
+      "ptoMs": 0,
+      "events": [
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 7,
+            "payloadLength": 4,
+            "seed": 7
+          },
+          "atMs": 0,
+          "wireSha384Hex": "02171f7a768614e61125064ed7acf4c3014b758916c8bbe107d68249b3c8a1c0e2809a46893b4b9588d5bfc3fe89b5cb",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 7,
+            "payloadLength": 4
+          }
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 9000,
+            "payloadLength": 4,
+            "seed": 40,
+            "wrongKey": true
+          },
+          "atMs": 0,
+          "wireSha384Hex": "3e97e2706f78e6ab59f9c4282e4c4252f2ebf5dd38f6f095e4fe6420e11bdcd0985ec7b7ff6d972a9270c16e7b3ddea8",
+          "dropped": true
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 8,
+            "payloadLength": 4,
+            "seed": 8
+          },
+          "atMs": 0,
+          "wireSha384Hex": "6c4ceb0bc9ec423d7b097e92159ecfc8fbbf8302953592fdac827152ab1c100bdeaff142dd38c04b4974e6eaecf9174b",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 8,
+            "payloadLength": 4
+          }
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 20,
+            "payloadLength": 4,
+            "seed": 20
+          },
+          "tamper": "flipTag",
+          "atMs": 0,
+          "wireSha384Hex": "dadfa2ac17de01078d8379cce21aeef1717ea7a3f3aa5ec317eea90c18d14987af1f55e4e4e177fb8f1b00d3e377c5c0",
+          "dropped": true
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 20,
+            "payloadLength": 4,
+            "seed": 20
+          },
+          "atMs": 0,
+          "wireSha384Hex": "3cf10a1ec270ecef17c865a48b1c87db344bc9d26c3f09610340803097aec89ced7724ad4b73d0e90bd8aa05e48e19a6",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 20,
+            "payloadLength": 4
+          }
+        }
+      ]
+    },
+    {
+      "name": "headerIsAuthenticated",
+      "ptoMs": 0,
+      "events": [
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 0,
+            "payloadLength": 4,
+            "seed": 0
+          },
+          "tamper": "flipFlowInHeader",
+          "atMs": 0,
+          "wireSha384Hex": "b8cf2f157c87b85cebd8031a79e1ed004c185eb9d8a797ac893ec8e695eed81cc60204e3f9ed6c9dc34da1710e4310e0",
+          "dropped": true
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 0,
+            "payloadLength": 4,
+            "seed": 0
+          },
+          "atMs": 0,
+          "wireSha384Hex": "7e2b21af12e3b60f4e0e6b447f4234000364a198c5e64994c2dcc485881311105e4c4362ddd77c37b12460f08a0bf9a5",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 0,
+            "payloadLength": 4
+          }
+        }
+      ]
+    },
+    {
+      "name": "lengthChecksComeFirst",
+      "ptoMs": 0,
+      "events": [
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 0,
+            "payloadLength": 4,
+            "seed": 0
+          },
+          "tamper": "truncateOne",
+          "atMs": 0,
+          "wireSha384Hex": "3cbc0ca41b444a4cdabf7cb9f62031109e59fa463a94a2eb5b67037a76a42bb6cb050e0b106564eae963b2a76ebeaf9f",
+          "dropped": true
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 0,
+            "payloadLength": 4,
+            "seed": 0
+          },
+          "tamper": "appendOne",
+          "atMs": 0,
+          "wireSha384Hex": "c9ed63564d3e2e3d980be18a65f61547cd9b570710ae9d466f8633fa96949543af7e67d3737bffb76560ad629be2fd49",
+          "dropped": true
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 0,
+            "payloadLength": 1101,
+            "seed": 0
+          },
+          "atMs": 0,
+          "wireSha384Hex": "3d65164becdaafb241409384206b26be44e129b4cfd90116bb72a1fae8c355c0d76a27f4bb9eb06c5604919e92bcb810",
+          "dropped": true
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 0,
+            "payloadLength": 1100,
+            "seed": 0
+          },
+          "atMs": 0,
+          "wireSha384Hex": "96db9244da0ddc692a5727f3f69949c02a86e922ea4d04277d03fdda6890e397d4133744397f8ccdbed4cb53f799ba36",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 0,
+            "payloadLength": 1100
+          }
+        }
+      ]
+    },
+    {
+      "name": "keyEpochNotHeldIsDropped",
+      "ptoMs": 0,
+      "events": [
+        {
+          "record": {
+            "epoch": 1,
+            "flow": 1,
+            "seq": 0,
+            "payloadLength": 4,
+            "seed": 0
+          },
+          "atMs": 0,
+          "wireSha384Hex": "f57e936618505e7956a41180b0bdafc7471664a55c9021b4affbdce7dbcc5948e0b71c98a241e0a8ec725f15193ae34f",
+          "dropped": true
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 0,
+            "payloadLength": 4,
+            "seed": 0
+          },
+          "atMs": 0,
+          "wireSha384Hex": "7e2b21af12e3b60f4e0e6b447f4234000364a198c5e64994c2dcc485881311105e4c4362ddd77c37b12460f08a0bf9a5",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 0,
+            "payloadLength": 4
+          }
+        }
+      ]
+    },
+    {
+      "name": "flagContOnAnAuthenticRecordCloses",
+      "ptoMs": 0,
+      "events": [
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 0,
+            "payloadLength": 4,
+            "seed": 0
+          },
+          "atMs": 0,
+          "wireSha384Hex": "7e2b21af12e3b60f4e0e6b447f4234000364a198c5e64994c2dcc485881311105e4c4362ddd77c37b12460f08a0bf9a5",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 0,
+            "payloadLength": 4
+          }
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 1,
+            "payloadLength": 4,
+            "seed": 1,
+            "flags": 1
+          },
+          "atMs": 0,
+          "wireSha384Hex": "a066d1f7c65adfbefe248ea1dc750f2189a8b7a26522fe6b0ef5fc1c9333ee0d4e40311970f362eb33c2c59e8745c278",
+          "error": "E_PAL3_DGRAM_INVALID"
+        }
+      ],
+      "closedWith": "E_PAL3_DGRAM_INVALID"
+    },
+    {
+      "name": "flagPlaintextOnAnAuthenticRecordCloses",
+      "ptoMs": 0,
+      "events": [
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 0,
+            "payloadLength": 4,
+            "seed": 0,
+            "flags": 128
+          },
+          "atMs": 0,
+          "wireSha384Hex": "1be4b3e16cd5df01e3a47ba9f9f7a937b513c0b92af30c6a26403ccddc5495d30940064f27a3e22a5b9890d7672eeb47",
+          "error": "E_PAL3_DGRAM_INVALID"
+        }
+      ],
+      "closedWith": "E_PAL3_DGRAM_INVALID"
+    },
+    {
+      "name": "otherRecordTypeOnChannel4Closes",
+      "ptoMs": 0,
+      "events": [
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 0,
+            "payloadLength": 4,
+            "seed": 0,
+            "type": 19
+          },
+          "atMs": 0,
+          "wireSha384Hex": "c35ed0408ade4d921bfbb299cfa86fb713f448c08d3c129889fc404fa684c98bdb07bf587ba649c7dad09b1a06deb591",
+          "error": "E_PAL3_INVALID_RECORD_TYPE"
+        }
+      ],
+      "closedWith": "E_PAL3_INVALID_RECORD_TYPE"
+    },
+    {
+      "name": "oldEpochKeptTwoSeconds",
+      "ptoMs": 100,
+      "events": [
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 0,
+            "payloadLength": 4,
+            "seed": 0
+          },
+          "atMs": 0,
+          "wireSha384Hex": "7e2b21af12e3b60f4e0e6b447f4234000364a198c5e64994c2dcc485881311105e4c4362ddd77c37b12460f08a0bf9a5",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 0,
+            "payloadLength": 4
+          }
+        },
+        {
+          "installEpoch": 1,
+          "atMs": 1000
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 1,
+            "payloadLength": 4,
+            "seed": 1
+          },
+          "atMs": 2999,
+          "wireSha384Hex": "1c718ce8aa998b65cc23e4e9adaeb4f2a7ef3789c03c61dae11dcf57ad3cf768722622b5c3cc19c821d1c38ff8d250e0",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 1,
+            "payloadLength": 4
+          }
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 2,
+            "payloadLength": 4,
+            "seed": 2
+          },
+          "atMs": 2999,
+          "wireSha384Hex": "1f5bf89666e4c1b30e5ff4563fde45b6967df6e5deeb6b462caadb0e86ab4952b0a76488b90a29a1d710ca10f64383b9",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 2,
+            "payloadLength": 4
+          }
+        },
+        {
+          "record": {
+            "epoch": 1,
+            "flow": 1,
+            "seq": 0,
+            "payloadLength": 4,
+            "seed": 0
+          },
+          "atMs": 3000,
+          "wireSha384Hex": "f57e936618505e7956a41180b0bdafc7471664a55c9021b4affbdce7dbcc5948e0b71c98a241e0a8ec725f15193ae34f",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 0,
+            "payloadLength": 4
+          }
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 3,
+            "payloadLength": 4,
+            "seed": 3
+          },
+          "atMs": 3001,
+          "wireSha384Hex": "49aa3b94dcbf12b603d85242f114ab931aae56037048200f505e05b93f715331754c4df1db5a3c37037a58ffbf265d99",
+          "dropped": true
+        }
+      ]
+    },
+    {
+      "name": "oldEpochKeptThreePtoWhenLonger",
+      "ptoMs": 1500,
+      "events": [
+        {
+          "installEpoch": 1,
+          "atMs": 0
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 1,
+            "payloadLength": 4,
+            "seed": 1
+          },
+          "atMs": 4499,
+          "wireSha384Hex": "1c718ce8aa998b65cc23e4e9adaeb4f2a7ef3789c03c61dae11dcf57ad3cf768722622b5c3cc19c821d1c38ff8d250e0",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 1,
+            "payloadLength": 4
+          }
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 2,
+            "payloadLength": 4,
+            "seed": 2
+          },
+          "atMs": 4501,
+          "wireSha384Hex": "1f5bf89666e4c1b30e5ff4563fde45b6967df6e5deeb6b462caadb0e86ab4952b0a76488b90a29a1d710ca10f64383b9",
+          "dropped": true
+        }
+      ]
+    },
+    {
+      "name": "windowsAreKeptPerEpoch",
+      "ptoMs": 100,
+      "events": [
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 5,
+            "payloadLength": 4,
+            "seed": 5
+          },
+          "atMs": 0,
+          "wireSha384Hex": "a79b3bd8c6bb71d3f804f0cb94b697246160542c9c4417060e838f4b1420b3086d5ff4236c58220367140f8136fcb455",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 5,
+            "payloadLength": 4
+          }
+        },
+        {
+          "installEpoch": 1,
+          "atMs": 10
+        },
+        {
+          "record": {
+            "epoch": 1,
+            "flow": 1,
+            "seq": 0,
+            "payloadLength": 4,
+            "seed": 0
+          },
+          "atMs": 20,
+          "wireSha384Hex": "f57e936618505e7956a41180b0bdafc7471664a55c9021b4affbdce7dbcc5948e0b71c98a241e0a8ec725f15193ae34f",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 0,
+            "payloadLength": 4
+          }
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 5,
+            "payloadLength": 4,
+            "seed": 5
+          },
+          "atMs": 30,
+          "wireSha384Hex": "a79b3bd8c6bb71d3f804f0cb94b697246160542c9c4417060e838f4b1420b3086d5ff4236c58220367140f8136fcb455",
+          "dropped": true
+        },
+        {
+          "record": {
+            "epoch": 0,
+            "flow": 1,
+            "seq": 6,
+            "payloadLength": 4,
+            "seed": 6
+          },
+          "atMs": 40,
+          "wireSha384Hex": "cb760ac08f80017f1b0825c8f5befbf16328e4bdedde79844447e79d360d702bb15094f75c0c7c6490979e033dd17afc",
+          "delivered": {
+            "flow": 1,
+            "channelSeq": 6,
+            "payloadLength": 4
+          }
+        },
+        {
+          "record": {
+            "epoch": 1,
+            "flow": 1,
+            "seq": 0,
+            "payloadLength": 4,
+            "seed": 0
+          },
+          "atMs": 50,
+          "wireSha384Hex": "f57e936618505e7956a41180b0bdafc7471664a55c9021b4affbdce7dbcc5948e0b71c98a241e0a8ec725f15193ae34f",
+          "dropped": true
+        }
+      ]
+    }
+  ]
+}

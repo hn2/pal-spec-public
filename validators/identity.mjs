@@ -97,7 +97,7 @@ function merkleLevels(data) {
 }
 
 // 14.5 identifiers.
-export function runIdentifierValidation(v = vectorFile('pal3-v0.6-identifier-vectors.json')) {
+export function runIdentifierValidation(v = vectorFile('pal3-v0.7-identifier-vectors.json')) {
   const fail = failer('identifier vectors');
   const tagged = (domain, ...parts) => sha384(domain, Buffer.alloc(1), ...parts);
   for (const [kind, id] of [['peer', v.peer.idHex], ['file', v.file.idHex], ['share', v.share.idHex], ['group', v.group.idHex], ['network', v.network.idHex]]) {
@@ -120,7 +120,7 @@ export function runIdentifierValidation(v = vectorFile('pal3-v0.6-identifier-vec
 }
 
 // 5.4, 5.5, 8.1, 8.2, 15.4 primitives.
-export function runPrimitiveValidation(v = vectorFile('pal3-v0.6-primitive-vectors.json')) {
+export function runPrimitiveValidation(v = vectorFile('pal3-v0.7-primitive-vectors.json')) {
   const fail = failer('primitive vectors');
   for (const c of v.sha384) if (hex(sha384(unhex(c.inputHex))) !== c.outputHex) fail(`sha384 of ${c.inputHex.slice(0, 16)}...`);
   if (hex(sha384(Buffer.alloc(0))) !== '38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b') fail('sha384 empty input');
@@ -269,7 +269,7 @@ function verifyPrekey(signed, devicePk, nowMs) {
   if (expiresAtMs <= nowMs) return { error: 'E_PAL3_PREKEY_EXPIRED' };
   return { ok: true, prekeyIdHex: hex(sha384(outer.pub).subarray(0, 8)), ek, createdAtMs, expiresAtMs };
 }
-export function runPrekeyValidation(v = vectorFile('pal3-v0.6-prekey-vectors.json')) {
+export function runPrekeyValidation(v = vectorFile('pal3-v0.7-prekey-vectors.json')) {
   const fail = failer('prekey vectors (4.5)');
   const devicePk = unhex(v.deviceDsaPublicKeyHex);
   if (devicePk.length !== SIZES.dsaPublicKey) fail('device key length');
@@ -289,7 +289,7 @@ export function runPrekeyValidation(v = vectorFile('pal3-v0.6-prekey-vectors.jso
 }
 
 // 4 first-contact pair key v2, mailbox locations and inbox locations.
-export function runPairRendezvousValidation(v = vectorFile('pal3-v0.6-pair-rendezvous-vectors.json')) {
+export function runPairRendezvousValidation(v = vectorFile('pal3-v0.7-pair-rendezvous-vectors.json')) {
   const fail = failer('pair rendezvous vectors');
   const ids = {};
   for (const k of ['A', 'B']) {
@@ -322,7 +322,7 @@ export function runPairRendezvousValidation(v = vectorFile('pal3-v0.6-pair-rende
 }
 
 // 8.3 private encrypted shares (AES-256-GCM).
-export function runPrivateShareValidation(v = vectorFile('pal3-v0.6-private-share-vectors.json')) {
+export function runPrivateShareValidation(v = vectorFile('pal3-v0.7-private-share-vectors.json')) {
   const fail = failer('private share vectors (8.3)');
   if (v.plainBlockBytes !== BLOCK - 16) fail('PRIVATE_PLAIN_BLOCK_BYTES is BLOCK_BYTES - 16');
   const fileKey = (shareKey, fileId) => (shareKey.length !== 32 || fileId.length !== 16 ? null : hkdf384(shareKey, fileId, 'pal3-file-key-v1', 32));
@@ -376,7 +376,7 @@ export function runPrivateShareValidation(v = vectorFile('pal3-v0.6-private-shar
 }
 
 // 11.2 items 1, 3, 4, 5, 7: written from the specification text, without pal-core.
-export function runHardeningValidation(v = vectorFile('pal3-v0.6-hardening-vectors.json')) {
+export function runHardeningValidation(v = vectorFile('pal3-v0.7-hardening-vectors.json')) {
   const fail = failer('hardening vectors (11.2)');
   const L = v.limits;
   if (L.maxPayloadBytes !== 1200 || L.maxFragmentsPerMessage !== 64 || L.perSourceMessages !== 16 || L.globalMessages !== 128 || L.expiryMs !== 5000) fail('limits');

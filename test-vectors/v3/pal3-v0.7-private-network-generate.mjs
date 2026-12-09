@@ -1,13 +1,13 @@
-// Generates pal3-v0.6-private-network-vectors.json (section 13.1-13.3, Draft 0.7.0): profile v5 and handover v3 signed with ML-DSA-87.
-// Run: node test-vectors/v3/pal3-v0.6-private-network-generate.mjs --pal-core <pal-core checkout> [--out <file>]
+// Generates pal3-v0.7-private-network-vectors.json (section 13.1-13.3, Draft 0.7.0): profile v5 and handover v3 signed with ML-DSA-87.
+// Run: node test-vectors/v3/pal3-v0.7-private-network-generate.mjs --pal-core <pal-core checkout> [--out <file>]
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadCnsa2, palCoreArg } from '../../bin/cnsa2-reference.mjs';
 
-const { palCore, out: outArg } = palCoreArg('node pal3-v0.6-private-network-generate.mjs --pal-core <checkout> [--out <file>]');
-const out = outArg || resolve(dirname(fileURLToPath(import.meta.url)), 'pal3-v0.6-private-network-vectors.json');
+const { palCore, out: outArg } = palCoreArg('node pal3-v0.7-private-network-generate.mjs --pal-core <checkout> [--out <file>]');
+const out = outArg || resolve(dirname(fileURLToPath(import.meta.url)), 'pal3-v0.7-private-network-vectors.json');
 const { sign, identity, seed, hex } = await loadCnsa2(palCore);
 
 const PROFILE_CONTEXT = 'palexplorer-private-network-v5';
@@ -109,7 +109,7 @@ const withBytes = (object, bytes, extra = {}) => ({ object, signedBytesUtf8: byt
 const doc = {
   specVersion: '0.7.0',
   description: 'Private network profile version 5 and handover version 3 (section 13.1-13.3): ML-DSA-87 signatures over the context line and the compact JSON, exact signed bytes, and rejections.',
-  generatedBy: 'test-vectors/v3/pal3-v0.6-private-network-generate.mjs',
+  generatedBy: 'test-vectors/v3/pal3-v0.7-private-network-generate.mjs',
   keys: { admin: keyEntry(admin), memberOne: keyEntry(memberOne), memberTwo: keyEntry(memberTwo), outsider: keyEntry(outsider) },
   profile: withBytes(profile, profileBytes(profile), { context: PROFILE_CONTEXT, adminIdentityPinHex: admin.identityDigest }),
   profileWithoutNetworkId: withBytes(profileMinimal, profileBytes(profileMinimal), { context: PROFILE_CONTEXT, adminIdentityPinHex: admin.identityDigest }),

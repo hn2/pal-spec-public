@@ -1,5 +1,5 @@
-// Generates test-vectors/v3/pal3-v0.6-core-vectors.json (A.5 item 4 objects), pal3-v0.6-core-operations.json (7.1) and
-// pal3-v0.6-swarm-vectors.json (8.2, 8.5, 8.6, A.5 items 2, 5, 6) for Draft 0.7.0 (one ML-DSA-87 signature, one key field per object).
+// Generates test-vectors/v3/pal3-v0.7-core-vectors.json (A.5 item 4 objects), pal3-v0.7-core-operations.json (7.1) and
+// pal3-v0.7-swarm-vectors.json (8.2, 8.5, 8.6, A.5 items 2, 5, 6) for Draft 0.7.0 (one ML-DSA-87 signature, one key field per object).
 // Run: node bin/generate-v0.7-core-swarm-vectors.mjs --pal-core <pal-core checkout> [--out <directory>]
 // Keys come from fixed seeds and signatures are deterministic (bin/cnsa2-reference.mjs), so two runs are byte-identical.
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -41,7 +41,7 @@ const coreObjects = [
   }),
   signedEntry({ name: 'grant', description: 'Signed capability grant of 9 and A.5 item 3, read of one share for an identity digest', domain: 'pal3-grant-v1', body: grantBody, signer: owner }),
 ];
-write('pal3-v0.6-core-vectors.json', {
+write('pal3-v0.7-core-vectors.json', {
   specVersion: '0.7.0',
   section: 'A.5 signed objects',
   rule: 'message = ASCII(domain) || SHA-384(body); ML-DSA-87 (4627-byte signature) with context = domain; the one signature MUST verify with the one public key the body names (holderPk, recipientPk, issuerPk), 2592 bytes. Bodies are PAL-CBOR maps (A.3). A map with a Draft 0.6.x key or signature field is not a signed object of this draft.',
@@ -412,7 +412,7 @@ const operationsDoc = {
     "ping"
   ]
 };
-write('pal3-v0.6-core-operations.json', { specVersion: '0.7.0', section: '7.1', ...operationsDoc });
+write('pal3-v0.7-core-operations.json', { specVersion: '0.7.0', section: '7.1', ...operationsDoc });
 
 // ---- swarm-vectors (8.2, 8.5, 8.6)
 const ZERO = BigInt(0);
@@ -497,7 +497,7 @@ const sourcesAnswers = [
 ];
 
 const contentId = `pal3:s3t:${'ab'.repeat(48)}:1048576`;
-write('pal3-v0.6-swarm-vectors.json', {
+write('pal3-v0.7-swarm-vectors.json', {
   specVersion: '0.7.0',
   section: '8.2, 8.5, 8.6, A.5 items 2, 5 and 6',
   capability: 'swarm.v1',
