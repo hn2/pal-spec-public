@@ -1,4 +1,4 @@
-// Generates test-vectors/v3/pal3-v0.6-prekey-vectors.json (spec 4.5 signed signaling prekeys) with @hn2/protocol/crypto.
+// Generates test-vectors/v3/pal3-v0.7-prekey-vectors.json (spec 4.5 signed signaling prekeys) with @hn2/protocol/crypto.
 // Run: node bin/generate-v0.7-prekey-vectors.mjs --pal-core <path to the hn2/pal-core checkout> [--out <file>]
 import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { loadCnsa2, palCoreArg } from './cnsa2-reference.mjs';
 
 const { palCore, out: outArg } = palCoreArg('node bin/generate-v0.7-prekey-vectors.mjs --pal-core <path> [--out <file>]');
-const out = outArg || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.6-prekey-vectors.json');
+const out = outArg || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.7-prekey-vectors.json');
 const { crypto: c, sign, seed, signKeyPair, kemKeyPair, encodeValue, lib, hex } = await loadCnsa2(palCore);
 const { encodeTlv } = await lib('pal3/tlv.js');
 

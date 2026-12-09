@@ -1,4 +1,4 @@
-// Generates test-vectors/v3/pal3-v0.6-pex-vectors.json (spec sections 14.3 and 8.4, peer exchange), Draft 0.7.0.
+// Generates test-vectors/v3/pal3-v0.7-pex-vectors.json (spec sections 14.3 and 8.4, peer exchange), Draft 0.7.0.
 // Run: node bin/generate-v0.6-pex-vectors.mjs [--out <file>]   (no crypto; --pal-core is accepted and ignored)
 // A peer is named by its identity digest (96 lowercase hexadecimal characters, 4.4). The expected result of every case is written here by hand from the
 // specification text; validators/network.mjs checks it with a separate model.
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
-const out = opt('--out') || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.6-pex-vectors.json');
+const out = opt('--out') || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.7-pex-vectors.json');
 
 const MAX_PEX_PEERS = 32;
 const MAX_UNVERIFIED = 16;

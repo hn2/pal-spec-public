@@ -1,4 +1,4 @@
-// Generates test-vectors/v3/pal3-v0.6-local-policy-vectors.json (spec sections 12.3 and 12.4) with the reference implementation.
+// Generates test-vectors/v3/pal3-v0.7-local-policy-vectors.json (spec sections 12.3 and 12.4) with the reference implementation.
 // Run: node bin/generate-v0.6-local-policy-vectors.mjs --pal-core <path to the hn2/pal-core checkout> [--out <file>]
 // 12.3: decisions of the extension source linter (a linter, not a boundary). 12.4: decisions of the local swarm limits, which refuse only with E_BUSY.
 import { writeFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
 const palCore = opt('--pal-core');
 if (!palCore) { console.error('usage: node bin/generate-v0.6-local-policy-vectors.mjs --pal-core <path> [--out <file>]'); process.exit(2); }
-const out = opt('--out') || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.6-local-policy-vectors.json');
+const out = opt('--out') || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.7-local-policy-vectors.json');
 const lib = (file) => import(pathToFileURL(resolve(palCore, 'packages/protocol/lib', file)).href);
 
 const sandbox = await lib('pal3/sandbox.js');

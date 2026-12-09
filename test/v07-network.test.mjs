@@ -12,7 +12,7 @@ import {
 } from '../validators/network.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const load = (name) => vectorFile(`pal3-v0.6-${name}-vectors.json`);
+const load = (name) => vectorFile(`pal3-v0.7-${name}-vectors.json`);
 const flipLastHex = (h) => h.slice(0, -1) + (h.endsWith('0') ? '1' : '0');
 
 test('network_vectors_validateAgainstTheCommittedFiles', () => {
@@ -123,10 +123,10 @@ test('chunkOutboard_chunkRootFlipped_isRejected', () => {
 
 const palCore = process.env.PAL_CORE_PATH;
 const generators = [
-  ['test-vectors/v3/pal3-v0.6-private-network-generate.mjs', 'pal3-v0.6-private-network-vectors.json'],
-  ['test-vectors/v3/pal3-v0.6-transport-generate.mjs', 'pal3-v0.6-transport-vectors.json'],
+  ['test-vectors/v3/pal3-v0.7-private-network-generate.mjs', 'pal3-v0.7-private-network-vectors.json'],
+  ['test-vectors/v3/pal3-v0.7-transport-generate.mjs', 'pal3-v0.7-transport-vectors.json'],
   ...['private-network-accept', 'sealed-relay', 'nat-traversal', 'pex', 'transport-policy', 'local-policy', 'plaintext-record', 'chunk-outboard']
-    .map((n) => [`bin/generate-v0.6-${n}-vectors.mjs`, `pal3-v0.6-${n}-vectors.json`]),
+    .map((n) => [`bin/generate-v0.6-${n}-vectors.mjs`, `pal3-v0.7-${n}-vectors.json`]),
 ];
 
 for (const [script, file] of generators) {

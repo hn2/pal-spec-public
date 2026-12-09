@@ -28,7 +28,7 @@ test('handshake_committedVectors_validateWithoutPalCore', () => {
 });
 
 test('handshake_everyFile_declaresSpecVersion070', () => {
-  for (const name of ['pal3-v0.5-vectors.json', 'pal3-v0.6-rekey-vectors.json', 'pal3-v0.6-header-protection-vectors.json', 'pal3-v0.6-sealed-hello-vectors.json', 'pal3-v0.6-registry-vectors.json', 'pal3-v0.6-sas-vectors.json', 'pal3-v0.6-reset-vectors.json', 'pal3-v0.6-beacon-vectors.json']) {
+  for (const name of ['pal3-v0.5-vectors.json', 'pal3-v0.7-rekey-vectors.json', 'pal3-v0.7-header-protection-vectors.json', 'pal3-v0.7-sealed-hello-vectors.json', 'pal3-v0.7-registry-vectors.json', 'pal3-v0.7-sas-vectors.json', 'pal3-v0.7-reset-vectors.json', 'pal3-v0.7-beacon-vectors.json']) {
     assert.equal(load(name).specVersion, '0.7.0', name);
   }
 });
@@ -36,7 +36,7 @@ test('handshake_everyFile_declaresSpecVersion070', () => {
 test('handshake_wordlist_matchesSection52OfTheSpecification', () => {
   const spec = readFileSync(join(root, 'spec', 'v3', 'PAL-3.0.md'), 'utf8');
   const words = [...spec.matchAll(/^\s*-\s+\d+ to\s+\d+: (.+)$/gm)].flatMap((m) => [...m[1].matchAll(/`([a-z]+)`/g)].map((w) => w[1]));
-  assert.deepEqual(load('pal3-v0.6-sas-vectors.json').wordlist, words);
+  assert.deepEqual(load('pal3-v0.7-sas-vectors.json').wordlist, words);
 });
 
 test('v05_tamperedChannelKey_isRejected', () => {
@@ -64,19 +64,19 @@ test('v05_wrongSpecVersion_isRejected', () => {
 });
 
 test('rekey_tamperedKemContext_isRejected', () => {
-  const v = load('pal3-v0.6-rekey-vectors.json');
+  const v = load('pal3-v0.7-rekey-vectors.json');
   v.rekeyDerivation[0].kemContextHex = flipHex(v.rekeyDerivation[0].kemContextHex, 0);
   assert.throws(() => runRekeyValidation(v), /kem_context mismatch/);
 });
 
 test('rekey_brokenChain_isRejected', () => {
-  const v = load('pal3-v0.6-rekey-vectors.json');
+  const v = load('pal3-v0.7-rekey-vectors.json');
   v.rekeyDerivation[1].prevExporterSecretHex = flipHex(v.rekeyDerivation[1].prevExporterSecretHex, 0);
   assert.throws(() => runRekeyValidation(v), /not chained|prk mismatch/);
 });
 
 test('rekey_initExactly60000msOld_stillCountsInTheRateWindow', () => {
-  const v = load('pal3-v0.6-rekey-vectors.json');
+  const v = load('pal3-v0.7-rekey-vectors.json');
   const exact = v.peerRekeyRate.find((r) => r.steps.at(-1).atMs === 60000);
   assert.equal(exact.steps.at(-1).result, 'E_PAL3_REKEY_RATE');
   exact.steps.at(-1).result = 'accepted';
@@ -84,25 +84,25 @@ test('rekey_initExactly60000msOld_stillCountsInTheRateWindow', () => {
 });
 
 test('rekey_wrongEpochErrorCode_isRejected', () => {
-  const v = load('pal3-v0.6-rekey-vectors.json');
+  const v = load('pal3-v0.7-rekey-vectors.json');
   v.epochLimits[2].expectedError = 'E_PAL3_EPOCH_EXHAUSTED';
   assert.throws(() => runRekeyValidation(v), /epoch case 2/);
 });
 
 test('headerProtection_tamperedPacket_isRejected', () => {
-  const v = load('pal3-v0.6-header-protection-vectors.json');
+  const v = load('pal3-v0.7-header-protection-vectors.json');
   v.protectedPackets[1].packetHex = flipHex(v.protectedPackets[1].packetHex, 30);
   assert.throws(() => runHeaderProtectionValidation(v), /packet mismatch|does not open/);
 });
 
 test('headerProtection_rejectedPacketThatIsAcceptable_isRejected', () => {
-  const v = load('pal3-v0.6-header-protection-vectors.json');
+  const v = load('pal3-v0.7-header-protection-vectors.json');
   v.rejectedPackets[0].packetHex = v.protectedPackets[1].packetHex;
   assert.throws(() => runHeaderProtectionValidation(v), /accepted/);
 });
 
 test('headerProtection_zeroLengthAuthenticPacket_authenticatesButIsDropped', () => {
-  const v = load('pal3-v0.6-header-protection-vectors.json');
+  const v = load('pal3-v0.7-header-protection-vectors.json');
   const zero = v.rejectedPackets.find((r) => r.authenticAead === true);
   assert.equal(zero.plaintextHex, '');
   zero.authenticAead = false;
@@ -110,37 +110,37 @@ test('headerProtection_zeroLengthAuthenticPacket_authenticatesButIsDropped', () 
 });
 
 test('sealedHello_tamperedSharedSecret_isRejected', () => {
-  const v = load('pal3-v0.6-sealed-hello-vectors.json');
+  const v = load('pal3-v0.7-sealed-hello-vectors.json');
   v.sealedHello[0].mlkemSharedSecretHex = flipHex(v.sealedHello[0].mlkemSharedSecretHex, 0);
   assert.throws(() => runSealedHelloValidation(v), /shared secret mismatch/);
 });
 
 test('sealedHello_tamperedRecord_isRejected', () => {
-  const v = load('pal3-v0.6-sealed-hello-vectors.json');
+  const v = load('pal3-v0.7-sealed-hello-vectors.json');
   v.sealedHello[1].recordHex = flipHex(v.sealedHello[1].recordHex, 100);
   assert.throws(() => runSealedHelloValidation(v), /record mismatch|not accepted/);
 });
 
 test('sealedHello_tamperedHelloMac_isRejected', () => {
-  const v = load('pal3-v0.6-sealed-hello-vectors.json');
+  const v = load('pal3-v0.7-sealed-hello-vectors.json');
   v.sealedHello[0].helloMacHex = flipHex(v.sealedHello[0].helloMacHex, 0);
   assert.throws(() => runSealedHelloValidation(v), /hello_mac mismatch/);
 });
 
 test('sealedHello_helloKeyThatIsNotAContactKey_isRejected', () => {
-  const v = load('pal3-v0.6-sealed-hello-vectors.json');
+  const v = load('pal3-v0.7-sealed-hello-vectors.json');
   v.sealedHello[2].contactKeysHex = [v.sealedHello[0].helloKeyHex];
   assert.throws(() => runSealedHelloValidation(v), /not a contact key/);
 });
 
 test('sealedHello_wrongExpectedErrorForARejectedRecord_isRejected', () => {
-  const v = load('pal3-v0.6-sealed-hello-vectors.json');
+  const v = load('pal3-v0.7-sealed-hello-vectors.json');
   v.sealedHelloRejected[0].expectedError = 'E_PAL3_HANDSHAKE_INVALID';
   assert.throws(() => runSealedHelloValidation(v), /rejected case 0/);
 });
 
 test('registry_withdrawnSuiteSelected_isRejected', () => {
-  const v = load('pal3-v0.6-registry-vectors.json');
+  const v = load('pal3-v0.7-registry-vectors.json');
   const s = v.selection.find((x) => x.name === 'suiteListWithOnlyTheWithdrawnHybridSuite');
   assert.equal(s.expected.error, 'E_PAL3_DOWNGRADE');
   s.expected = { selectedVersion: 3, selectedSuite: 1 };
@@ -148,43 +148,43 @@ test('registry_withdrawnSuiteSelected_isRejected', () => {
 });
 
 test('registry_registrationOfSuiteFourAgain_withAnotherCode_isRejected', () => {
-  const v = load('pal3-v0.6-registry-vectors.json');
+  const v = load('pal3-v0.7-registry-vectors.json');
   v.registrationRejected.find((r) => r.name === 'suiteFourAgain').expectedError = 'E_PAL3_SUITE_REJECTED';
   assert.throws(() => runRegistryValidation(v), /registration suiteFourAgain/);
 });
 
 test('registry_acceptCheckThatAcceptsAnUnofferedSuite_isRejected', () => {
-  const v = load('pal3-v0.6-registry-vectors.json');
+  const v = load('pal3-v0.7-registry-vectors.json');
   v.acceptCheck[1].expected = { accepted: true };
   assert.throws(() => runRegistryValidation(v), /accept check/);
 });
 
 test('sas_tamperedCode_isRejected', () => {
-  const v = load('pal3-v0.6-sas-vectors.json');
+  const v = load('pal3-v0.7-sas-vectors.json');
   v.quickDropSas[0].expectedSas = '00000000';
   assert.throws(() => runSasValidation(v), /case 0/);
 });
 
 test('sas_commitmentMismatchReportedAsInvalid_isRejected', () => {
-  const v = load('pal3-v0.6-sas-vectors.json');
+  const v = load('pal3-v0.7-sas-vectors.json');
   v.quickDropSasRejected[0].expectedError = 'E_PAL3_SAS_INVALID';
   assert.throws(() => runSasValidation(v), /rejected case 0/);
 });
 
 test('sas_tamperedHandshakeWords_isRejected', () => {
-  const v = load('pal3-v0.6-sas-vectors.json');
+  const v = load('pal3-v0.7-sas-vectors.json');
   v.handshakeSas[0].expectedWords = [...v.handshakeSas[0].expectedWords].reverse();
   assert.throws(() => runSasValidation(v), /handshake case 0/);
 });
 
 test('beacon_tamperedLanTag_isRejected', () => {
-  const v = load('pal3-v0.6-beacon-vectors.json');
+  const v = load('pal3-v0.7-beacon-vectors.json');
   v.pairBeacon[0].lanTag[0].tagHex = flipHex(v.pairBeacon[0].lanTag[0].tagHex, 0);
   assert.throws(() => runBeaconValidation(v), /LAN tag mismatch/);
 });
 
 test('reset_tamperedToken_isRejected', () => {
-  const v = load('pal3-v0.6-reset-vectors.json');
+  const v = load('pal3-v0.7-reset-vectors.json');
   v.statelessResetToken[1].tokenHex = flipHex(v.statelessResetToken[1].tokenHex, 0);
   assert.throws(() => runResetValidation(v), /token 1 mismatch/);
 });
@@ -203,7 +203,7 @@ for (const name of ['rekey', 'header-protection', 'sealed-hello', 'registry', 's
       };
       const first = run('first.json');
       assert.ok(first.equals(run('second.json')), 'two runs differ');
-      assert.ok(first.equals(lf(readFileSync(join(root, 'test-vectors', 'v3', `pal3-v0.6-${name}-vectors.json`)))), 'committed file differs from a fresh run');
+      assert.ok(first.equals(lf(readFileSync(join(root, 'test-vectors', 'v3', `pal3-v0.7-${name}-vectors.json`)))), 'committed file differs from a fresh run');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -213,7 +213,7 @@ for (const name of ['rekey', 'header-protection', 'sealed-hello', 'registry', 's
 test('miscGenerator_twoRuns_areByteIdenticalAndMatchTheCommittedV05BeaconAndResetFiles', { skip }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'pal-spec-handshake-'));
   try {
-    const files = ['pal3-v0.5-vectors.json', 'pal3-v0.6-beacon-vectors.json', 'pal3-v0.6-reset-vectors.json'];
+    const files = ['pal3-v0.5-vectors.json', 'pal3-v0.7-beacon-vectors.json', 'pal3-v0.7-reset-vectors.json'];
     const run = (sub) => {
       execFileSync(process.execPath, [join(root, 'bin', 'generate-v0.7-handshake-misc-vectors.mjs'), '--pal-core', palCore, '--out-dir', join(dir, sub)], { stdio: 'pipe' });
       return files.map((f) => readFileSync(join(dir, sub, f)));

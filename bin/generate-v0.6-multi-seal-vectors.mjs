@@ -1,11 +1,11 @@
-// Generates test-vectors/v3/pal3-v0.6-multi-seal-vectors.json (spec section 11.4, A.1 sealed_content, device_list, device_signed, device_cert 0xC010) for Draft 0.7.0.
+// Generates test-vectors/v3/pal3-v0.7-multi-seal-vectors.json (spec section 11.4, A.1 sealed_content, device_list, device_signed, device_cert 0xC010) for Draft 0.7.0.
 // The objects are built from the A.1 tables with the primitives of @hn2/protocol/crypto (ML-KEM-1024, AES-256-GCM, HKDF-SHA-384) and ML-DSA-87; the expected decisions are written from the specification text.
 // Run: node bin/generate-v0.6-multi-seal-vectors.mjs --pal-core <path to the hn2/pal-core checkout> [--out <file>]
 // Keys come from fixed seeds, the random inputs of sealing come from a fixed SHA-384 stream and ML-DSA is signed in the deterministic mode, so two runs are byte-identical.
 import { createHash } from 'node:crypto';
 import { init, flipAt, NOW, DAY } from './objects-support.mjs';
 
-const g = await init('node bin/generate-v0.6-multi-seal-vectors.mjs --pal-core <path> [--out <file>]', import.meta.url, 'pal3-v0.6-multi-seal-vectors.json');
+const g = await init('node bin/generate-v0.6-multi-seal-vectors.mjs --pal-core <path> [--out <file>]', import.meta.url, 'pal3-v0.7-multi-seal-vectors.json');
 const { c, ref, hex, person, device, kem, signBody, encodeTlv, decodeTlv, u8Buf, u64Buf } = g;
 
 const sha384 = (...b) => createHash('sha384').update(Buffer.concat(b)).digest();

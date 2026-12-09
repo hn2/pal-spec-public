@@ -1,7 +1,7 @@
-// Generates test-vectors/v3/pal3-v0.6-rekey-vectors.json (spec section 5.3, rekey) with @hn2/protocol/crypto.
+// Generates test-vectors/v3/pal3-v0.7-rekey-vectors.json (spec section 5.3, rekey) with @hn2/protocol/crypto.
 // Run: node bin/generate-v0.6-rekey-vectors.mjs --pal-core <path to the hn2/pal-core checkout> [--out <file>]
 // ML-KEM-1024 seeds and encapsulation messages are fixed, so two runs give byte-identical output. exporter_secret_0 is the one of
-// pal3-v0.6-beacon-vectors.json (0x33 * 32). The epoch and rate decisions are written from the rules of 5.3.
+// pal3-v0.7-beacon-vectors.json (0x33 * 32). The epoch and rate decisions are written from the rules of 5.3.
 import { resolve } from 'node:path';
 import { loadCnsa2, palCoreArg } from './cnsa2-reference.mjs';
 import { ascii, hex, u16, u64, vectorDir, writeVector } from './handshake-common.mjs';
@@ -114,7 +114,7 @@ const last = derivation({
   epoch: 65534, prevExporterSecret: Buffer.alloc(32, 0x55), label: 'three', payload: text('pal3 rekey epoch 65535 record'),
 });
 
-writeVector(out || resolve(vectorDir, 'pal3-v0.6-rekey-vectors.json'), {
+writeVector(out || resolve(vectorDir, 'pal3-v0.7-rekey-vectors.json'), {
   specVersion: '0.7.0',
   section: '5.3 rekey',
   description: 'Post-compromise rekey. prk_{e+1} = HKDF-Extract(salt = exporter_secret_e, ikm = mlkem_ss || kem_context) with kem_context = SHA-384(mlkem_ek) || SHA-384(mlkem_ct) (96 bytes, ikm 128 bytes), ML-KEM-1024. Every ML-KEM seed is a fixed test value; a validator decapsulates the ciphertext with the seed and re-derives kem_context, ikm, prk, exporter secret, record keys, C2 packet keys and the sealed record (AES-256-GCM). The epoch is a u16 and the last usable epoch is 65535; the error cases are decisions of the rules of 5.3.',

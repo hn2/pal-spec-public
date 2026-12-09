@@ -1,7 +1,7 @@
 {
   "specVersion": "0.7.0",
   "description": "Private network profile version 5 and handover version 3 (section 13.1-13.3): ML-DSA-87 signatures over the context line and the compact JSON, exact signed bytes, and rejections.",
-  "generatedBy": "test-vectors/v3/pal3-v0.6-private-network-generate.mjs",
+  "generatedBy": "test-vectors/v3/pal3-v0.7-private-network-generate.mjs",
   "keys": {
     "admin": {
       "seedHex": "1ddf4542c065a5c0a8455ab1b9112022373d22278758320bdc06b5fdec8bc851",

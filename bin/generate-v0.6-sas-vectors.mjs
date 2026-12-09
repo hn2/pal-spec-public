@@ -1,6 +1,6 @@
-// Generates test-vectors/v3/pal3-v0.6-sas-vectors.json (spec section 10 item 5, Quick Drop SAS, and 5.2, Handshake SAS) with @hn2/protocol/crypto.
+// Generates test-vectors/v3/pal3-v0.7-sas-vectors.json (spec section 10 item 5, Quick Drop SAS, and 5.2, Handshake SAS) with @hn2/protocol/crypto.
 // Run: node bin/generate-v0.6-sas-vectors.mjs --pal-core <path to the hn2/pal-core checkout> [--out <file>]
-// The exporter secret is the one of pal3-v0.6-beacon-vectors.json (0x33 * 32). sender_pk and receiver_pk are the 48-byte identity
+// The exporter secret is the one of pal3-v0.7-beacon-vectors.json (0x33 * 32). sender_pk and receiver_pk are the 48-byte identity
 // digests (4.4) of the test identities "A" and "B" of bin/cnsa2-reference.mjs, the roots are fixed SHA-384 values.
 import { resolve } from 'node:path';
 import { loadCnsa2, palCoreArg } from './cnsa2-reference.mjs';
@@ -98,7 +98,7 @@ const quickDropSas = [
 ];
 for (const q of quickDropSas) if (q.mustDifferFromCase !== undefined && q.expectedSas === baseline.expectedSas) throw new Error('a case that must differ equals the baseline');
 
-writeVector(out || resolve(vectorDir, 'pal3-v0.6-sas-vectors.json'), {
+writeVector(out || resolve(vectorDir, 'pal3-v0.7-sas-vectors.json'), {
   specVersion: '0.7.0',
   section: '10 item 5, Quick Drop SAS (commit-then-reveal); 5.2, Handshake SAS',
   description: 'SAS = HKDF-SHA-384(ikm = exporter_secret, salt = "pal3-sas-v1", info = lp(sender_pk) || lp(receiver_pk) || lp(root) || lp(offer_id) || nonce_S || nonce_R, 8 bytes) read as a big-endian u64, mod 10^8, printed as 8 digits with leading zeros. lp is a u32be length prefix. All inputs are byte strings given in hex (sender_pk and receiver_pk are the 48-byte identity digests of 4.4, root is the 48-byte SHA-384 root, offer_id is 16 bytes). commitment = SHA-384("pal3-sas-commit-v1" || nonce_S) and the revealed nonce_S must match it before a code is computed. handshakeSas: okm = HKDF-SHA-384(ikm = exporter_secret_0, salt = "pal3-handshake-sas-v1", info = "sas", 16 bytes); digits = u64be(okm[0..8]) mod 10^8 printed as 8 digits with leading zeros; word i (0..3) = wordlist[okm[8 + i] & 0x3f]; the phrase joins the four words with "-".',

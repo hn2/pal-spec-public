@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
-const vectors = JSON.parse(readFileSync(new URL('../test-vectors/v3/pal3-v0.6-transport-vectors.json', import.meta.url), 'utf8'));
+const vectors = JSON.parse(readFileSync(new URL('../test-vectors/v3/pal3-v0.7-transport-vectors.json', import.meta.url), 'utf8'));
 const spec = readFileSync(new URL('../spec/v3/PAL-3.0.md', import.meta.url), 'utf8');
 const sha384Hex = (text) => createHash('sha384').update(text, 'utf8').digest('hex');
 
@@ -67,7 +67,7 @@ test('section 14.11 states the SDK-only and native UDP product boundary rules (#
 test('no wire form carries a hints or observed address field (#1277 draft 0.6.16 guard)', () => {
   const body = spec.split('\n').filter((line) => !line.startsWith('**Changes in Draft')).join('\n');
   assert.ok(!/\bhints\b/.test(body), 'spec text mentions hints');
-  for (const f of ['pal3-v0.6-core-operations.json', 'pal3-v0.6-swarm-vectors.json']) {
+  for (const f of ['pal3-v0.7-core-operations.json', 'pal3-v0.7-swarm-vectors.json']) {
     const text = readFileSync(new URL(`../test-vectors/v3/${f}`, import.meta.url), 'utf8');
     assert.ok(!/hints|"observed"/.test(text), f);
   }

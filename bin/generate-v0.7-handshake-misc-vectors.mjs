@@ -1,6 +1,6 @@
 // Generates test-vectors/v3/pal3-v0.5-vectors.json (TLV, comprehension bits, suite 0x0004 key schedule from a real ML-KEM-1024
-// exchange, record AEAD, identity digest, phrase keys: spec 4.4, 5.2, 6.1, A.1), pal3-v0.6-beacon-vectors.json (4, R1 and R3) and
-// pal3-v0.6-reset-vectors.json (3.2 stateless reset) with @hn2/protocol/crypto.
+// exchange, record AEAD, identity digest, phrase keys: spec 4.4, 5.2, 6.1, A.1), pal3-v0.7-beacon-vectors.json (4, R1 and R3) and
+// pal3-v0.7-reset-vectors.json (3.2 stateless reset) with @hn2/protocol/crypto.
 // Run: node bin/generate-v0.7-handshake-misc-vectors.mjs --pal-core <path to the hn2/pal-core checkout> [--out-dir <dir>]
 // Every seed is fixed and the encapsulation is deterministic (bin/cnsa2-reference.mjs), so two runs are byte-identical.
 import { resolve } from 'node:path';
@@ -139,7 +139,7 @@ writeVector(resolve(outDir, 'pal3-v0.5-vectors.json'), {
   phraseKeys,
 });
 
-// --- pal3-v0.6-beacon-vectors.json --------------------------------------------------------------------------------------
+// --- pal3-v0.7-beacon-vectors.json --------------------------------------------------------------------------------------
 const exporterSecret0 = Buffer.alloc(32, 0x33);
 const pairKey = c.hkdfExpand(exporterSecret0, 'pal3-pair-beacon-v1', 32);
 const unixTimeMs = 1760000000000;
@@ -147,7 +147,7 @@ const bucket = u64(Math.floor(unixTimeMs / 1000 / 900));
 const mailboxKey = c.hkdfExpand(pairKey, 'pal3-wan-mailbox-v3', 32);
 const lanKey = c.hkdfExpand(pairKey, 'pal3-lan-v3', 32);
 const digests = [Buffer.alloc(48, 0x11), Buffer.alloc(48, 0x22)];
-writeVector(resolve(outDir, 'pal3-v0.6-beacon-vectors.json'), {
+writeVector(resolve(outDir, 'pal3-v0.7-beacon-vectors.json'), {
   specVersion: SPEC,
   section: '4 R1 R3 pair beacon keys',
   pairBeacon: [{
@@ -160,7 +160,7 @@ writeVector(resolve(outDir, 'pal3-v0.6-beacon-vectors.json'), {
   }],
 });
 
-// --- pal3-v0.6-reset-vectors.json ---------------------------------------------------------------------------------------
+// --- pal3-v0.7-reset-vectors.json ---------------------------------------------------------------------------------------
 const resetCases = [[0x44, '0102030405060708'], [0x45, 'a1a2a3a4a5a6a7a8']].map(([keyByte, cid]) => {
   const resetKey = Buffer.alloc(32, keyByte);
   return {
@@ -170,7 +170,7 @@ const resetCases = [[0x44, '0102030405060708'], [0x45, 'a1a2a3a4a5a6a7a8']].map(
     tokenHex: hex(c.hmac(resetKey, 'pal3-stateless-reset-v1', Buffer.from(cid, 'hex')).subarray(0, 16)),
   };
 });
-writeVector(resolve(outDir, 'pal3-v0.6-reset-vectors.json'), {
+writeVector(resolve(outDir, 'pal3-v0.7-reset-vectors.json'), {
   specVersion: SPEC,
   section: '3.2 stateless reset',
   statelessResetToken: resetCases,

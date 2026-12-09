@@ -10,7 +10,7 @@ import {
 } from '../validators/objects.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const load = (name) => JSON.parse(readFileSync(join(root, 'test-vectors', 'v3', `pal3-v0.6-${name}.json`), 'utf8'));
+const load = (name) => JSON.parse(readFileSync(join(root, 'test-vectors', 'v3', `pal3-v0.7-${name}.json`), 'utf8'));
 const flip = (h) => h.slice(0, -2) + (h.endsWith('00') ? '01' : '00');
 
 test('core_vectors_validate', () => {
@@ -129,12 +129,12 @@ for (const name of single) {
     };
     const first = run('first.json');
     assert.ok(first.equals(run('second.json')), 'two runs differ');
-    assert.ok(first.equals(lf(readFileSync(join(root, 'test-vectors', 'v3', `pal3-v0.6-${name}-vectors.json`)))), 'committed file differs from a fresh run');
+    assert.ok(first.equals(lf(readFileSync(join(root, 'test-vectors', 'v3', `pal3-v0.7-${name}-vectors.json`)))), 'committed file differs from a fresh run');
   }));
 }
 
 test('coreAndSwarm_generator_twoRuns_areByteIdenticalAndMatchTheCommittedFiles', { skip }, () => withTemp((dir) => {
-  const files = ['core-vectors', 'core-operations', 'swarm-vectors'].map((n) => `pal3-v0.6-${n}.json`);
+  const files = ['core-vectors', 'core-operations', 'swarm-vectors'].map((n) => `pal3-v0.7-${n}.json`);
   const run = (out) => {
     execFileSync(process.execPath, [join(root, 'bin', 'generate-v0.7-core-swarm-vectors.mjs'), '--pal-core', palCore, '--out', join(dir, out)], { stdio: 'pipe' });
     return files.map((f) => readFileSync(join(dir, out, f)));

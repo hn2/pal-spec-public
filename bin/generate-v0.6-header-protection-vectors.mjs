@@ -1,4 +1,4 @@
-// Generates test-vectors/v3/pal3-v0.6-header-protection-vectors.json (spec section 3.2 and A.4, C2 packet protection and header
+// Generates test-vectors/v3/pal3-v0.7-header-protection-vectors.json (spec section 3.2 and A.4, C2 packet protection and header
 // protection with AES-256-GCM and an AES-256-ECB mask) with @hn2/protocol/crypto.
 // Run: node bin/generate-v0.6-header-protection-vectors.mjs --pal-core <path to the hn2/pal-core checkout> [--out <file>]
 // prk_0 is a fixed test value (0x66 * 48), prk_1 for the key-update case is 0x77 * 48. The packets are built from the text of 3.2 and A.4.
@@ -129,7 +129,7 @@ const flip = (index, bit = 0x01) => (p) => { p[index] ^= bit; return p; };
 // A zero-length payload authenticates, but the datagram is shorter than header + tag + 1 and is dropped (3.2 minimum datagram).
 const zeroLength = protect({ type: 0x02, cid: CONN_ID, packetNumber: 7, plaintext: Buffer.alloc(0), keys: keysOf({ epoch: 0, dir: 'i2r' }) });
 
-writeVector(out || resolve(vectorDir, 'pal3-v0.6-header-protection-vectors.json'), {
+writeVector(out || resolve(vectorDir, 'pal3-v0.7-header-protection-vectors.json'), {
   specVersion: '0.7.0',
   section: '3.2 and A.4, C2 packet protection and header protection',
   description: 'PAL-UDP PROTECTED packets, AES-256-GCM. key = HKDF-Expand(prk, "pal3-c2-k-v1" || u16be(e) || dir, 32), iv = HKDF-Expand(prk, "pal3-c2-iv-v1" || u16be(e) || dir, 12), hp_key = HKDF-Expand(prk_0, "pal3-c2-hp-v1" || u16be(0) || dir, 32). The AAD is the unprotected header (type || conn_id or dcid || pn_low32). nonce = iv[0..4] || (iv[4..8] XOR hi32(pn)) || (iv[8..12] XOR lo32(pn)). sample = the first 16 bytes of ciphertext || tag, mask = AES-256-ECB(hp_key, sample)[0..4], protected_pn = pn_low32 XOR mask. The full packet number is rebuilt from the low 32 bits around the largest received (RFC 9000 A.3). A PROTECTED datagram is at least the header plus the 16-byte tag plus 1 byte. The specification defines no error code for a C2 packet that is dropped: it is dropped silently (3.2), so the negative cases carry errorCode null.',

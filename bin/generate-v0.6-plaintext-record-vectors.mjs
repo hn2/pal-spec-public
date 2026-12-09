@@ -1,4 +1,4 @@
-// Generates test-vectors/v3/pal3-v0.6-plaintext-record-vectors.json (spec sections 5.2, 6.1 and 6.2, capability c2-bulk-plaintext-record).
+// Generates test-vectors/v3/pal3-v0.7-plaintext-record-vectors.json (spec sections 5.2, 6.1 and 6.2, capability c2-bulk-plaintext-record).
 // Run: node bin/generate-v0.6-plaintext-record-vectors.mjs [--out <file>]   (--pal-core is accepted and ignored: no pal-core code is used)
 // Record keys come from a fixed PRK with HKDF-Expand-SHA-384 (5.2); sealed records are AES-256-GCM (6.1). Decisions come from the spec rules. Two runs are byte-identical.
 import { writeFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import * as c2 from '../cnsa2.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
-const out = opt('--out') || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.6-plaintext-record-vectors.json');
+const out = opt('--out') || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.7-plaintext-record-vectors.json');
 
 const FLAG_PLAINTEXT = 0x80;
 const DATA = 0x13;

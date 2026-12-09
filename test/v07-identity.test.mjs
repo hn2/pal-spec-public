@@ -24,13 +24,13 @@ test('identifier_vectors_validate', () => {
 });
 
 test('identifier_peerIdOfAnotherKey_isRejected', () => {
-  const v = clone(vectors('pal3-v0.6-identifier-vectors.json'));
+  const v = clone(vectors('pal3-v0.7-identifier-vectors.json'));
   v.peer.idHex = v.group.idHex;
   assert.throws(() => runIdentifierValidation(v), /peer id/);
 });
 
 test('identifier_networkIdUnderTheOldDomain_isRejected', () => {
-  const v = clone(vectors('pal3-v0.6-identifier-vectors.json'));
+  const v = clone(vectors('pal3-v0.7-identifier-vectors.json'));
   v.network.domain = 'pal3-id-network-v1';
   assert.throws(() => runIdentifierValidation(v), /network id/);
 });
@@ -41,33 +41,33 @@ test('primitive_vectors_validate', () => {
 });
 
 test('primitive_sealedBoxPositiveWithFlippedTag_isRejectedByTheValidator', () => {
-  const v = clone(vectors('pal3-v0.6-primitive-vectors.json'));
+  const v = clone(vectors('pal3-v0.7-primitive-vectors.json'));
   const good = v.sealedBox.positive[0];
   v.sealedBox.positive[0].sealedHex = flipHex(good.sealedHex, good.sealedHex.length - 3);
   assert.throws(() => runPrimitiveValidation(v), /does not open/);
 });
 
 test('primitive_sealedBoxRejectedCaseThatOpens_isRejectedByTheValidator', () => {
-  const v = clone(vectors('pal3-v0.6-primitive-vectors.json'));
+  const v = clone(vectors('pal3-v0.7-primitive-vectors.json'));
   const wrongAad = v.sealedBox.rejected.find((c) => c.name === 'wrongAad');
   wrongAad.aadHex = v.sealedBox.positive[0].aadHex;
   assert.throws(() => runPrimitiveValidation(v), /wrongAad/);
 });
 
 test('primitive_cookieWithAnotherPort_isRejected', () => {
-  const v = clone(vectors('pal3-v0.6-primitive-vectors.json'));
+  const v = clone(vectors('pal3-v0.7-primitive-vectors.json'));
   v.cookie.port += 1;
   assert.throws(() => runPrimitiveValidation(v), /cookie/);
 });
 
 test('primitive_cookieRetryHashOverTheBinder_isRejected', () => {
-  const v = clone(vectors('pal3-v0.6-primitive-vectors.json'));
+  const v = clone(vectors('pal3-v0.7-primitive-vectors.json'));
   v.helloCookieRetry.helloWithoutCookieHex = v.helloCookieRetry.firstTryHelloHex;
   assert.throws(() => runPrimitiveValidation(v), /HELLO without cookie/);
 });
 
 test('primitive_cookieRetryWithTheFirstTryBinder_isRejected', () => {
-  const v = clone(vectors('pal3-v0.6-primitive-vectors.json'));
+  const v = clone(vectors('pal3-v0.7-primitive-vectors.json'));
   const cr = v.helloCookieRetry;
   const at = (h) => h.indexOf('000a00000030') + 12;
   const firstBinder = cr.firstTryHelloHex.slice(at(cr.firstTryHelloHex), at(cr.firstTryHelloHex) + 96);
@@ -81,14 +81,14 @@ test('prekey_vectors_validate', () => {
 });
 
 test('prekey_tamperedSignedPrekey_isRejected', () => {
-  const v = clone(vectors('pal3-v0.6-prekey-vectors.json'));
+  const v = clone(vectors('pal3-v0.7-prekey-vectors.json'));
   const at = v.signedPrekey[0].signedHex.length - 40;
   v.signedPrekey[0].signedHex = flipHex(v.signedPrekey[0].signedHex, at);
   assert.throws(() => runPrekeyValidation(v), /validAtCreation/);
 });
 
 test('prekey_rejectedCaseWithAnotherCode_isRejectedByTheValidator', () => {
-  const v = clone(vectors('pal3-v0.6-prekey-vectors.json'));
+  const v = clone(vectors('pal3-v0.7-prekey-vectors.json'));
   v.rejected.find((c) => c.name === 'ekFailsTheModulusCheck').expectedError = 'E_PAL3_PREKEY_INVALID';
   assert.throws(() => runPrekeyValidation(v), /ekFailsTheModulusCheck/);
 });
@@ -198,13 +198,13 @@ test('pairRendezvous_vectors_validate', () => {
 });
 
 test('pairRendezvous_pairKeyOfAnotherValue_isRejected', () => {
-  const v = clone(vectors('pal3-v0.6-pair-rendezvous-vectors.json'));
+  const v = clone(vectors('pal3-v0.7-pair-rendezvous-vectors.json'));
   v.pairKey.keyHex = flipHex(v.pairKey.keyHex, 0);
   assert.throws(() => runPairRendezvousValidation(v), /pair key/);
 });
 
 test('pairRendezvous_inboxLocationOfAnotherEpoch_isRejected', () => {
-  const v = clone(vectors('pal3-v0.6-pair-rendezvous-vectors.json'));
+  const v = clone(vectors('pal3-v0.7-pair-rendezvous-vectors.json'));
   v.inboxLocations.unixTimeMs += 900000;
   assert.throws(() => runPairRendezvousValidation(v), /inbox locations/);
 });
@@ -215,7 +215,7 @@ test('privateShare_vectors_validate', () => {
 });
 
 test('privateShare_blockCiphertextBitFlipped_isRejected', () => {
-  const v = clone(vectors('pal3-v0.6-private-share-vectors.json'));
+  const v = clone(vectors('pal3-v0.7-private-share-vectors.json'));
   v.blocks[3].ciphertextHex = flipHex(v.blocks[3].ciphertextHex, 4);
   assert.throws(() => runPrivateShareValidation(v), /ciphertext/);
 });
@@ -226,28 +226,28 @@ test('hardening_vectors_validate', () => {
 });
 
 test('hardening_modulusDecisionFlipped_isRejected', () => {
-  const v = clone(vectors('pal3-v0.6-hardening-vectors.json'));
+  const v = clone(vectors('pal3-v0.7-hardening-vectors.json'));
   v.mlkem.cases.find((c) => c.name === 'firstCoefficient3329').decision = 'accepted';
   assert.throws(() => runHardeningValidation(v), /firstCoefficient3329/);
 });
 
 test('hardening_ekLengthDecisionFlipped_isRejected', () => {
-  const v = clone(vectors('pal3-v0.6-hardening-vectors.json'));
+  const v = clone(vectors('pal3-v0.7-hardening-vectors.json'));
   v.mlkem.lengths.cases.find((c) => c.name === 'ekOneShort').decision = 'accepted';
   assert.throws(() => runHardeningValidation(v), /ekOneShort/);
 });
 
 const palCore = process.env.PAL_CORE_PATH;
 const generators = [
-  ['generate-v0.7-primitive-vectors.mjs', 'pal3-v0.6-primitive-vectors.json'],
-  ['generate-v0.7-identifier-vectors.mjs', 'pal3-v0.6-identifier-vectors.json'],
-  ['generate-v0.7-prekey-vectors.mjs', 'pal3-v0.6-prekey-vectors.json'],
+  ['generate-v0.7-primitive-vectors.mjs', 'pal3-v0.7-primitive-vectors.json'],
+  ['generate-v0.7-identifier-vectors.mjs', 'pal3-v0.7-identifier-vectors.json'],
+  ['generate-v0.7-prekey-vectors.mjs', 'pal3-v0.7-prekey-vectors.json'],
   ['generate-v0.7-signaling-vectors.mjs', 'pal3-v0.7-signaling-vectors.json'],
   ['generate-v0.7-phrase-identity-vectors.mjs', 'pal3-v0.7-phrase-identity-vectors.json'],
   ['generate-v0.7-frame-vectors.mjs', 'pal3-v0.7-frame-vectors.json'],
-  ['generate-v0.7-pair-rendezvous-vectors.mjs', 'pal3-v0.6-pair-rendezvous-vectors.json'],
-  ['generate-v0.6-private-share-vectors.mjs', 'pal3-v0.6-private-share-vectors.json'],
-  ['generate-v0.6-hardening-vectors.mjs', 'pal3-v0.6-hardening-vectors.json'],
+  ['generate-v0.7-pair-rendezvous-vectors.mjs', 'pal3-v0.7-pair-rendezvous-vectors.json'],
+  ['generate-v0.6-private-share-vectors.mjs', 'pal3-v0.7-private-share-vectors.json'],
+  ['generate-v0.6-hardening-vectors.mjs', 'pal3-v0.7-hardening-vectors.json'],
 ];
 for (const [script, file] of generators) {
   test(`${script}_twoRuns_areByteIdenticalAndMatchTheCommittedFile`, { skip: palCore ? false : 'set PAL_CORE_PATH to a hn2/pal-core checkout with dependencies installed' }, () => {

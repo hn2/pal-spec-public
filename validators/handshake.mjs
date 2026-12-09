@@ -156,7 +156,7 @@ export function runValidation(v = vectorFile('pal3-v0.5-vectors.json')) {
   return { ok: true, version: v.specVersion };
 }
 
-// --- pal3-v0.6-rekey-vectors.json -----------------------------------------------------------------------------------------
+// --- pal3-v0.7-rekey-vectors.json -----------------------------------------------------------------------------------------
 const MAX_EPOCH = 0xffff;
 const epochDecision = ({ currentEpoch, action, initEpoch }) => {
   if (action === 'send') return currentEpoch >= MAX_EPOCH ? 'E_PAL3_EPOCH_EXHAUSTED' : 'accepted';
@@ -164,7 +164,7 @@ const epochDecision = ({ currentEpoch, action, initEpoch }) => {
   return initEpoch > MAX_EPOCH ? 'E_PAL3_EPOCH_EXHAUSTED' : 'accepted';
 };
 
-export function runRekeyValidation(v = vectorFile('pal3-v0.6-rekey-vectors.json')) {
+export function runRekeyValidation(v = vectorFile('pal3-v0.7-rekey-vectors.json')) {
   const { fail, eq } = checker('rekey vector');
   requireSpec(v, fail);
   let previousExporter = null;
@@ -215,7 +215,7 @@ export function runRekeyValidation(v = vectorFile('pal3-v0.6-rekey-vectors.json'
   return { ok: true, version: v.specVersion, positive: v.rekeyDerivation.length, negative: v.epochLimits.length + v.peerRekeyRate.length };
 }
 
-// --- pal3-v0.6-header-protection-vectors.json -----------------------------------------------------------------------------
+// --- pal3-v0.7-header-protection-vectors.json -----------------------------------------------------------------------------
 const TAG = 16;
 const c2Keys = (prk0, prkEpoch, epoch, dir) => ({
   key: c2.hkdfExpand384(epoch === 0 ? prk0 : prkEpoch, info('pal3-c2-k-v1', epoch, undefined, dir), 32),
@@ -262,7 +262,7 @@ function c2Open({ packet, keys, largest, keyUpdateNegotiated = true, cidNegotiat
   return c2.aesGcmOpen(keys.key, c2Nonce(keys.iv, pn), packet.subarray(hdr), aad);
 }
 
-export function runHeaderProtectionValidation(v = vectorFile('pal3-v0.6-header-protection-vectors.json')) {
+export function runHeaderProtectionValidation(v = vectorFile('pal3-v0.7-header-protection-vectors.json')) {
   const { fail, eq } = checker('header protection vector');
   requireSpec(v, fail);
   const prkOf = (p) => ({ prk0: unhex(p.prk0Hex), prkEpoch: p.prkEpochHex ? unhex(p.prkEpochHex) : null });
@@ -303,7 +303,7 @@ export function runHeaderProtectionValidation(v = vectorFile('pal3-v0.6-header-p
   return { positive: v.protectedPackets.length, negative: v.rejectedPackets.length };
 }
 
-// --- pal3-v0.6-sealed-hello-vectors.json ----------------------------------------------------------------------------------
+// --- pal3-v0.7-sealed-hello-vectors.json ----------------------------------------------------------------------------------
 const HELLO_AAD = ascii('pal3-sealed-hello-v3');
 const HELLO_MAC = 48;
 const HELLO_TS = 8;
@@ -346,7 +346,7 @@ function decideSealedHello({ recordHex, openedWith, heldPrekeyIdHex, recipientDi
   return helloTlvOk(helloRecord.subarray(20)) ? 'accepted' : 'E_PAL3_HANDSHAKE_INVALID';
 }
 
-export function runSealedHelloValidation(v = vectorFile('pal3-v0.6-sealed-hello-vectors.json')) {
+export function runSealedHelloValidation(v = vectorFile('pal3-v0.7-sealed-hello-vectors.json')) {
   const { fail, eq } = checker('sealed hello vector');
   requireSpec(v, fail);
   v.sealedHello.forEach((s, n) => {
@@ -385,7 +385,7 @@ export function runSealedHelloValidation(v = vectorFile('pal3-v0.6-sealed-hello-
   return { positive: v.sealedHello.length, negative: v.sealedHelloRejected.length };
 }
 
-// --- pal3-v0.6-registry-vectors.json --------------------------------------------------------------------------------------
+// --- pal3-v0.7-registry-vectors.json --------------------------------------------------------------------------------------
 const SUITE = 0x0004;
 const idList = (listHex) => Array.from({ length: listHex.length / 4 }, (_, i) => parseInt(listHex.slice(i * 4, i * 4 + 4), 16));
 const malformedList = (h) => h.length < 4 || h.length % 4 !== 0 || !/^[0-9a-f]+$/.test(h);
@@ -403,7 +403,7 @@ function registrationError(r) {
   return r.suiteId === SUITE ? 'E_PAL3_SUITE_INVALID' : null;
 }
 
-export function runRegistryValidation(v = vectorFile('pal3-v0.6-registry-vectors.json')) {
+export function runRegistryValidation(v = vectorFile('pal3-v0.7-registry-vectors.json')) {
   const { fail } = checker('registry vector');
   requireSpec(v, fail);
   const s4 = v.registry.suite4;
@@ -433,7 +433,7 @@ export function runRegistryValidation(v = vectorFile('pal3-v0.6-registry-vectors
   return { selection: v.selection.length, acceptCheck: v.acceptCheck.length, negative: v.registrationRejected.length };
 }
 
-// --- pal3-v0.6-sas-vectors.json -------------------------------------------------------------------------------------------
+// --- pal3-v0.7-sas-vectors.json -------------------------------------------------------------------------------------------
 const lp = (b) => { const n = Buffer.alloc(4); n.writeUInt32BE(b.length); return Buffer.concat([n, b]); };
 const digits = (okm) => (okm.readBigUInt64BE(0) % 10n ** 8n).toString().padStart(8, '0');
 function quickDropSas(i) {
@@ -447,7 +447,7 @@ function quickDropSas(i) {
   return { sas: digits(c2.hkdf384(exporter, 'pal3-sas-v1', infoBytes, 8)) };
 }
 
-export function runSasValidation(v = vectorFile('pal3-v0.6-sas-vectors.json')) {
+export function runSasValidation(v = vectorFile('pal3-v0.7-sas-vectors.json')) {
   const { fail } = checker('SAS vector');
   requireSpec(v, fail);
   if (v.wordlist.length !== 64 || new Set(v.wordlist).size !== 64) fail('the word list must hold 64 distinct words');
@@ -476,8 +476,8 @@ export function runSasValidation(v = vectorFile('pal3-v0.6-sas-vectors.json')) {
   return { positive: v.quickDropSas.length, negative: v.quickDropSasRejected.length + v.handshakeSasRejected.length, handshake: v.handshakeSas.length };
 }
 
-// --- pal3-v0.6-beacon-vectors.json ----------------------------------------------------------------------------------------
-export function runBeaconValidation(v = vectorFile('pal3-v0.6-beacon-vectors.json')) {
+// --- pal3-v0.7-beacon-vectors.json ----------------------------------------------------------------------------------------
+export function runBeaconValidation(v = vectorFile('pal3-v0.7-beacon-vectors.json')) {
   const { fail, eq } = checker('beacon vector');
   requireSpec(v, fail);
   let checked = 0;
@@ -494,8 +494,8 @@ export function runBeaconValidation(v = vectorFile('pal3-v0.6-beacon-vectors.jso
   return { ok: true, checked };
 }
 
-// --- pal3-v0.6-reset-vectors.json -----------------------------------------------------------------------------------------
-export function runResetValidation(v = vectorFile('pal3-v0.6-reset-vectors.json')) {
+// --- pal3-v0.7-reset-vectors.json -----------------------------------------------------------------------------------------
+export function runResetValidation(v = vectorFile('pal3-v0.7-reset-vectors.json')) {
   const { fail, eq } = checker('reset vector');
   requireSpec(v, fail);
   for (const [n, t] of v.statelessResetToken.entries()) {
