@@ -76,3 +76,23 @@ test('bin/generate-v0.8-c1-icelite-vectors.mjs_twoRuns_areByteIdenticalAndMatchT
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('c1_untrustedCarrier_valuesAreNeverInputsOrAuthentication', () => {
+  const v = load();
+  assert.equal(runC1Validation(v).ok, true);
+  const w = load();
+  w.untrustedCarrier.notInputsToPal3 = w.untrustedCarrier.notInputsToPal3.filter((x) => x !== 'dtls-exporter-secret');
+  assert.throws(() => runC1Validation(w), /dtls-exporter-secret/);
+  const x = load();
+  x.untrustedCarrier.notAuthentication = [];
+  assert.throws(() => runC1Validation(x));
+  const y = load();
+  y.untrustedCarrier.sameServerOtherCarrierValues.descriptorB.id = 'cd'.repeat(48);
+  assert.throws(() => runC1Validation(y), /same pin/);
+});
+
+test('spec_c1IsAnUntrustedCarrier_andNoDtlsValueFeedsPal3', () => {
+  const text = readFileSync(new URL('../spec/PAL3-PROTOCOL.md', import.meta.url), 'utf8');
+  assert.match(text, /\*\*C1 is an untrusted byte transport, and no security property of PAL\/3 depends on it\*\*/);
+  assert.doesNotMatch(text, /record header is inside DTLS/);
+});

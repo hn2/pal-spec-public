@@ -5,6 +5,8 @@
 it against an attacker who controls the whole network: the attacker reads, drops, changes,
 replays and injects any message, and can steal long-term keys.
 
+**Carriers (Draft 0.9.0, hn2/pal-spec#194).** The network attacker above is the only carrier model. It covers C2 and also C1 (WebRTC): the models contain no DTLS, ICE or SCTP term, because §3.1 makes the C1 carrier untrusted bytes with no input to any PAL/3 key, transcript, pin or authentication. A browser-chosen DTLS that is not CNSA 2.0 therefore adds no assumption to any result below. The models were not changed in Draft 0.9.0 and were not re-run for it; the text only states what they already assume.
+
 Tracked in hn2/pal-spec#148. Draft 0.7.8 additions (the responder's `expected_id_R` check and a
 multi-identity host) in hn2/pal-spec#155.
 

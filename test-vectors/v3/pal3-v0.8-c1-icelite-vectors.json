@@ -1,5 +1,5 @@
 {
-  "specVersion": "0.8.1",
+  "specVersion": "0.9.0",
   "section": "17.3",
   "note": "Browser to server over C1 without signaling. fingerprint[] maps certificate bytes (certHex) to the descriptor text: \"sha-384 \" and the 48 SHA-384 bytes as uppercase hex pairs separated by colons. descriptor[] gives a server descriptor (17.2) and its normalized form, descriptorRejected[] a descriptor and the error code. answerSdp[] gives the answer a browser builds from one c1 endpoint (lines end in CRLF), answerSdpRejected[] an endpoint it refuses. dataChannels lists the pre-negotiated channels (ids 0 to 3, and 4 with dgram.v1). addressRule[] says which hosts are loopback, link-local, private or otherwise non-public, dial[] whether a client may dial an address from a descriptor (trusted: the endpoints came from a trusted source). limits holds the numbers of 17.3 items 3 and 4.",
   "limits": {
@@ -1608,5 +1608,57 @@
       "allowLocalServers": false,
       "error": null
     }
-  ]
+  ],
+  "untrustedCarrier": {
+    "notInputsToPal3": [
+      "dtls-certificate",
+      "dtls-fingerprint",
+      "dtls-exporter-secret",
+      "tls-unique-or-channel-binding",
+      "ice-ufrag",
+      "ice-pwd",
+      "ice-candidate-address",
+      "sctp-association",
+      "sdp"
+    ],
+    "notAuthentication": [
+      "dtls-handshake-completed",
+      "sdp-fingerprint-matched",
+      "stun-integrity-checked",
+      "data-channel-open"
+    ],
+    "sameServerOtherCarrierValues": {
+      "descriptorA": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Ab1+",
+              "pwd": "xxxxxxxxxxxxxxxxxxxxxx"
+            },
+            "fingerprint": "sha-384 A2:19:43:9B:2D:81:9A:1A:E0:55:9B:F6:A4:08:03:A7:51:CD:42:7F:86:6B:01:D9:5A:0D:B3:6A:07:1B:73:DF:5A:3F:72:D2:6B:22:67:04:E3:97:55:56:B4:4C:D5:22"
+          }
+        ]
+      },
+      "descriptorB": {
+        "id": "abababababababababababababababababababababababababababababababababababababababababababababababab",
+        "endpoints": [
+          {
+            "carrier": "c1",
+            "host": "203.0.113.7",
+            "port": 4433,
+            "ice": {
+              "ufrag": "Zz9/",
+              "pwd": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+            },
+            "fingerprint": "sha-384 E6:B8:70:96:F0:C2:14:50:8F:23:18:47:79:71:83:24:C1:F7:B8:E7:19:B4:AE:85:8F:EA:B8:FC:B3:4B:71:3D:D6:C1:9D:DF:E1:8A:68:C7:A1:78:9F:31:E9:93:8A:69"
+          }
+        ]
+      },
+      "sameId": true
+    }
+  }
 }

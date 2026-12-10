@@ -14,8 +14,26 @@ export function entropyToPhrase(entropy) {
   return Array.from({ length: count }, (_, w) => WORDS[bits.slice(w * 11, w * 11 + 11).reduce((a, b) => (a << 1) | b, 0)]).join(' ');
 }
 
-// Entropy of a valid phrase, or null: word list, 12/15/18/21/24 words, checksum.
+// Entropy (32 bytes) of a valid phrase, or null: word list, exactly 24 words, checksum. Shorter phrases (12/15/18/21 words, < 256 bits) are rejected (spec 4.4).
 export function phraseToEntropy(phrase) {
+  const words = phrase.normalize('NFKD').split(' ');
+  if (words.length !== 24) return null;
+  const bits = [];
+  for (const w of words) {
+    const i = INDEX.get(w);
+    if (i === undefined) return null;
+    for (let k = 10; k >= 0; k--) bits.push((i >> k) & 1);
+  }
+  const entBits = (words.length * 11 * 32) / 33;
+  const entropy = Buffer.alloc(entBits / 8);
+  for (let i = 0; i < entBits; i++) entropy[i >> 3] |= bits[i] << (7 - (i & 7));
+  const h = sha256(entropy);
+  for (let i = 0; i < entBits / 32; i++) if (((h[i >> 3] >> (7 - (i & 7))) & 1) !== bits[entBits + i]) return null;
+  return entropy;
+}
+
+// Entropy of any BIP39 phrase length (12/15/18/21/24 words), or null. Only for the vectors that show a shorter phrase is well formed yet rejected.
+export function anyLengthPhraseToEntropy(phrase) {
   const words = phrase.normalize('NFKD').split(' ');
   if (![12, 15, 18, 21, 24].includes(words.length)) return null;
   const bits = [];

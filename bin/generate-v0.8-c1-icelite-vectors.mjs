@@ -72,7 +72,7 @@ const dial = [
 ].map(([address, trusted, allowLocalServers]) => ({ address, trusted, allowLocalServers, error: code(() => P.assertDialableAddress(address, { trusted, allowLocalServers })) }));
 
 const doc = {
-  specVersion: '0.8.1',
+  specVersion: '0.9.0',
   section: '17.3',
   note: 'Browser to server over C1 without signaling. fingerprint[] maps certificate bytes (certHex) to the descriptor text: "sha-384 " and the 48 SHA-384 bytes as uppercase hex pairs separated by colons. descriptor[] gives a server descriptor (17.2) and its normalized form, descriptorRejected[] a descriptor and the error code. answerSdp[] gives the answer a browser builds from one c1 endpoint (lines end in CRLF), answerSdpRejected[] an endpoint it refuses. dataChannels lists the pre-negotiated channels (ids 0 to 3, and 4 with dgram.v1). addressRule[] says which hosts are loopback, link-local, private or otherwise non-public, dial[] whether a client may dial an address from a descriptor (trusted: the endpoints came from a trusted source). limits holds the numbers of 17.3 items 3 and 4.',
   limits: { sctpPort: 5000, maxMessageSize: 262144, maxRecordWire: P.MAX_RECORD_WIRE, stunEntryTtlMs: 30000, pendingPerPrefix: 64, pendingTotal: 1024, maxEndpoints: 8 },
@@ -85,5 +85,17 @@ const doc = {
   dataChannels: { base: P.c1DataChannels().map((c) => ({ ...c })), withDgram: P.c1DataChannels({ dgram: true }).map((c) => ({ ...c })) },
   addressRule,
   dial,
+  // 3.1 (Draft 0.9.0): C1 is an untrusted byte carrier. These carrier values are NOT inputs to any PAL/3 key, transcript, pin, cookie, identifier, MAC or signature.
+  untrustedCarrier: {
+    notInputsToPal3: ['dtls-certificate', 'dtls-fingerprint', 'dtls-exporter-secret', 'tls-unique-or-channel-binding', 'ice-ufrag', 'ice-pwd', 'ice-candidate-address', 'sctp-association', 'sdp'],
+    notAuthentication: ['dtls-handshake-completed', 'sdp-fingerprint-matched', 'stun-integrity-checked', 'data-channel-open'],
+    // Two server endpoints that differ only in the DTLS fingerprint and the ICE credentials describe one server: the pin (descriptor id) is the identity.
+    sameServerOtherCarrierValues: (() => {
+      const other = { carrier: 'c1', host: '203.0.113.7', port: 4433, ice: { ufrag: 'Zz9/', pwd: 'y'.repeat(30) }, fingerprint: certs[2].fingerprint };
+      const a = P.validateServerDescriptor(desc([c1()]));
+      const b = P.validateServerDescriptor(desc([other]));
+      return { descriptorA: desc([c1()]), descriptorB: desc([other]), sameId: a.id === b.id };
+    })(),
+  },
 };
 writeFileSync(out, `${JSON.stringify(doc, null, 2)}\n`);
