@@ -1,0 +1,20 @@
+# Changelog
+
+PAL/3 specification drafts, newest first. The specification text (`spec/v3/PAL-3.0.md`) describes only the current draft. The previous per-draft notes, the PAL/2.0 legacy document and its vectors are kept in git history at the tag `legacy-pal2-final`.
+
+The network is pre-beta and has no users: a draft before `1.0.0` carries no compatibility promise (§12.5), and none of the changes below has a migration path.
+
+| Draft | Date | Change |
+|---|---|---|
+| **0.8.1** | 2026-12-08 | Current. PAL/3 is pure UDP on every route: no TCP and no HTTP carrier, including the client-server profile (§17.3). |
+| 0.8.0 | 2026-12-08 | Unreliable datagrams `dgram.v1` (§18), group keys `groupkey.v1` (§19), browser-to-server ICE-lite descriptors (§17.3). Vectors `pal3-v0.8-*`. |
+| 0.7.11 to 0.7.13 | 2026-12-07 | New §17 client-server profile and automatic route selection; a pin mismatch no longer aborts a dial. |
+| 0.7.8 to 0.7.10 | 2026-12-07 | Handshake no longer discloses identities or fingerprints (found with the ProVerif and Tamarin models in `formal/`): `SEALED_HELLO` carries `hello_mac`, `FINISH` carries `expected_id_R` and `capabilities_I`; ephemeral-key leak, rekey and resumption properties stated from the models; clarifications. |
+| 0.7.7 | 2026-12-07 | A signaling blob names its recipient (48-byte identity digest in the signed map and the AAD). |
+| 0.7.6 | 2026-12-06 | Spec matches the finished CNSA 2.0 implementation; new §16 sync envelope v2 (ML-DSA-87, ML-KEM-1024, unpadded base64url wire). |
+| 0.7.1 to 0.7.5 | 2026-12-04 | Phrase seed rule for every BIP39 length; application frames `frame.v1` (record type `0x1E`); pins are exactly a 48-byte digest or the full key; no identity rollover. |
+| **0.7.0** | 2026-12-03 | One cipher suite for everyone: `0x0004 PAL3-CNSA2` (ML-KEM-1024, ML-DSA-87, AES-256-GCM, SHA-384, HKDF-SHA-384, PBKDF2-HMAC-SHA-384). Sealed box v2, `onion/4`, private network profile v5, all vectors regenerated. |
+| 0.6.x | 2026-11-05 to 2026-11-30 | Swarm offloading `swarm.v1`; stateless reset and rotating connection IDs; signed prekeys and per-contact beacon keys; private network profiles (§13); direct by default, address-free peer exchange (§14); versioning rules for `1.0.0` (§12.5, §12.6); SHA-384 identifiers and content hashes; multi-recipient sealing (§11.4); conformance vectors for every section that had none. |
+| 0.5.x | 2026-11-01 | Identity-protected SIGMA-I handshake, authenticated C2 packet headers, mandatory address validation, PSK resumption, default-deny permissions, commit-then-reveal SAS. |
+
+Reference implementation: `@hn2/protocol` 12.2.0 (hn2/pal-core tag `pal-core-v12.2.0`) implements Draft 0.8.1. Vector file names carry the series in which a vector family was first written (`pal3-v0.7-*` for the core, `pal3-v0.8-*` for §17 to §19); every file validates against the current draft.
