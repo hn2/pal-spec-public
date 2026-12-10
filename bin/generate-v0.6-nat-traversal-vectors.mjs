@@ -51,22 +51,22 @@ function scenario(name, description, steps, options = {}) {
 const T0 = 1763985600000;
 const PUBLIC = '8.8.8.8';
 const observations = [
-  scenario('singleObservationIsNeverConfirmed', 'One observer is not a quorum', [rec(T0, 1, '45.33.1.5', PUBLIC, 40000)]),
+  scenario('singleObservationIsNeverConfirmed', 'One observer is not a quorum', [rec(T0, 1, '192.0.2.5', PUBLIC, 40000)]),
   scenario('twoObserversOnDifferentPrefixesAgree', 'Two observers on different /24 prefixes that report the same address confirm it', [
-    rec(T0, 1, '45.33.1.5', PUBLIC, 40000), rec(T0 + 1, 2, '45.34.1.5', PUBLIC, 40000)]),
-  scenario('twoObserversThatDisagreeConfirmNothing', 'Different reported addresses', [rec(T0, 1, '45.33.1.5', PUBLIC, 40000), rec(T0 + 1, 2, '45.34.1.5', '8.8.4.4', 40000)]),
+    rec(T0, 1, '192.0.2.5', PUBLIC, 40000), rec(T0 + 1, 2, '198.51.100.5', PUBLIC, 40000)]),
+  scenario('twoObserversThatDisagreeConfirmNothing', 'Different reported addresses', [rec(T0, 1, '192.0.2.5', PUBLIC, 40000), rec(T0 + 1, 2, '198.51.100.5', '8.8.4.4', 40000)]),
   scenario('oneObserverPerIdentity', 'The same identity reports twice from two places: it still counts once', [
-    rec(T0, 1, '45.33.1.5', PUBLIC, 40000), rec(T0 + 1, 1, '45.34.1.5', PUBLIC, 40000)]),
+    rec(T0, 1, '192.0.2.5', PUBLIC, 40000), rec(T0 + 1, 1, '198.51.100.5', PUBLIC, 40000)]),
   scenario('oneObserverPerSourcePrefix', 'Two identities on one /24: only the later one is kept', [
-    rec(T0, 1, '45.33.1.5', PUBLIC, 40000), rec(T0 + 1, 2, '45.33.1.77', PUBLIC, 40000)]),
+    rec(T0, 1, '192.0.2.5', PUBLIC, 40000), rec(T0 + 1, 2, '192.0.2.77', PUBLIC, 40000)]),
   scenario('observationsExpireAfterTenMinutes', 'The first observation is gone after 10 minutes, so the second is alone', [
-    rec(T0, 1, '45.33.1.5', PUBLIC, 40000), rec(T0 + 600000, 2, '45.34.1.5', PUBLIC, 40000)]),
-  scenario('observationJustBeforeExpiryStillCounts', '599999 ms', [rec(T0, 1, '45.33.1.5', PUBLIC, 40000), rec(T0 + 599999, 2, '45.34.1.5', PUBLIC, 40000)]),
-  scenario('privateAddressIsNotAccepted', 'A reported private address', [rec(T0, 1, '45.33.1.5', '192.168.1.5', 40000)]),
-  scenario('documentationIpv6IsNotAccepted', 'A reported 3fff::/20 address', [rec(T0, 1, '45.33.1.5', '3fff::1', 40000)]),
-  scenario('portZeroAndAbove65535AreNotAccepted', 'Ports outside 1..65535', [rec(T0, 1, '45.33.1.5', PUBLIC, 0), rec(T0 + 1, 2, '45.34.1.5', PUBLIC, 65536), rec(T0 + 2, 3, '45.36.1.5', PUBLIC, 65535)]),
+    rec(T0, 1, '192.0.2.5', PUBLIC, 40000), rec(T0 + 600000, 2, '198.51.100.5', PUBLIC, 40000)]),
+  scenario('observationJustBeforeExpiryStillCounts', '599999 ms', [rec(T0, 1, '192.0.2.5', PUBLIC, 40000), rec(T0 + 599999, 2, '198.51.100.5', PUBLIC, 40000)]),
+  scenario('privateAddressIsNotAccepted', 'A reported private address', [rec(T0, 1, '192.0.2.5', '192.168.1.5', 40000)]),
+  scenario('documentationIpv6IsNotAccepted', 'A reported 3fff::/20 address', [rec(T0, 1, '192.0.2.5', '3fff::1', 40000)]),
+  scenario('portZeroAndAbove65535AreNotAccepted', 'Ports outside 1..65535', [rec(T0, 1, '192.0.2.5', PUBLIC, 0), rec(T0 + 1, 2, '198.51.100.5', PUBLIC, 65536), rec(T0 + 2, 3, '45.36.1.5', PUBLIC, 65535)]),
   scenario('portsAreNotConfirmedByAnIpQuorumAlone', 'Same IP, different ports (symmetric NAT): the IP is confirmed, the port is the last one seen', [
-    rec(T0, 1, '45.33.1.5', PUBLIC, 40000), rec(T0 + 1, 2, '45.34.1.5', PUBLIC, 40002)]),
+    rec(T0, 1, '192.0.2.5', PUBLIC, 40000), rec(T0 + 1, 2, '198.51.100.5', PUBLIC, 40002)]),
   scenario('tableHoldsAtMostSixtyFourObservers', 'The 65th observer on a new prefix drops the oldest', Array.from({ length: 65 }, (_, i) => rec(T0 + i, i + 1, `${20 + Math.floor(i / 200)}.${i}.0.1`, PUBLIC, 40000))),
 ];
 

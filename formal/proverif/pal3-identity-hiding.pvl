@@ -1,5 +1,5 @@
 (*
-  Shared library for the PAL/3 identity-hiding models (spec/PAL3-PROTOCOL.md section 5.1,
+  Shared library for the PAL/3 identity-hiding models (spec/v3/PAL-3.0.md section 5.1,
   "Identity protection", and SEALED_HELLO). Each pal3-identity-hiding-*.pv file is one
   observational-equivalence (choice[]) scenario on top of this library:
 

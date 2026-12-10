@@ -340,7 +340,7 @@ export function openPal3Record({ wireHex, keyHex, saltHex, expectedChannelSeq })
 }
 
 
-// ---- PAL/3.0 Draft 0.8.1 (suite 0x0004 PAL3-CNSA2): every vector family is checked in validators/*.mjs with node:crypto only (cnsa2.mjs).
+// ---- PAL/3.0 Draft 0.8.2 (suite 0x0004 PAL3-CNSA2): every vector family is checked in validators/*.mjs with node:crypto only (cnsa2.mjs).
 export { runValidation, runRekeyValidation, runHeaderProtectionValidation, runSealedHelloValidation, runRegistryValidation, runSasValidation, runBeaconValidation, runResetValidation } from './validators/handshake.mjs';
 export { runIdentifierValidation, runPrimitiveValidation, runPrekeyValidation, runSignalingValidation, runPairRendezvousValidation, runPrivateShareValidation, runHardeningValidation } from './validators/identity.mjs';
 export { encodePalCbor, decodePalCbor, runCoreValidation, runSwarmValidation, runGrantValidation, runExtensionSigningValidation, runDeviceRevocationValidation, runEnrollmentBindingValidation, runMultiSealValidation } from './validators/objects.mjs';
@@ -398,5 +398,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   line('§14.10 sealed relay vectors', nw.runSealedRelayValidation(), (r) => `${r.relaySeal} sealed, ${r.relaySealRejected} sealed rejections, ${r.multihopBridges} bridge frames, ${r.multihopRejected} multi-hop rejections`);
   line('§15 onion/4 cell vectors', on.runOnion4Validation(), (r) => `${r.hops} hops across 3/2/1-hop paths, ${r.rejected} rejections, ${r.fragments} fragments`);
   line('A.6 registry vectors', h.runRegistryValidation(), (r) => `${r.selection} HELLO decisions, ${r.acceptCheck} ACCEPT suite checks, ${r.negative} registration rejections`);
-  console.log('PAL/3.0 Draft 0.8.1 full validation (ML-KEM-1024, ML-DSA-87, AES-256, SHA-384 via node:crypto): PASS');
+  console.log('PAL/3.0 Draft 0.8.2 full validation (ML-KEM-1024, ML-DSA-87, AES-256, SHA-384 via node:crypto): PASS');
 }
