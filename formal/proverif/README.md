@@ -9,6 +9,8 @@ does not cover, with ProVerif's observational-equivalence mode (`choice[]`).
 The attacker controls the whole network: it reads, drops, changes, replays and injects any
 message, and in the handshake model it can steal any identity or device key at any time.
 
+**Carriers (Draft 0.9.0, hn2/pal-spec#194).** The network attacker above is the only carrier model. It covers C2 and also C1 (WebRTC): the models contain no DTLS, ICE or SCTP term, because §3.1 makes the C1 carrier untrusted bytes with no input to any PAL/3 key, transcript, pin or authentication. A browser-chosen DTLS that is not CNSA 2.0 therefore adds no assumption to any result below. The models were not changed in Draft 0.9.0 and were not re-run for it; the text only states what they already assume.
+
 Tracked in hn2/pal-spec#152. Draft 0.7.8 changes found by these models: hn2/pal-spec#154
 (authenticated `SEALED_HELLO`), #155 (`expected_id_R` check, multi-identity host), #156 (no
 `capabilities_I` in the cleartext HELLO). Ephemeral-key and state leaks, the rekey and PSK
@@ -210,7 +212,7 @@ proverif -lib pal3-identity-hiding pal3-identity-hiding-responder-active.pv   # 
 ./run-all.sh [path-to-proverif]                                               # all of them
 ```
 
-From Windows with ProVerif in a WSL distro: `wsl -d <distro> -- bash -lc 'bash /mnt/c/<path-to-repo>/formal/proverif/run-all.sh ~/.local/bin/proverif'`.
+From Windows with ProVerif in the dev-local WSL distro: `wsl -d dev-local -- bash -lc 'bash /mnt/c/<path-to-repo>/formal/proverif/run-all.sh ~/.local/bin/proverif'`.
 
 ## What is modelled
 

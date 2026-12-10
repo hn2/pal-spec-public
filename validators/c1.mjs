@@ -129,5 +129,12 @@ export function runC1Validation(v = vectorFile('pal3-v0.8-c1-icelite-vectors.jso
   need(v.addressRule.some((r) => r.address === '100.64.0.1' && r.nonPublic) && v.addressRule.some((r) => r.address === '::ffff:7f00:1' && r.nonPublic) && v.addressRule.some((r) => r.address === '203.0.113.7' && !r.nonPublic), 'address rule edges');
   need(v.descriptorRejected.some((r) => r.name === 'iceWithoutFingerprint') && v.descriptorRejected.some((r) => r.name === 'iceOnC2'), 'ice pairing');
   need(v.dial.some((d) => d.trusted) && v.dial.some((d) => d.allowLocalServers), 'dial exceptions');
+  const u = v.untrustedCarrier;
+  need(u && Array.isArray(u.notInputsToPal3) && Array.isArray(u.notAuthentication), 'untrusted carrier lists (3.1)');
+  for (const x of ['dtls-certificate', 'dtls-fingerprint', 'dtls-exporter-secret', 'tls-unique-or-channel-binding', 'ice-ufrag', 'ice-pwd']) need(u.notInputsToPal3.includes(x), `${x} is not an input`);
+  for (const x of ['dtls-handshake-completed', 'sdp-fingerprint-matched']) need(u.notAuthentication.includes(x), `${x} is not authentication`);
+  const sc = u.sameServerOtherCarrierValues;
+  need(sc && sc.sameId === true && descriptor(sc.descriptorA).id === descriptor(sc.descriptorB).id, 'same pin with other DTLS fingerprint and ICE values');
+  need(descriptor(sc.descriptorA).endpoints[0].fingerprint !== descriptor(sc.descriptorB).endpoints[0].fingerprint, 'the carrier values differ');
   return { ok: true, fingerprint: v.fingerprint.length, descriptor: v.descriptor.length, rejected: v.descriptorRejected.length + v.fingerprintRejected.length + v.answerSdpRejected.length, addresses: v.addressRule.length };
 }

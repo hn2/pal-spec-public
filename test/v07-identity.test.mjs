@@ -11,6 +11,7 @@ import {
   runHardeningValidation, decodePalCbor, openSignalingModel,
 } from '../validators/identity.mjs';
 import { runFrameValidation } from '../validators/frames.mjs';
+import { phraseToEntropy, anyLengthPhraseToEntropy } from '../validators/bip39.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const vectors = (name) => JSON.parse(readFileSync(join(root, 'test-vectors', 'v3', name), 'utf8'));
@@ -93,15 +94,25 @@ test('prekey_rejectedCaseWithAnotherCode_isRejectedByTheValidator', () => {
   assert.throws(() => runPrekeyValidation(v), /ekFailsTheModulusCheck/);
 });
 
-test('phraseIdentity_vectors_validate_and_pin_both_seed_paths', () => {
+test('phraseIdentity_vectors_validate_and_pin_the_24_word_seed', () => {
   const r = runPhraseIdentityValidation();
-  assert.ok(r.cases >= 7 && r.rejected >= 6);
+  assert.ok(r.cases >= 4 && r.rejected >= 6);
   const v = vectors('pal3-v0.7-phrase-identity-vectors.json');
   const nine = v.cases.find((c) => c.name === 'words24AllNine');
   assert.equal(nine.phraseSeedHex, '09'.repeat(32));
   assert.equal(nine.identityDigestHex, 'c6a7b9d44d547d871da2140d94fa8987f41fb0b611d7d408a87947ba2f4c9dc0239cbebef94d74a16826d1bd7cd28eba');
-  assert.equal(v.wrongPathForTwentyFourWords.identityDigestHex, 'ab23c9bcff64ce5428fcab79c8b0e6ecd3d967ee84812bdde08e2716c47acb54be5f0cbf6bd26b8aeedf7d0e1f2e2e41');
-  assert.deepEqual(v.cases.filter((c) => c.seedPath === 'sha384First32').map((c) => c.words).sort((a, b) => a - b), [12, 12, 15, 18, 21]);
+  assert.ok(v.cases.every((c) => c.words === 24 && c.seedPath === 'entropyAsSeed'));
+  assert.equal(v.wrongPathForTwentyFourWords, undefined);
+});
+
+test('phraseIdentity_shortPhrases_12_15_18_21_words_areRejectedEvenWithAValidChecksum', () => {
+  const v = vectors('pal3-v0.7-phrase-identity-vectors.json');
+  assert.deepEqual(v.shortPhrases.map((r) => r.words), [12, 15, 18, 21]);
+  for (const r of v.shortPhrases) {
+    assert.ok(anyLengthPhraseToEntropy(r.phrase), `${r.name} is well formed`);
+    assert.equal(phraseToEntropy(r.phrase), null, `${r.name} is rejected`);
+    assert.ok(r.entropyBits < 256);
+  }
 });
 
 test('phraseIdentity_tamperedDigestOrSeedPath_isRejected', () => {
@@ -109,12 +120,24 @@ test('phraseIdentity_tamperedDigestOrSeedPath_isRejected', () => {
   v.cases[0].identityDigestHex = v.cases[1].identityDigestHex;
   assert.throws(() => runPhraseIdentityValidation(v), /identity digest/);
   const w = clone(vectors('pal3-v0.7-phrase-identity-vectors.json'));
-  const c = w.cases.find((x) => x.words === 12);
-  c.phraseSeedHex = c.entropyHex.padEnd(64, '0');
+  w.cases[0].phraseSeedHex = '00'.repeat(32);
   assert.throws(() => runPhraseIdentityValidation(w), /seed/);
   const x = clone(vectors('pal3-v0.7-phrase-identity-vectors.json'));
   x.rejected = x.rejected.filter((r) => r.entropyBytes >= 16);
   assert.throws(() => runPhraseIdentityValidation(x), /short-entropy/);
+  const y = clone(vectors('pal3-v0.7-phrase-identity-vectors.json'));
+  y.cases[0].seedPath = 'sha384First32';
+  assert.throws(() => runPhraseIdentityValidation(y), /seedPath/);
+  const z = clone(vectors('pal3-v0.7-phrase-identity-vectors.json'));
+  z.shortPhrases = z.shortPhrases.filter((r) => r.words !== 12);
+  assert.throws(() => runPhraseIdentityValidation(z), /12-word/);
+});
+
+test('spec_hasNoLegacyPbkdf2Import_andRequires24Words', () => {
+  const text = readFileSync(new URL('../spec/PAL3-PROTOCOL.md', import.meta.url), 'utf8');
+  assert.doesNotMatch(text, /palexplorer-mobile-v1|PBKDF2-HMAC-SHA-256|Legacy import exception/);
+  assert.match(text, /exactly 24 words/);
+  assert.equal(readFileSync(new URL('../spec/v3/PAL-3.0.md', import.meta.url), 'utf8'), text);
 });
 
 test('frames_vectors_validate_and_cover_a_256_KiB_frame_in_five_records', () => {

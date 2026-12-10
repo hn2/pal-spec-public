@@ -638,50 +638,45 @@ export function runSignalingValidation(v = vectorFile('pal3-v0.7-signaling-vecto
   return { ok: true, version: v.specVersion, positive: v.positive.length, negative: v.rejected.length, scenarios: v.replay.length, steps };
 }
 
-// 4.4 keys from the 24-word phrase: the BIP39 entropy is the seed as it is.
-import { phraseToEntropy } from './bip39.mjs';
-const BIP39_BYTES = [16, 20, 24, 28, 32];
-// 4.4: 32 bytes of entropy are the seed as they are; 16, 20, 24, 28 bytes give the first 32 bytes of SHA-384(entropy); anything else is rejected.
+// 4.4 keys from the 24-word phrase: the BIP39 entropy (32 bytes) is the seed as it is. Nothing else is accepted.
+import { phraseToEntropy, anyLengthPhraseToEntropy } from './bip39.mjs';
 function phraseSeed(entropy) {
-  if (entropy.length < 16) throw new Error('shorter than 16 bytes');
-  if (!BIP39_BYTES.includes(entropy.length)) throw new Error('not a BIP39 length');
-  return entropy.length === 32 ? entropy : sha384(entropy).subarray(0, 32);
+  if (entropy.length !== 32) throw new Error('not 32 bytes');
+  return entropy;
 }
 
 export function runPhraseIdentityValidation(v = vectorFile('pal3-v0.7-phrase-identity-vectors.json')) {
   const fail = failer('phrase identity vectors');
   if (!v.cases?.length) fail('no cases');
-  const check = (c) => {
+  for (const c of v.cases) {
     const entropy = unhex(c.entropyHex);
+    if (c.seedPath !== 'entropyAsSeed') fail(`${c.name}: seedPath`);
+    if (c.words !== 24 || c.phrase.split(' ').length !== 24) fail(`${c.name}: word count must be 24`);
     const decoded = phraseToEntropy(c.phrase);
     if (!decoded || hex(decoded) !== c.entropyHex) fail(`${c.name}: the phrase is not a valid BIP39 phrase of this entropy`);
-    if (c.phrase.split(' ').length !== c.words || c.words !== (entropy.length * 8 + entropy.length / 4) / 11) fail(`${c.name}: word count does not match the entropy`);
     const seed = phraseSeed(entropy);
     if (hex(seed) !== c.phraseSeedHex) fail(`${c.name}: seed`);
-    if (seed.length !== 32) fail(`${c.name}: the seed is 32 bytes`);
     const id = identityFromSeed(seed);
     if (hex(id.dsaPk) !== c.mldsa87PkHex) fail(`${c.name}: ML-DSA-87 key`);
     if (hex(id.identityDigest) !== c.identityDigestHex || hex(identityDigest(unhex(c.mldsa87PkHex))) !== c.identityDigestHex) fail(`${c.name}: identity digest`);
     if (hex(id.beaconKey) !== c.beaconKeyHex) fail(`${c.name}: beacon key`);
-  };
-  for (const c of v.cases) {
-    if (c.seedPath !== (unhex(c.entropyHex).length === 32 ? 'entropyAsSeed' : 'sha384First32')) fail(`${c.name}: seedPath`);
-    check(c);
   }
+  if (v.cases.length < 4) fail('fewer than four 24-word cases');
   if (new Set(v.cases.map((c) => c.identityDigestHex)).size !== v.cases.length) fail('two seeds gave one identity');
-  const lengths = new Set(v.cases.map((c) => unhex(c.entropyHex).length));
-  for (const n of BIP39_BYTES) if (!lengths.has(n)) fail(`no case for ${n} bytes of entropy`);
-  const w = v.wrongPathForTwentyFourWords;
-  const wrong = identityFromSeed(sha384(unhex(w.entropyHex)).subarray(0, 32));
-  if (hex(wrong.identityDigest) !== w.identityDigestHex) fail('wrong path pin');
-  const right = v.cases.find((c) => c.entropyHex === w.entropyHex && c.seedPath === 'entropyAsSeed');
-  if (!right || right.identityDigestHex === w.identityDigestHex) fail('the 24-word path and the SHA-384 path must differ');
+  if (v.wrongPathForTwentyFourWords || v.cases.some((c) => c.seedPath === 'sha384First32')) fail('the SHA-384 short-entropy path was removed in Draft 0.9.0');
   for (const r of v.rejected) {
     let threw = false;
     try { phraseSeed(Buffer.alloc(r.entropyBytes, 9)); } catch { threw = true; }
     if (!threw) fail(`${r.name}: must be rejected`);
   }
-  if (!v.rejected.some((r) => r.entropyBytes < 16)) fail('no short-entropy rejection');
+  if (!v.rejected.some((r) => r.entropyBytes === 16) || !v.rejected.some((r) => r.entropyBytes < 16)) fail('no short-entropy rejection');
+  const shortWords = new Set((v.shortPhrases || []).map((r) => r.words));
+  for (const n of [12, 15, 18, 21]) if (!shortWords.has(n)) fail(`no ${n}-word rejection`);
+  for (const r of v.shortPhrases) {
+    if (anyLengthPhraseToEntropy(r.phrase) === null) fail(`${r.name}: the short phrase must be well formed, so that it shows the length rule`);
+    if (phraseToEntropy(r.phrase) !== null) fail(`${r.name}: must be rejected`);
+    if (r.entropyBits >= 256) fail(`${r.name}: entropy`);
+  }
   if (!v.rejectedPhrases?.length) fail('no rejected phrases');
   for (const r of v.rejectedPhrases) if (phraseToEntropy(r.phrase) !== null) fail(`${r.name}: must be rejected`);
   for (const n of ['badChecksum', 'unknownWord']) if (!v.rejectedPhrases.some((r) => r.name === n)) fail(`no ${n} phrase`);

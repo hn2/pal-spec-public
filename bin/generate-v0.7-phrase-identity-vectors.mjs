@@ -1,8 +1,7 @@
 // Generates test-vectors/v3/pal3-v0.7-phrase-identity-vectors.json (spec 4.4, keys from the recovery phrase) with @hn2/protocol/crypto.
 // Run: node bin/generate-v0.7-phrase-identity-vectors.mjs --pal-core <path to the hn2/pal-core checkout> [--out <file>]
-// Seed rule (4.4): 32 bytes of BIP39 entropy (24 words) are the seed as they are; 16, 20, 24 or 28 bytes (12, 15, 18, 21 words) give
-// the first 32 bytes of SHA-384(entropy). No mnemonicToSeed, no PBKDF2. The phrases are derived from the entropy (validators/bip39.mjs, English list).
-import { createHash } from 'node:crypto';
+// Seed rule (4.4, Draft 0.9.0): a phrase is exactly 24 BIP39 words; the 32 bytes of entropy are the seed as they are. Phrases of 12, 15, 18 or 21 words
+// are rejected even with a valid checksum. No mnemonicToSeed, no PBKDF2, no hash of short entropy, no legacy import. Phrases come from the entropy (validators/bip39.mjs, English list).
 import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,54 +13,43 @@ const out = outArg || resolve(dirname(fileURLToPath(import.meta.url)), '../test-
 const { crypto: c, hex } = await loadCnsa2(palCore);
 
 const ascending = (n) => Buffer.from(Array.from({ length: n }, (_, i) => i));
-const rawSeed = (e) => e;
-const hashedSeed = (e) => createHash('sha384').update(e).digest().subarray(0, 32);
-
-const phrases = Object.fromEntries([16, 20, 24, 28, 32].map((n) => [n, entropyToPhrase(ascending(n))]));
-const nine = { 16: entropyToPhrase(Buffer.alloc(16, 0x09)), 32: entropyToPhrase(Buffer.alloc(32, 0x09)) };
-
+const phrase = (e) => entropyToPhrase(e);
 const identity = (seed) => {
   const id = c.identityFromSeed(seed);
   return { mldsa87PkHex: hex(id.signing.publicKey), identityDigestHex: hex(id.identityDigest), beaconKeyHex: hex(id.beaconKey) };
 };
-const mk = (name, path, entropy, phrase, note) => {
-  const seed = path === 'entropyAsSeed' ? rawSeed(entropy) : hashedSeed(entropy);
-  return { name, words: phrase.split(' ').length, entropyHex: hex(entropy), phrase, seedPath: path, phraseSeedHex: hex(seed), ...(note ? { note } : {}), ...identity(seed) };
-};
+const mk = (name, entropy, note) => ({ name, words: 24, entropyHex: hex(entropy), phrase: phrase(entropy), seedPath: 'entropyAsSeed', phraseSeedHex: hex(entropy), ...(note ? { note } : {}), ...identity(entropy) });
+
+const short = [['words12', 16], ['words15', 20], ['words18', 24], ['words21', 28]].map(([name, n]) => ({
+  name, words: (n * 8 + n / 4) / 11, phrase: phrase(ascending(n)), entropyBits: n * 8, reason: 'valid BIP39 checksum but fewer than 24 words (less than 256 bits of entropy)',
+}));
 
 const doc = {
-  specVersion: '0.7.1',
+  specVersion: '0.9.0',
   section: '4.4',
-  note: 'seed rule: 32 bytes of entropy (24 words) = the seed as it is (seedPath entropyAsSeed); 16, 20, 24 or 28 bytes (12, 15, 18, 21 words) = the first 32 bytes of SHA-384(entropy) (seedPath sha384First32). Keys are HKDF-SHA-384(ikm = seed, salt = empty, info, L). Implementations that derive identities from a phrase MUST produce these pins.',
+  note: 'A recovery phrase is exactly 24 BIP39 English words (256 bits of entropy). The 32 bytes of entropy are the seed as they are (seedPath entropyAsSeed). Keys are HKDF-SHA-384(ikm = seed, salt = empty, info, L). Implementations that derive identities from a phrase MUST produce these pins and MUST reject every phrase in rejectedPhrases and shortPhrases.',
   cases: [
-    mk('words12', 'sha384First32', ascending(16), phrases[16]),
-    mk('words15', 'sha384First32', ascending(20), phrases[20]),
-    mk('words18', 'sha384First32', ascending(24), phrases[24]),
-    mk('words21', 'sha384First32', ascending(28), phrases[28]),
-    mk('words24Ascending', 'entropyAsSeed', ascending(32), phrases[32]),
-    mk('words24AllNine', 'entropyAsSeed', Buffer.alloc(32, 0x09), nine[32], 'the 24-word path: the entropy is the seed'),
-    mk('words12AllNine', 'sha384First32', Buffer.alloc(16, 0x09), nine[16], 'the non-24 path with 16 bytes 0x09'),
+    mk('words24Ascending', ascending(32)),
+    mk('words24AllNine', Buffer.alloc(32, 0x09), 'the entropy is the seed'),
+    mk('words24AllZero', Buffer.alloc(32, 0x00)),
+    mk('words24AllFf', Buffer.alloc(32, 0xff)),
   ],
-  // The 32 bytes 0x09 put through the non-24 path. A 24-word phrase MUST NOT use it; this pin exists so that the two paths cannot be confused.
-  wrongPathForTwentyFourWords: (() => {
-    const entropy = Buffer.alloc(32, 0x09);
-    const seed = hashedSeed(entropy);
-    return { name: 'words24AllNineThroughSha384', phrase: nine[32], entropyHex: hex(entropy), seedPath: 'sha384First32', phraseSeedHex: hex(seed), note: 'NOT the identity of this phrase; the identity of this phrase is words24AllNine', ...identity(seed) };
-  })(),
+  // Well-formed BIP39 phrases of fewer than 24 words: rejected, never hashed, padded or truncated into a seed.
+  shortPhrases: short,
   rejectedPhrases: [
-    { name: 'badChecksum', phrase: phrases[32].split(' ').slice(0, -1).concat('abandon').join(' '), reason: 'checksum does not match' },
-    { name: 'unknownWord', phrase: `notaword ${phrases[16].split(' ').slice(1).join(' ')}`, reason: 'word not in the BIP39 English list' },
-    { name: 'thirteenWords', phrase: `${phrases[16]} abandon`, reason: 'not 12, 15, 18, 21 or 24 words' },
-    { name: 'twentyFiveWords', phrase: `${phrases[32]} abandon`, reason: 'not 12, 15, 18, 21 or 24 words' },
-    { name: 'elevenWords', phrase: phrases[16].split(' ').slice(0, 11).join(' '), reason: 'not 12, 15, 18, 21 or 24 words' },
+    { name: 'badChecksum', phrase: phrase(ascending(32)).split(' ').slice(0, -1).concat('abandon').join(' '), reason: 'checksum does not match' },
+    { name: 'unknownWord', phrase: `notaword ${phrase(ascending(32)).split(' ').slice(1).join(' ')}`, reason: 'word not in the BIP39 English list' },
+    { name: 'twentyFiveWords', phrase: `${phrase(ascending(32))} abandon`, reason: 'not 24 words' },
+    { name: 'twentyThreeWords', phrase: phrase(ascending(32)).split(' ').slice(0, 23).join(' '), reason: 'not 24 words' },
+    { name: 'empty', phrase: '', reason: 'not 24 words' },
   ],
   rejected: [
-    { name: 'entropy12Bytes', entropyBytes: 12, words: 9, reason: 'shorter than 16 bytes' },
-    { name: 'entropy8Bytes', entropyBytes: 8, words: 6, reason: 'shorter than 16 bytes' },
-    { name: 'entropy0Bytes', entropyBytes: 0, words: 0, reason: 'shorter than 16 bytes' },
-    { name: 'entropy18Bytes', entropyBytes: 18, words: 14, reason: 'not a BIP39 length (16, 20, 24, 28 or 32 bytes)' },
-    { name: 'entropy36Bytes', entropyBytes: 36, words: 27, reason: 'not a BIP39 length (16, 20, 24, 28 or 32 bytes)' },
-    { name: 'entropy64Bytes', entropyBytes: 64, words: 48, reason: 'not a BIP39 length (16, 20, 24, 28 or 32 bytes)' },
+    { name: 'entropy16Bytes', entropyBytes: 16, words: 12, reason: 'not 32 bytes' },
+    { name: 'entropy28Bytes', entropyBytes: 28, words: 21, reason: 'not 32 bytes' },
+    { name: 'entropy12Bytes', entropyBytes: 12, words: 9, reason: 'not 32 bytes' },
+    { name: 'entropy0Bytes', entropyBytes: 0, words: 0, reason: 'not 32 bytes' },
+    { name: 'entropy36Bytes', entropyBytes: 36, words: 27, reason: 'not 32 bytes' },
+    { name: 'entropy64Bytes', entropyBytes: 64, words: 48, reason: 'not 32 bytes' },
   ],
 };
 writeFileSync(out, `${JSON.stringify(doc, null, 2)}\n`);
