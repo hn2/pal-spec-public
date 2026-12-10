@@ -1,7 +1,7 @@
 # Formal model of the PAL/3 handshake (Tamarin)
 
 `pal3-handshake.spthy` is a symbolic model of the PAL/3 session handshake in
-`spec/PAL3-PROTOCOL.md` §5.1–5.2 (Draft 0.7.x, suite `0x0004`). The Tamarin prover checks
+`spec/v3/PAL-3.0.md` §5.1–5.2 (Draft 0.7.x, suite `0x0004`). The Tamarin prover checks
 it against an attacker who controls the whole network: the attacker reads, drops, changes,
 replays and injects any message, and can steal long-term keys.
 

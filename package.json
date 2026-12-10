@@ -34,7 +34,6 @@
     "url": "https://github.com/hn2/pal-spec.git"
   },
   "devDependencies": {
-    "@noble/post-quantum": "0.7.1",
-    "sodium-native": "4.3.3"
+    "@noble/post-quantum": "0.7.1"
   }
 }

@@ -1,6 +1,6 @@
 # Formal model of the PAL/3 handshake (ProVerif)
 
-A second, independent check of the PAL/3 session handshake in `spec/PAL3-PROTOCOL.md`
+A second, independent check of the PAL/3 session handshake in `spec/v3/PAL-3.0.md`
 §5.1–5.2 (Draft 0.7.x, suite `0x0004`), with the ProVerif prover. It mirrors the Tamarin
 model in `../tamarin/` (same messages, key schedule, signatures, certificates, pinning and
 key-reveal model, same properties). It also checks identity hiding, which the Tamarin model

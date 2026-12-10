@@ -1,5 +1,5 @@
 (*
-  ProVerif model of the PAL/3 session handshake, spec/PAL3-PROTOCOL.md section 5.1-5.2
+  ProVerif model of the PAL/3 session handshake, spec/v3/PAL-3.0.md section 5.1-5.2
   (suite 0x0004: ML-KEM-1024, ML-DSA-87, AES-256-GCM, HKDF/SHA-384).
 
   Cross-check of formal/tamarin/pal3-handshake.spthy: same messages, key schedule,
