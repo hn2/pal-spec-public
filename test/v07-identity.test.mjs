@@ -94,6 +94,12 @@ test('prekey_rejectedCaseWithAnotherCode_isRejectedByTheValidator', () => {
   assert.throws(() => runPrekeyValidation(v), /ekFailsTheModulusCheck/);
 });
 
+test('phraseIdentity_bip39_checksum_uses_sha256_without_changing_seed', () => {
+  const phrase = `${'abandon '.repeat(23)}art`;
+  assert.deepEqual(phraseToEntropy(phrase), Buffer.alloc(32));
+  assert.equal(phraseToEntropy(`${'abandon '.repeat(24).trim()}`), null);
+});
+
 test('phraseIdentity_vectors_validate_and_pin_the_24_word_seed', () => {
   const r = runPhraseIdentityValidation();
   assert.ok(r.cases >= 4 && r.rejected >= 6);
@@ -137,6 +143,9 @@ test('spec_hasNoLegacyPbkdf2Import_andRequires24Words', () => {
   const text = readFileSync(new URL('../spec/PAL3-PROTOCOL.md', import.meta.url), 'utf8');
   assert.doesNotMatch(text, /palexplorer-mobile-v1|PBKDF2-HMAC-SHA-256|Legacy import exception/);
   assert.match(text, /exactly 24 words/);
+  assert.match(text, /first 8 bits of SHA-256 of the 32-byte entropy/);
+  assert.match(text, /checksum is not part of the seed or an input to the PAL\/3 key schedule/);
+  assert.doesNotMatch(text, /single exception to the hash rule/);
   assert.equal(readFileSync(new URL('../spec/v3/PAL-3.0.md', import.meta.url), 'utf8'), text);
 });
 
