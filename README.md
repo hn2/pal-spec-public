@@ -27,6 +27,28 @@ Publicly readable specification and deterministic conformance test-vector reposi
 
 ---
 
+## For reviewers
+
+PAL/3 has had **no independent cryptographic review yet**. This repository is public so that it can get one. Comments that say "this is broken" are the most useful ones.
+
+**Scope.** The wire protocol: handshake, rekey, resumption, records, sealed hello and identity hiding, client-server profile, datagrams and group keys. Out of scope: the closed-source applications and any deployed service.
+
+**Where to start**
+- `spec/v3/PAL-3.0.md`: section 5 (handshake and key schedule, 5.2; rekey, 5.3; resumption, 5.5), section 4.4 (identity pins), section 19 (group keys).
+- `formal/proverif/` and `formal/tamarin/`: symbolic models and their READMEs. They cover the Draft 0.7.x handshake, ephemeral-key leaks, rekey, resumption and identity hiding. They do **not** cover sections 17 to 19.
+- `test-vectors/v3/COVERAGE.md`: which rules have byte-exact vectors and which do not.
+
+**Questions we most want answered**
+1. Identity hiding against an active attacker: is the sealed hello with `hello_mac` sound, and are there distinguishers beyond the modelled ones?
+2. Rekey and resumption: rekey is authenticated only by the current session keys, and a stolen ticket key allows impersonation for up to 48 hours. Acceptable or avoidable?
+3. Group keys (section 19): the commit chain, equivocation handling and the Merkle commitment have no formal model.
+
+**How to report.** Open a [review comment](../../issues/new?template=review-request.yml). A concrete attack trace or model counterexample is ideal. For something you prefer to send privately, email hannan@palexplorer.com.
+
+**Disclosure.** The author has a commercial interest in the product that uses this protocol. No patents are filed on PAL/3. Reviewers who want to be named will be acknowledged in the changelog.
+
+---
+
 ## Running the Conformance Validator
 
 Requires Node.js 24.7+ (zero external npm dependencies):
