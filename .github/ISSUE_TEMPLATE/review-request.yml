@@ -1,0 +1,56 @@
+name: Review comment
+description: Report a flaw, ambiguity or question about the PAL/3 specification, models or vectors.
+title: "[review] "
+labels: ["review"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        PAL/3 is an unreviewed draft. Any comment helps, including "this is broken because...". Please do not report a vulnerability in a deployed product here; see "For reviewers" in the README for private contact.
+  - type: input
+    id: section
+    attributes:
+      label: Specification section, model file or vector
+      placeholder: "e.g. spec/v3/PAL-3.0.md section 5.3, or formal/tamarin/pal3-rekey.spthy"
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of comment
+      options:
+        - Attack or security flaw
+        - Weakness or missing property
+        - Ambiguity or underspecified rule
+        - Model does not match the text
+        - Test vector error or gap
+        - Question
+        - Editorial
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What is wrong or unclear, and why. A concrete attack or counterexample trace is the most useful form.
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Your estimate of severity
+      options:
+        - Breaks a stated goal (confidentiality, authentication, identity hiding)
+        - Weakens a property under stronger assumptions
+        - Not security relevant
+        - Unsure
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested fix (optional)
+  - type: checkboxes
+    id: credit
+    attributes:
+      label: Acknowledgement
+      options:
+        - label: I am happy to be named in the changelog or acknowledgements.
