@@ -44,6 +44,8 @@ PAL/3 has had **no independent cryptographic review yet**. This repository is pu
 2. Rekey and resumption: rekey is authenticated only by the current session keys, and a stolen ticket key allows impersonation for up to 48 hours. Acceptable or avoidable?
 3. Group keys (section 19): the commit chain, equivocation handling and the Merkle commitment have no formal model.
 
+**Technical report.** [`paper/pal3-technical-report.pdf`](paper/pal3-technical-report.pdf) describes the handshake, the symbolic models and their limits, the conformance vectors and the three weaknesses fixed in Draft 0.9.0, for Draft 0.9.1. It is a technical report and has **not been peer reviewed**.
+
 **How to report.** Open a [review comment](../../issues/new?template=review-request.yml). A concrete attack trace or model counterexample is ideal. For something you prefer to send privately, email hannan@palexplorer.com.
 
 **Disclosure.** The author has a commercial interest in the product that uses this protocol. No patents are filed on PAL/3. Reviewers who want to be named will be acknowledged in the changelog.
