@@ -397,5 +397,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   line('§14.10 sealed relay vectors', nw.runSealedRelayValidation(), (r) => `${r.relaySeal} sealed, ${r.relaySealRejected} sealed rejections, ${r.multihopBridges} bridge frames, ${r.multihopRejected} multi-hop rejections`);
   line('§15 onion/4 cell vectors', on.runOnion4Validation(), (r) => `${r.hops} hops across 3/2/1-hop paths, ${r.rejected} rejections, ${r.fragments} fragments`);
   line('A.6 registry vectors', h.runRegistryValidation(), (r) => `${r.selection} HELLO decisions, ${r.acceptCheck} ACCEPT suite checks, ${r.negative} registration rejections`);
-  console.log('PAL/3.0 Draft 0.9.2 full validation (ML-KEM-1024, ML-DSA-87, AES-256, SHA-384 via node:crypto): PASS');
+  console.log('PAL/3.0 Draft 0.9.3 full validation (ML-KEM-1024, ML-DSA-87, AES-256, SHA-384 via node:crypto): PASS');
 }

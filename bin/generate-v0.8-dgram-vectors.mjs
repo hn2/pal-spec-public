@@ -72,6 +72,7 @@ function scenario(name, { ptoMs = 0, events }) {
     if (e.installEpoch !== undefined) {
       t.now = e.atMs;
       rx.installEpoch(e.installEpoch, prk1);
+      rx.advanceSendEpoch(e.installEpoch);
       return { installEpoch: e.installEpoch, atMs: e.atMs };
     }
     const { tamper, atMs = t.now, ...r } = e;
@@ -112,7 +113,7 @@ const receive = [
 const doc = {
   specVersion: '0.8.1',
   section: '18',
-  note: 'DGRAM records (type 0x1F) on channel 4 (pal3/dgram). Keys: channel 4, initiator to responder, epoch e, from prk_e with the labels of 5.2 (prk0Hex for epoch 0, prk1Hex for epoch 1, wrongPrkHex for a forged record). payload byte i = (i * 7 + patternSeed) mod 256. seal[] lists the records of one sender in channel_seq order (epoch 0 from channel_seq 0, then epoch 1 from 0). receive[] runs the receiver of 18.2 on one record at a time: record gives the header fields and payload, tamper the change made to the sealed bytes, wireSha384Hex the record as received; a result is delivered, dropped (silently, no state change) or an error that closes the session. installEpoch gives the time the receiver installs the channel-4 keys of epoch 1; an earlier epoch stays readable until atMs > install time + max(3 x ptoMs, 2000).',
+  note: 'DGRAM records (type 0x1F) on channel 4 (pal3/dgram). Keys: channel 4, initiator to responder, epoch e, from prk_e with the labels of 5.2 (prk0Hex for epoch 0, prk1Hex for epoch 1, wrongPrkHex for a forged record). payload byte i = (i * 7 + patternSeed) mod 256. seal[] lists the records of one sender in channel_seq order (epoch 0 from channel_seq 0, then epoch 1 from 0). receive[] runs the receiver of 18.2 on one record at a time: record gives the header fields and payload, tamper the change made to the sealed bytes, wireSha384Hex the record as received; a result is delivered, dropped (silently, no state change) or an error that closes the session. installEpoch gives the time the receiver installs the channel-4 keys of epoch 1 and moves its own channel 4 to epoch 1 (18.4); an earlier epoch stays readable until atMs > that time + max(3 x ptoMs, 2000).',
   limits: { maxDgramPayload: MAX_DGRAM_PAYLOAD, maxRecordWire: 20 + MAX_DGRAM_PAYLOAD + 16, replayWindow: 1024, minEpochRetentionMs: 2000, authFailureLimitLog2: 36 },
   prk0Hex: prk0.toString('hex'),
   prk1Hex: prk1.toString('hex'),

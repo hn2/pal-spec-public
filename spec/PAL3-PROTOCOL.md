@@ -1,7 +1,7 @@
 # PAL/3.0 Peer-to-Peer Wire Protocol Specification
 
 > **Copyright © 2026 Palexplorer. All rights reserved.**
-> Canonical Specification: `hn2/pal-spec` · Status: **Draft 0.9.2** (2026-12-18)
+> Canonical Specification: `hn2/pal-spec` · Status: **Draft 0.9.3** (2026-12-18)
 > Permission is granted to read, copy, and cite this unmodified specification for security auditing, regulatory review, and interoperable extension development per the LICENSE. All rights to the Palexplorer runtime engine and trademarks are reserved.
 
 PAL/3.0 is an integrated, zero-TCP peer-to-peer protocol. PAL/3 uses NIST-standard post-quantum algorithms (ML-KEM-1024, ML-DSA-87). It carries peer discovery, mutual identity authentication with identity protection, capability permissions, Merkle-verified file transfer, low-latency media streaming, delta synchronization, encrypted messaging, and network diagnostics over UDP carriers. A small mandatory core is extended by signed, capability-negotiated extensions (§12).
@@ -1184,7 +1184,7 @@ This section is normative unless marked informative. It adds a channel whose rec
 
 - `DGRAM` records count toward the soft and hard limits of §5.3 (records on a channel, bytes in a direction).
 - No `REKEY` marker is sent on channel 4. A sender moves channel 4 to epoch `e + 1`, with `channel_seq = 0`, when it sends the `REKEY` markers of its other channels.
-- A receiver installs the channel-4 keys of epoch `e + 1` with the other channels. It keeps the keys and the replay window of epoch `e` for `max(3 × PTO, 2 s)` after that, then erases them. A record of an epoch whose keys it does not hold, either not yet installed or already erased, is dropped, so the first datagrams after a rekey can be lost when the peer has not installed the new epoch yet. The `last_seq` of a `REKEY` marker has no meaning for channel 4.
+- A receiver installs the channel-4 keys of epoch `e + 1` with the other channels. It keeps the receive keys and the replay window of epoch `e` for `max(3 × PTO, 2 s)` after it has also moved its own channel 4 to epoch `e + 1` (never counted from an earlier time than the install), then erases them. Counting from its own move covers a peer that keeps sending epoch `e` until the rekey exchange reaches it. A record of an epoch whose keys it does not hold, either not yet installed or already erased, is dropped, so the first datagrams after a rekey can be lost when the peer has not installed the new epoch yet. The `last_seq` of a `REKEY` marker has no meaning for channel 4.
 
 ### 18.5 Rate and Authorization
 
