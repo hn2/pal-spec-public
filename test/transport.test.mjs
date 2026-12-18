@@ -1,23 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 
-const vectors = JSON.parse(readFileSync(new URL('../test-vectors/v3/pal3-v0.7-transport-vectors.json', import.meta.url), 'utf8'));
 const spec = readFileSync(new URL('../spec/v3/PAL-3.0.md', import.meta.url), 'utf8');
-const sha384Hex = (text) => createHash('sha384').update(text, 'utf8').digest('hex');
 
-test('mailbox location key vector matches SHA-384 of the specified input', () => {
-  const v = vectors.mailboxLocationKey;
-  assert.equal(v.dayIndex, Math.floor(v.unixSeconds / 86400));
-  assert.equal(v.inputUtf8, `palexplorer-mailbox-v2\n${v.recipientIdentityDigest}\n${v.dayIndex}`);
-  assert.equal(sha384Hex(v.inputUtf8), v.locationKeyHex);
+test('section 14.6 has no recipient-only mailbox location and no cleartext-sender blob (PAL3-01)', () => {
+  const section = spec.slice(spec.indexOf('### 14.6 Message Delivery'), spec.indexOf('### 14.7'));
+  for (const text of ['palexplorer-mailbox-v2', 'Mailbox blob v3', 'dayIndex', '"from"']) assert.ok(!section.includes(text), text);
+  assert.ok(section.includes('palexplorer-chat-mailbox-v1'));
+  assert.ok(section.includes('pair mailbox location of §4 R3'));
 });
 
-test('specification text quotes the mailbox location key vector', () => {
-  const v = vectors.mailboxLocationKey;
-  assert.ok(spec.includes(v.locationKeyHex));
-  assert.ok(spec.includes(String(v.dayIndex)));
+test('the specification and the vectors name no implementation package (PAL3-08)', () => {
+  const files = [
+    readFileSync(new URL('../spec/v3/PAL-3.0.md', import.meta.url), 'utf8'),
+    readFileSync(new URL('../test-vectors/v3/pal3-v0.7-transport-policy-vectors.json', import.meta.url), 'utf8'),
+  ];
+  for (const text of files) assert.ok(!/@palexplorer\/sdk|@hn2\/pal-sdk|@hn2\/protocol\/pal3/.test(text));
 });
 
 test('specification states the transport rules and error identifiers', () => {
@@ -55,7 +54,7 @@ test('section 14.11 states the SDK-only and native UDP product boundary rules (#
   const section = spec.slice(spec.indexOf('### 14.11 Product SDK and Transport Boundaries'), spec.indexOf('## 15.'));
   for (const text of [
     '**SDK-only boundary.**',
-    '@hn2/pal-sdk',
+    'one versioned SDK surface',
     '**Identity-only product API.**',
     '**Native UDP-only boundary.**',
     'enableIceTcp: false',

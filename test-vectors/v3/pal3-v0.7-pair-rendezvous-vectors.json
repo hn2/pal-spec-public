@@ -2,7 +2,7 @@
   "specVersion": "0.7.0",
   "section": "4 first-contact pair key v2",
   "generatedBy": "bin/generate-v0.7-pair-rendezvous-vectors.mjs",
-  "description": "PAL/3 Draft 0.7.0 first-contact pair key v2 (pair_key = HKDF-SHA-384(bLo || bHi, salt = digestLo || digestHi, \"pal3-cnsa2-pair-v1\", 32), both pairs sorted bytewise), the mailbox locations of R3 under pair_key (HKDF-Expand \"pal3-wan-mailbox-v3\", recipient identity digest, 900-second epochs) and the inbox locations of B (inbox_key = HKDF-SHA-384(beacon_B, empty salt, \"pal3-cnsa2-inbox-v1\", 32); location = HMAC-SHA-384(inbox_key, digest_B || u64be(epoch))). Identities are identityFromSeed(phraseSeed).",
+  "description": "PAL/3 Draft 0.7.0 first-contact pair key v2 (pair_key = HKDF-SHA-384(bLo || bHi, salt = digestLo || digestHi, \"pal3-cnsa2-pair-v1\", 32), both pairs sorted bytewise), the mailbox locations of R3 under pair_key (HKDF-Expand \"pal3-wan-mailbox-v3\", recipient identity digest, 900-second epochs) and the inbox locations of B (inbox_key = HKDF-SHA-384(beacon_B, empty salt, \"pal3-cnsa2-inbox-v1\", 32); location = HMAC-SHA-384(inbox_key, digest_B || u64be(epoch))). Section 14.6 chat locations of B use chat_recipient = SHA-384(\"palexplorer-chat-mailbox-v1\" || digest_B) in place of digest_B in both derivations. Identities are identityFromSeed(phraseSeed).",
   "identities": {
     "A": {
       "phraseSeedHex": "1cbd9d17c0704cfab74def140a1bd404ef953a3e8f05b371bae412c19ea72ee1",
@@ -59,6 +59,35 @@
       "9161315692a644fe056095957e1484cab33434463d5010b1ff8bff6b4eb1a924fdc6b5726354408b3040e12cca17711d",
       "cd6a0bbb9eefc3bd1b1c09e5fb0a55dfdd2670f09b0c828b4ed325dd2ffd3d73bff9147a42ac376e0d2941b1668c8baa",
       "e2ecec508247ad811d03f008a684d9f65a55c289c893df237981093a8c25220f8d6f4d643d79c0281add36ae9b44c5e6"
+    ]
+  },
+  "chatMailboxLocationsToB": {
+    "chatRecipientHex": "fcc6c1a858a827df3ec74587a26f81c2db61e3d295a1e60f7406b63b7f356aa06625573f555923f7a8cbb81f1c6761c6",
+    "unixTimeMs": 1760000000000,
+    "epochOffsets": [
+      -1,
+      0,
+      1
+    ],
+    "locations": [
+      "6960bab628b3ea65ba4e349acc47f04c1970e1667067d9b738da8840681708a1121c746f389087fc20a0827f70f93ff2",
+      "eedc7877e4fb5aca1ce06eb2e4a4b12b557294ae6720b7e08e7dc77364968ab29b7395256f3328b841e6d2cb4cd1c184",
+      "e5f38740def9603777b464b653eff15fc3c57a40a1e778f6216063b6ffd2206cecea75437a72c14c4202fdbecc65a3d4"
+    ]
+  },
+  "chatInboxLocations": {
+    "recipient": "B",
+    "chatRecipientHex": "fcc6c1a858a827df3ec74587a26f81c2db61e3d295a1e60f7406b63b7f356aa06625573f555923f7a8cbb81f1c6761c6",
+    "unixTimeMs": 1760000000000,
+    "epochOffsets": [
+      -1,
+      0,
+      1
+    ],
+    "locations": [
+      "955b728e523693366e59eff3dd92428fa549c25104291dfec97406dae8e36f66dbb6d7de11dae75b126727992cba6f74",
+      "fd77e21483bb142a984cf8332c955f34c98ad7ab523f06c70641188f59eda59533581f59b27cee574db1050d6222e740",
+      "fd96e76628a13c999a747873425558eb4c5a411fae8c68ad2feca4e0eeff35a41638e36af5dc58c9d42822c9f68cf35d"
     ]
   }
 }

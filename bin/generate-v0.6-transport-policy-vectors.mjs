@@ -108,13 +108,12 @@ const unlinkability = [
 
 // 14.11: product boundaries.
 const importPaths = [
-  { name: 'sdkSurface', module: '@hn2/pal-sdk', importer: 'product', allowed: true },
-  { name: 'sdkPal3Entry', module: '@hn2/pal-sdk/pal3', importer: 'product', allowed: true },
-  { name: 'applicationSdk', module: '@palexplorer/sdk', importer: 'product', allowed: true },
-  { name: 'internalProtocolPathFromProduct', module: '@hn2/protocol/pal3', importer: 'product', allowed: false },
-  { name: 'internalProtocolRootFromProduct', module: '@hn2/protocol', importer: 'product', allowed: false },
-  { name: 'internalProtocolLibFromProduct', module: '@hn2/protocol/lib/pal3/swarm.js', importer: 'product', allowed: false },
-  { name: 'internalProtocolPathFromTransportAdapter', module: '@hn2/protocol/pal3', importer: 'transportAdapter', allowed: true },
+  { name: 'sdkSurface', module: 'sdk', importer: 'product', allowed: true },
+  { name: 'sdkPal3Entry', module: 'sdk/pal3', importer: 'product', allowed: true },
+  { name: 'internalProtocolPathFromProduct', module: 'protocol/pal3', importer: 'product', allowed: false },
+  { name: 'internalProtocolRootFromProduct', module: 'protocol', importer: 'product', allowed: false },
+  { name: 'internalProtocolLibFromProduct', module: 'protocol/lib/pal3/swarm.js', importer: 'product', allowed: false },
+  { name: 'internalProtocolPathFromTransportAdapter', module: 'protocol/pal3', importer: 'transportAdapter', allowed: true },
 ];
 const FORBIDDEN_FIELDS = ['host', 'port', 'ip', 'pal3Host', 'pal3Port', 'serveUrl', 'directAddress', 'externalAddress', 'localIp', 'remoteAddress', 'remotePort'];
 const productSurfaces = [

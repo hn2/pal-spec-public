@@ -15,3 +15,9 @@ test('readme_badgeAndVersionsTable_matchTheSpecificationStatusLine', () => {
   assert.equal(badge[1], spec[1], 'README badge differs from the specification');
   assert.equal(table[1], spec[1], 'README versions table differs from the specification');
 });
+
+test('readme_implementationVersionStatements_agree_andTheSpecificationNamesNoImplementationVersion', () => {
+  const versions = new Set([...read('README.md').matchAll(/`@hn2\/protocol` (\d+\.\d+\.\d+)/g)].map((m) => m[1]));
+  assert.equal(versions.size, 1, `README names several @hn2/protocol versions: ${[...versions].join(', ')}`);
+  assert.ok(!/@hn2\/protocol`? \d+\.\d+\.\d+/.test(read('spec/v3/PAL-3.0.md')), 'the specification names an implementation version');
+});

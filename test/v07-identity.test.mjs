@@ -227,6 +227,13 @@ test('pairRendezvous_vectors_validate', () => {
   const r = runPairRendezvousValidation();
   assert.equal(r.mailbox, 6);
   assert.equal(r.inbox, 3);
+  assert.equal(r.chat, 6);
+});
+
+test('pairRendezvous_chatLocationOfThePlainRecipient_isRejected', () => {
+  const v = clone(vectors('pal3-v0.7-pair-rendezvous-vectors.json'));
+  v.chatMailboxLocationsToB.locations = v.mailboxLocationsToB.locations;
+  assert.throws(() => runPairRendezvousValidation(v), /chat mailbox locations/);
 });
 
 test('pairRendezvous_pairKeyOfAnotherValue_isRejected', () => {

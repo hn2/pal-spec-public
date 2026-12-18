@@ -318,7 +318,16 @@ export function runPairRendezvousValidation(v = vectorFile('pal3-v0.7-pair-rende
   if (hex(inboxKey) !== inbox.inboxKeyHex) fail('inbox key');
   if (inbox.epochOffsets.map((o) => hex(hmac384(inboxKey, ids.B.identityDigest, epoch(inbox.unixTimeMs, o)))).join() !== inbox.locations.join()) fail('inbox locations');
   if (inbox.locations.some((l) => v.mailboxLocationsToB.locations.includes(l))) fail('the inbox location equals a mailbox location');
-  return { ok: true, version: v.specVersion, mailbox: v.mailboxLocationsToB.locations.length + v.mailboxLocationsToA.locations.length, inbox: inbox.locations.length };
+  // 14.6: chat locations replace the recipient digest with SHA-384("palexplorer-chat-mailbox-v1" || digest).
+  const chatRecipient = sha384(Buffer.concat([Buffer.from('palexplorer-chat-mailbox-v1', 'ascii'), ids.B.identityDigest]));
+  const chatMailbox = v.chatMailboxLocationsToB;
+  const chatInbox = v.chatInboxLocations;
+  if (chatMailbox.chatRecipientHex !== hex(chatRecipient) || chatInbox.chatRecipientHex !== hex(chatRecipient)) fail('chat recipient');
+  if (chatMailbox.epochOffsets.map((o) => hex(hmac384(mailboxKey, chatRecipient, epoch(chatMailbox.unixTimeMs, o)))).join() !== chatMailbox.locations.join()) fail('chat mailbox locations');
+  if (chatInbox.epochOffsets.map((o) => hex(hmac384(inboxKey, chatRecipient, epoch(chatInbox.unixTimeMs, o)))).join() !== chatInbox.locations.join()) fail('chat inbox locations');
+  const signaling = [...v.mailboxLocationsToB.locations, ...inbox.locations];
+  if ([...chatMailbox.locations, ...chatInbox.locations].some((l) => signaling.includes(l))) fail('a chat location equals a signaling location');
+  return { ok: true, version: v.specVersion, mailbox: v.mailboxLocationsToB.locations.length + v.mailboxLocationsToA.locations.length, inbox: inbox.locations.length, chat: chatMailbox.locations.length + chatInbox.locations.length };
 }
 
 // 8.3 private encrypted shares (AES-256-GCM).
