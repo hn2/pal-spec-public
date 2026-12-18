@@ -21,7 +21,7 @@ const checker = (name) => {
 };
 
 // A.1: u16be tag, u32be length, value; tags strictly ascending. Returns null on any violation.
-function parseTlv(buffer) {
+export function parseTlv(buffer) {
   const fields = new Map();
   let previous = -1;
   for (let offset = 0; offset < buffer.length;) {
@@ -35,7 +35,7 @@ function parseTlv(buffer) {
   }
   return fields;
 }
-function encodeTlv(entries) {
+export function encodeTlv(entries) {
   return Buffer.concat(entries.flatMap(([tag, value]) => {
     const header = Buffer.alloc(6);
     header.writeUInt16BE(tag, 0);
