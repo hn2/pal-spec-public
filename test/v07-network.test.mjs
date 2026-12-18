@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  vectorFile, runPrivateNetworkValidation, runPrivateNetworkHybridValidation, runPrivateNetworkAcceptValidation, runMailboxValidation, runMailboxV2Validation,
+  vectorFile, runPrivateNetworkValidation, runPrivateNetworkHybridValidation, runPrivateNetworkAcceptValidation,
   runSealedRelayValidation, runNatTraversalValidation, runPexValidation, runTransportPolicyValidation, runLocalPolicyValidation, runPlaintextRecordValidation,
   runChunkOutboardValidation,
 } from '../validators/network.mjs';
@@ -19,8 +19,6 @@ test('network_vectors_validateAgainstTheCommittedFiles', () => {
   assert.equal(runPrivateNetworkValidation().rejected, 39);
   assert.equal(runPrivateNetworkHybridValidation, runPrivateNetworkValidation);
   assert.equal(runPrivateNetworkAcceptValidation().accept, 31);
-  assert.equal(runMailboxValidation().rejected, 13);
-  assert.equal(runMailboxV2Validation, runMailboxValidation);
   assert.equal(runSealedRelayValidation().relaySeal, 3);
   assert.equal(runNatTraversalValidation().reservations, 15);
   assert.equal(runPexValidation().receive, 9);
@@ -31,7 +29,7 @@ test('network_vectors_validateAgainstTheCommittedFiles', () => {
 });
 
 test('network_vectors_allCarrySpecVersion070', () => {
-  for (const n of ['private-network', 'private-network-accept', 'transport', 'sealed-relay', 'nat-traversal', 'pex', 'transport-policy', 'local-policy', 'plaintext-record', 'chunk-outboard']) {
+  for (const n of ['private-network', 'private-network-accept', 'sealed-relay', 'nat-traversal', 'pex', 'transport-policy', 'local-policy', 'plaintext-record', 'chunk-outboard']) {
     assert.equal(load(n).specVersion, '0.7.0', n);
   }
 });
@@ -52,18 +50,6 @@ test('privateNetworkAccept_acceptedDecisionFlipped_isRejected', () => {
   const v = load('private-network-accept');
   v.accept[0].expected = { decision: 'E_PRIVATE_NETWORK_BAD_SIGNATURE' };
   assert.throws(() => runPrivateNetworkAcceptValidation(v));
-});
-
-test('mailbox_timestampChangedAfterSigning_isRejected', () => {
-  const v = load('transport');
-  v.mailboxBlobV3.object.timestamp += 1;
-  assert.throws(() => runMailboxValidation(v));
-});
-
-test('mailbox_locationKeyFlipped_isRejected', () => {
-  const v = load('transport');
-  v.mailboxLocationKey.locationKeyHex = flipLastHex(v.mailboxLocationKey.locationKeyHex);
-  assert.throws(() => runMailboxValidation(v));
 });
 
 test('sealedRelay_relayTokenFlipped_isRejected', () => {
@@ -124,7 +110,6 @@ test('chunkOutboard_chunkRootFlipped_isRejected', () => {
 const palCore = process.env.PAL_CORE_PATH;
 const generators = [
   ['test-vectors/v3/pal3-v0.7-private-network-generate.mjs', 'pal3-v0.7-private-network-vectors.json'],
-  ['test-vectors/v3/pal3-v0.7-transport-generate.mjs', 'pal3-v0.7-transport-vectors.json'],
   ...['private-network-accept', 'sealed-relay', 'nat-traversal', 'pex', 'transport-policy', 'local-policy', 'plaintext-record', 'chunk-outboard']
     .map((n) => [`bin/generate-v0.6-${n}-vectors.mjs`, `pal3-v0.7-${n}-vectors.json`]),
 ];

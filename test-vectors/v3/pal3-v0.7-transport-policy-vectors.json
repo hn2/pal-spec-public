@@ -759,43 +759,37 @@
   "importPaths": [
     {
       "name": "sdkSurface",
-      "module": "@hn2/pal-sdk",
+      "module": "sdk",
       "importer": "product",
       "allowed": true
     },
     {
       "name": "sdkPal3Entry",
-      "module": "@hn2/pal-sdk/pal3",
-      "importer": "product",
-      "allowed": true
-    },
-    {
-      "name": "applicationSdk",
-      "module": "@palexplorer/sdk",
+      "module": "sdk/pal3",
       "importer": "product",
       "allowed": true
     },
     {
       "name": "internalProtocolPathFromProduct",
-      "module": "@hn2/protocol/pal3",
+      "module": "protocol/pal3",
       "importer": "product",
       "allowed": false
     },
     {
       "name": "internalProtocolRootFromProduct",
-      "module": "@hn2/protocol",
+      "module": "protocol",
       "importer": "product",
       "allowed": false
     },
     {
       "name": "internalProtocolLibFromProduct",
-      "module": "@hn2/protocol/lib/pal3/swarm.js",
+      "module": "protocol/lib/pal3/swarm.js",
       "importer": "product",
       "allowed": false
     },
     {
       "name": "internalProtocolPathFromTransportAdapter",
-      "module": "@hn2/protocol/pal3",
+      "module": "protocol/pal3",
       "importer": "transportAdapter",
       "allowed": true
     }

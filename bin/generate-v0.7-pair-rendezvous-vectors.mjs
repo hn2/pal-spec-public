@@ -22,6 +22,9 @@ const epochOffsets = [-1, 0, 1];
 const mailboxKey = c.hkdfExpand(pairKey, 'pal3-wan-mailbox-v3', 32);
 const mailbox = (recipient) => ({ unixTimeMs, epochOffsets, locations: epochOffsets.map((o) => hex(c.hmac(mailboxKey, recipient.identityDigest, epochBytes(unixTimeMs, o)))) });
 const inboxKey = c.hkdf(B.beaconKey, null, 'pal3-cnsa2-inbox-v1', 32);
+// 14.6 chat locations: the R3 / inbox derivation with chat_recipient = SHA-384("palexplorer-chat-mailbox-v1" || recipient_identity_digest).
+const chatRecipient = (digest) => c.hash(Buffer.concat([Buffer.from('palexplorer-chat-mailbox-v1', 'ascii'), digest]));
+const chatRecipientB = chatRecipient(B.identityDigest);
 
 const identityDoc = (label, id) => ({
   phraseSeedHex: hex(seed(`identity-${label}`)),
@@ -33,7 +36,7 @@ const doc = {
   specVersion: '0.7.0',
   section: '4 first-contact pair key v2',
   generatedBy: 'bin/generate-v0.7-pair-rendezvous-vectors.mjs',
-  description: 'PAL/3 Draft 0.7.0 first-contact pair key v2 (pair_key = HKDF-SHA-384(bLo || bHi, salt = digestLo || digestHi, "pal3-cnsa2-pair-v1", 32), both pairs sorted bytewise), the mailbox locations of R3 under pair_key (HKDF-Expand "pal3-wan-mailbox-v3", recipient identity digest, 900-second epochs) and the inbox locations of B (inbox_key = HKDF-SHA-384(beacon_B, empty salt, "pal3-cnsa2-inbox-v1", 32); location = HMAC-SHA-384(inbox_key, digest_B || u64be(epoch))). Identities are identityFromSeed(phraseSeed).',
+  description: 'PAL/3 Draft 0.7.0 first-contact pair key v2 (pair_key = HKDF-SHA-384(bLo || bHi, salt = digestLo || digestHi, "pal3-cnsa2-pair-v1", 32), both pairs sorted bytewise), the mailbox locations of R3 under pair_key (HKDF-Expand "pal3-wan-mailbox-v3", recipient identity digest, 900-second epochs) and the inbox locations of B (inbox_key = HKDF-SHA-384(beacon_B, empty salt, "pal3-cnsa2-inbox-v1", 32); location = HMAC-SHA-384(inbox_key, digest_B || u64be(epoch))). Section 14.6 chat locations of B use chat_recipient = SHA-384("palexplorer-chat-mailbox-v1" || digest_B) in place of digest_B in both derivations. Identities are identityFromSeed(phraseSeed).',
   identities: { A: identityDoc('pair-A', A), B: identityDoc('pair-B', B) },
   pairKey: { keyHex: hex(pairKey) },
   mailboxLocationsToB: mailbox(B),
@@ -44,6 +47,14 @@ const doc = {
     epochOffsets,
     inboxKeyHex: hex(inboxKey),
     locations: epochOffsets.map((o) => hex(c.hmac(inboxKey, B.identityDigest, epochBytes(unixTimeMs, o)))),
+  },
+  chatMailboxLocationsToB: { chatRecipientHex: hex(chatRecipientB), ...mailbox({ identityDigest: chatRecipientB }) },
+  chatInboxLocations: {
+    recipient: 'B',
+    chatRecipientHex: hex(chatRecipientB),
+    unixTimeMs,
+    epochOffsets,
+    locations: epochOffsets.map((o) => hex(c.hmac(inboxKey, chatRecipientB, epochBytes(unixTimeMs, o)))),
   },
 };
 writeFileSync(out, `${JSON.stringify(doc, null, 2)}\n`);

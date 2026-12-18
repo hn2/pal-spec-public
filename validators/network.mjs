@@ -1,4 +1,4 @@
-// Draft 0.7.0 validators for the network group: private network (13), mailbox (14.6), sealed relay (14.10), NAT traversal (4.1),
+// Draft 0.7.0 validators for the network group: private network (13), sealed relay (14.10), NAT traversal (4.1),
 // peer exchange (14.3), transport and local policy, plaintext records (6.2) and chunk outboards (8.1.1).
 // Independent of pal-core: node:crypto through cnsa2.mjs only.
 import { readFileSync } from 'node:fs';
@@ -225,59 +225,6 @@ export function runPrivateNetworkAcceptValidation(v = vectorFile('pal3-v0.7-priv
   return { ok: true, version: v.specVersion, accept: v.accept.length, state: v.state.length, members: v.members.length, hosts: v.hosts.length, behaviors: v.behaviors.length };
 }
 
-// 14.6: mailbox location key v2 and mailbox blob v3.
-const MAILBOX_CONTEXT = 'palexplorer-mailbox-v3';
-const MAILBOX_MAX = 24576;
-const locationKeyOf = (digestHex, dayIndex) => hexOf(c2.sha384(`palexplorer-mailbox-v2\n${digestHex}\n${dayIndex}`));
-export const mailboxSignedBytes = (o) => Buffer.from(`${MAILBOX_CONTEXT}\n${JSON.stringify({ v: o.v, from: o.from, timestamp: o.timestamp, payload: o.payload })}`, 'utf8');
-
-export function verifyMailboxBlob(o, expectedSenderPinHex) {
-  if (o.v !== 3) return 'E_MAILBOX_BAD_SIGNATURE';
-  if (Buffer.byteLength(JSON.stringify(o), 'utf8') > MAILBOX_MAX) return 'E_MESSAGE_TOO_LARGE';
-  if (Object.keys(o).sort().join(',') !== 'from,payload,signature,timestamp,v' || !isLowerHex(o.from, 5184) || !isLowerHex(o.signature, 9254) || !Number.isInteger(o.timestamp) || typeof o.payload !== 'object' || o.payload === null) return 'E_MAILBOX_BAD_SIGNATURE';
-  if (!dsaOk(o.signature, mailboxSignedBytes(o), o.from, MAILBOX_CONTEXT)) return 'E_MAILBOX_BAD_SIGNATURE';
-  if (hexOf(c2.identityDigest(unhex(o.from))) !== expectedSenderPinHex) return 'E_MAILBOX_IDENTITY_MISMATCH';
-  return 'accepted';
-}
-
-export function runMailboxValidation(v = vectorFile('pal3-v0.7-transport-vectors.json')) {
-  const fail = (m) => { throw new Error(`mailbox-v3 vector: ${m}`); };
-  requireSpec(v, fail);
-  const loc = v.mailboxLocationKey;
-  if (!isLowerHex(loc.recipientIdentityDigest, 96)) fail('recipientIdentityDigest must be 96 lowercase hex');
-  if (loc.dayIndex !== Math.floor(loc.unixSeconds / 86400)) fail('mailbox location dayIndex mismatch');
-  if (loc.inputUtf8 !== `palexplorer-mailbox-v2\n${loc.recipientIdentityDigest}\n${loc.dayIndex}`) fail('mailbox location input mismatch');
-  if (locationKeyOf(loc.recipientIdentityDigest, loc.dayIndex) !== loc.locationKeyHex) fail('mailbox location SHA-384 mismatch');
-  if (loc.recipientIdentityDigest === 'ab'.repeat(48) && (loc.dayIndex !== 20772 || loc.locationKeyHex !== 'ab4ed60bddcd6dd5cab70bcfacc28dbafe52a2fe6e02d536ecc0f27f3c008b83e636988ca4914158f02dba84d1f21ced')) fail('specification test vector of 14.6');
-  for (const d of loc.otherDays) {
-    if (d.dayIndex !== Math.floor(d.unixSeconds / 86400) || locationKeyOf(loc.recipientIdentityDigest, d.dayIndex) !== d.locationKeyHex) fail(`otherDays ${d.unixSeconds}`);
-  }
-  const [before, startOfDay] = loc.otherDays;
-  if (before.dayIndex !== loc.dayIndex - 1 || before.locationKeyHex === startOfDay.locationKeyHex) fail('the second before midnight must fall on the previous day with another key');
-  if (startOfDay.dayIndex !== loc.dayIndex || startOfDay.locationKeyHex !== loc.locationKeyHex) fail('midnight must give the location key of the day');
-
-  const b = v.mailboxBlobV3;
-  checkPerson('sender', b.sender, fail);
-  checkPerson('impostor', b.impostor, fail);
-  const bytes = mailboxSignedBytes(b.object);
-  if (bytes.toString('utf8') !== b.signedBytesUtf8 || bytes.toString('hex') !== b.signedBytesHex) fail('mailboxBlobV3 signed bytes mismatch');
-  if (b.context !== MAILBOX_CONTEXT || !b.signedBytesUtf8.startsWith(`${MAILBOX_CONTEXT}\n`)) fail('mailboxBlobV3 context');
-  if (b.maxBytes !== MAILBOX_MAX) fail('maxBytes');
-  if (Buffer.byteLength(JSON.stringify(b.object), 'utf8') !== b.serializedBytes || b.serializedBytes > MAILBOX_MAX) fail('mailboxBlobV3 serialized size mismatch');
-  if (b.object.from !== b.sender.publicKey) fail('blob from must be the sender key');
-  if (verifyMailboxBlob(b.object, b.sender.identityDigest) !== 'accepted') fail('mailboxBlobV3 failed verification');
-  const lim = v.mailboxBlobV3AtLimit;
-  if (Buffer.byteLength(JSON.stringify(lim.object), 'utf8') !== MAILBOX_MAX || lim.serializedBytes !== MAILBOX_MAX) fail('at-limit blob must have exactly 24,576 bytes');
-  if (verifyMailboxBlob(lim.object, lim.expectedSenderPinHex) !== 'accepted') fail('the blob of exactly 24 KiB must be accepted');
-
-  if (!Array.isArray(v.mailboxBlobV3Rejected) || v.mailboxBlobV3Rejected.length < 9) fail('fewer than 9 mailboxBlobV3Rejected cases');
-  for (const c of v.mailboxBlobV3Rejected) {
-    const got = verifyMailboxBlob(c.object, c.expectedSenderPinHex);
-    if (got !== c.expectedError) fail(`mailboxBlobV3Rejected ${c.name}: expected ${c.expectedError}, got ${got}`);
-  }
-  return { ok: true, version: v.specVersion, rejected: v.mailboxBlobV3Rejected.length };
-}
-export const runMailboxV2Validation = runMailboxValidation;
 
 // Value codec of A.3 (types 0x00-0x04, 0x06-0x09), written from the specification for the checks below.
 function cborEncode(value) {
@@ -1043,7 +990,7 @@ export function runTransportPolicyValidation(v = vectorFile('pal3-v0.7-transport
     if (links !== c.linksAddressToIdentity || links === c.allowed) fail(`unlinkability ${c.name}`);
   }
 
-  const internal = /^@hn2\/protocol(\/|$)/;
+  const internal = /^protocol(\/|$)/;
   for (const c of v.importPaths) {
     const ok = !internal.test(c.module) || c.importer === 'transportAdapter';
     if (ok !== c.allowed) fail(`import ${c.name}`);

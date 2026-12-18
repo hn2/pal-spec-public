@@ -344,7 +344,7 @@ export function openPal3Record({ wireHex, keyHex, saltHex, expectedChannelSeq })
 export { runValidation, runRekeyValidation, runHeaderProtectionValidation, runSealedHelloValidation, runRegistryValidation, runSasValidation, runBeaconValidation, runResetValidation } from './validators/handshake.mjs';
 export { runIdentifierValidation, runPrimitiveValidation, runPrekeyValidation, runSignalingValidation, runPairRendezvousValidation, runPrivateShareValidation, runHardeningValidation } from './validators/identity.mjs';
 export { encodePalCbor, decodePalCbor, runCoreValidation, runSwarmValidation, runGrantValidation, runExtensionSigningValidation, runDeviceRevocationValidation, runEnrollmentBindingValidation, runMultiSealValidation } from './validators/objects.mjs';
-export { runPrivateNetworkValidation, runPrivateNetworkHybridValidation, runPrivateNetworkAcceptValidation, runMailboxValidation, runMailboxV2Validation, runSealedRelayValidation, runNatTraversalValidation, runPexValidation, runPlaintextRecordValidation, runChunkOutboardValidation, runLocalPolicyValidation, runTransportPolicyValidation } from './validators/network.mjs';
+export { runPrivateNetworkValidation, runPrivateNetworkHybridValidation, runPrivateNetworkAcceptValidation, runSealedRelayValidation, runNatTraversalValidation, runPexValidation, runPlaintextRecordValidation, runChunkOutboardValidation, runLocalPolicyValidation, runTransportPolicyValidation } from './validators/network.mjs';
 export { runOnion4Validation } from './validators/onion.mjs';
 export { cnsa2Supported } from './cnsa2.mjs';
 
@@ -365,7 +365,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   line('§3.2 stateless reset vectors', h.runResetValidation(), (r) => `${r.checked} tokens`);
   line('§4.4 identifier vectors', id.runIdentifierValidation(), (r) => `${r.kinds} kinds, SHA-384`);
   line('§4 pair beacon vectors', h.runBeaconValidation(), (r) => `${r.checked} checks`);
-  line('§4 first-contact pair key v2 and inbox vectors', id.runPairRendezvousValidation(), (r) => `${r.mailbox} mailbox and ${r.inbox} inbox locations`);
+  line('§4 first-contact pair key v2, inbox and §14.6 chat location vectors', id.runPairRendezvousValidation(), (r) => `${r.mailbox} mailbox, ${r.inbox} inbox and ${r.chat} chat locations`);
   line('§4.1 NAT traversal vectors', nw.runNatTraversalValidation(), (r) => `${r.addresses} addresses, ${r.scenarios} observation scenarios, ${r.punch} start-time plans, ${r.reservations} ML-DSA-87 relay reservations, ${r.dht} DHT address scenarios, ${r.pacing} pacing and ${r.ports} port prediction cases`);
   line('§4.5 signed prekey vectors', id.runPrekeyValidation(), (r) => `${r.positive} prekeys, ${r.negative} rejections; ML-KEM-1024 and ML-DSA-87`);
   const fr = await import('./validators/frames.mjs');
@@ -394,9 +394,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   line('§13.4-13.6 private network vectors', nw.runPrivateNetworkAcceptValidation(), (r) => `${r.accept} acceptance decisions, ${r.state} stored-profile states, ${r.members} member and ${r.hosts} host decisions, ${r.behaviors} behavior cases`);
   line('§14.3 peer exchange vectors', nw.runPexValidation(), (r) => `${r.receive} receive cases, response of ${r.responded} entries, identity digests only`);
   line('§14.1, §14.2, §14.4 and §14.11 transport policy vectors', nw.runTransportPolicyValidation(), (r) => `${r.path} path, ${r.address} address-handling, ${r.records} record and ${r.boundary} boundary decisions`);
-  line('§14.6 mailbox blob v3 vectors', nw.runMailboxValidation(), (r) => `${r.rejected} rejections`);
   line('§14.10 sealed relay vectors', nw.runSealedRelayValidation(), (r) => `${r.relaySeal} sealed, ${r.relaySealRejected} sealed rejections, ${r.multihopBridges} bridge frames, ${r.multihopRejected} multi-hop rejections`);
   line('§15 onion/4 cell vectors', on.runOnion4Validation(), (r) => `${r.hops} hops across 3/2/1-hop paths, ${r.rejected} rejections, ${r.fragments} fragments`);
   line('A.6 registry vectors', h.runRegistryValidation(), (r) => `${r.selection} HELLO decisions, ${r.acceptCheck} ACCEPT suite checks, ${r.negative} registration rejections`);
-  console.log('PAL/3.0 Draft 0.9.1 full validation (ML-KEM-1024, ML-DSA-87, AES-256, SHA-384 via node:crypto): PASS');
+  console.log('PAL/3.0 Draft 0.9.2 full validation (ML-KEM-1024, ML-DSA-87, AES-256, SHA-384 via node:crypto): PASS');
 }

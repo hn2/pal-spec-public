@@ -30,7 +30,7 @@ Out of scope for vectors, with the reason. These sections keep their `partial` s
 |---|---|---|---|---|
 | 3.1 | C1 — WebRTC DataChannels (browser carrier, untrusted bytes) | pal3-v0.8-c1-icelite-vectors.json | untrustedCarrier,fingerprint,answerSdp | partial |
 | 3.2 | C2 — PAL-UDP (Normative) | pal3-v0.7-header-protection-vectors.json, pal3-v0.7-reset-vectors.json | protectedPackets,rejectedPackets,statelessResetToken | partial |
-| 4 | Rendezvous & NAT Traversal | pal3-v0.7-beacon-vectors.json, pal3-v0.7-pair-rendezvous-vectors.json, pal3-v0.7-prekey-vectors.json, pal3-v0.7-signaling-vectors.json | pairBeacon,pairKey,mailboxLocationsToB,mailboxLocationsToA,inboxLocations,signedPrekey,positive,rejected,replay | partial |
+| 4 | Rendezvous & NAT Traversal | pal3-v0.7-beacon-vectors.json, pal3-v0.7-pair-rendezvous-vectors.json, pal3-v0.7-prekey-vectors.json, pal3-v0.7-signaling-vectors.json | pairBeacon,pairKey,mailboxLocationsToB,mailboxLocationsToA,inboxLocations,chatMailboxLocationsToB,chatInboxLocations,signedPrekey,positive,rejected,replay | partial |
 | 4.1 | NAT Traversal Hierarchy (N1–N7) | pal3-v0.7-nat-traversal-vectors.json | addresses,observations,punchPlans,relay,punchPacing,portPrediction,dhtExternalAddress | partial |
 | 4.4 | Identity Pins | pal3-v0.5-vectors.json, pal3-v0.7-phrase-identity-vectors.json | identityDigest,phraseKeys,shortPhrases,rejectedPhrases | covered |
 | 4.5 | Signed Signaling Prekeys | pal3-v0.7-prekey-vectors.json | signedPrekey,rejected | partial |
@@ -70,7 +70,7 @@ Out of scope for vectors, with the reason. These sections keep their `partial` s
 | 14.3 | Peer Exchange Without Addresses | pal3-v0.7-pex-vectors.json | receive,respond | covered |
 | 14.4 | Address Records and Unlinkability | pal3-v0.7-transport-policy-vectors.json | records,signedRecordUse,rendezvous,unlinkability | covered |
 | 14.5 | Identifiers | pal3-v0.7-identifier-vectors.json | peer,file,share,group,network | covered |
-| 14.6 | Message Delivery | pal3-v0.7-transport-vectors.json | mailboxLocationKey,mailboxBlobV3,mailboxBlobV3AtLimit,mailboxBlobV3Rejected | partial |
+| 14.6 | Message Delivery | pal3-v0.7-pair-rendezvous-vectors.json | chatMailboxLocationsToB,chatInboxLocations | partial |
 | 14.10 | Sealed Relay Reservations and Multi-Hop Carried Sessions | pal3-v0.7-sealed-relay-vectors.json | relaySeal,relaySealRejected,relayMultihop,relayMultihopRejected | covered |
 | 14.11 | Product SDK and Transport Boundaries | pal3-v0.7-transport-policy-vectors.json | importPaths,productSurfaces,peerIdentifiers,nativeCarriers,localControl | covered |
 | 15.1 | Scope and Capability | pal3-v0.7-onion4-vectors.json | capability | partial |
