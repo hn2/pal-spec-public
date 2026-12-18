@@ -1,7 +1,7 @@
 # PAL/3.0 Peer-to-Peer Wire Protocol Specification
 
 > **Copyright © 2026 Palexplorer. All rights reserved.**
-> Canonical Specification: `hn2/pal-spec` · Status: **Draft 0.9.3** (2026-12-18)
+> Canonical Specification: `hn2/pal-spec` · Status: **Draft 0.9.4** (2026-12-18)
 > Permission is granted to read, copy, and cite this unmodified specification for security auditing, regulatory review, and interoperable extension development per the LICENSE. All rights to the Palexplorer runtime engine and trademarks are reserved.
 
 PAL/3.0 is an integrated, zero-TCP peer-to-peer protocol. PAL/3 uses NIST-standard post-quantum algorithms (ML-KEM-1024, ML-DSA-87). It carries peer discovery, mutual identity authentication with identity protection, capability permissions, Merkle-verified file transfer, low-latency media streaming, delta synchronization, encrypted messaging, and network diagnostics over UDP carriers. A small mandatory core is extended by signed, capability-negotiated extensions (§12).
@@ -775,7 +775,7 @@ A client MUST accept a profile only when all of the following hold:
 2. `version` is greater than the highest version the client has seen from that administrator. This floor MUST survive leaving the network.
 3. `expiresAt` is in the future, with no clock-skew allowance.
 4. `issuedAt` is not more than 24 hours in the future.
-5. The administrator is the current administrator, or a valid unexpired handover from the current administrator names it, or the user confirmed the administrator key or its peer hash out of band. A file from a different administrator than the current one is refused unless the user explicitly chooses to switch networks.
+5. The administrator is the current administrator, or a valid unexpired handover from the current administrator names it, or the user confirmed the administrator key or its identity digest out of band. A file from a different administrator than the current one is refused unless the user explicitly chooses to switch networks.
 
 ### 13.5 Behavior While a Profile Is Active
 
@@ -838,10 +838,10 @@ Every identifier is the full 48-byte SHA-384 value (96 lowercase hexadecimal cha
 
 | Identifier | Derivation |
 |---|---|
-| Peer identifier (peer hash) | `SHA-384("pal3-id-peer-v1" || 0x00 || identity_key)`, where `identity_key` is the Identity Key of §4.4: the 2,592-byte ML-DSA-87 public key |
+| Peer identifier | the identity digest of §4.4, `SHA-384("pal3-identity-v2" || identity_key)`. A peer has this one identifier; there is no second hash of the identity key |
 | File identifier | SHA-384 of the file content |
 | Share identifier | the Merkle root of the manifest (§8.1) |
-| Group identifier | `SHA-384("pal3-id-group-v1" || 0x00 || creator_peer_id || nonce || u64be(created_at_ms))`: `creator_peer_id` is the 48-byte peer identifier, `nonce` is 32 random bytes and `created_at_ms` is the creation time in Unix milliseconds |
+| Group identifier | `SHA-384("pal3-id-group-v1" || 0x00 || creator_identity_digest || nonce || u64be(created_at_ms))`: `creator_identity_digest` is the 48-byte identity digest (§4.4) of the creator, `nonce` is 32 random bytes and `created_at_ms` is the creation time in Unix milliseconds |
 | Network identifier | `SHA-384("pal3-id-network-v2" || 0x00 || admin_identity_digest || nonce || u64be(created_at_ms))`: `admin_identity_digest` is the 48-byte identity digest (§4.4) of the administrator who created the network |
 
 A name, a slug or a description is display text. It is not part of any identifier, so a rename never changes an identifier. The group and network creation record (creator, nonce, time) is signed by its creator; two records with the same identifier are the same object, and a record whose creator signature does not verify is rejected. A slug is an alias that MUST be unique among the networks a server lists, compared without regard to case.
@@ -900,7 +900,7 @@ Both mechanisms in this section are additive capability-negotiated extensions (�
 ### 14.11 Product SDK and Transport Boundaries
 
 - **SDK-only boundary.** Products built on PAL/3 (desktop, CLI, mobile, server and agent delegates) MUST consume the protocol through one versioned SDK surface of their implementation and MUST NOT import the implementation's internal protocol modules directly outside the dedicated transport adapter module. Package names are implementation details and are not part of this specification.
-- **Identity-only product API.** Product-facing APIs address peers by their peer identifier (the 96-hex SHA-384 peer hash of §14.5) only, and carry the ML-DSA-87 identity key only where a signature is verified. Transient network endpoints (`host`, `port`, `ip`, `pal3Host`, `pal3Port`, `serveUrl`, `directAddress`, `externalAddress`, `localIp`, `remoteAddress`, `remotePort`) are confined to the transport carrier and MUST NOT appear in product API responses, persisted database records, renderer IPC payloads or diagnostic logs.
+- **Identity-only product API.** Product-facing APIs address peers by their identity digest only (§4.4, the peer identifier of §14.5, 96 hexadecimal characters), and carry the ML-DSA-87 identity key only where a signature is verified. Transient network endpoints (`host`, `port`, `ip`, `pal3Host`, `pal3Port`, `serveUrl`, `directAddress`, `externalAddress`, `localIp`, `remoteAddress`, `remotePort`) are confined to the transport carrier and MUST NOT appear in product API responses, persisted database records, renderer IPC payloads or diagnostic logs.
 - **Native UDP-only boundary.** Native peer-to-peer product traffic MUST use UDP carriers only (`C2` PAL-UDP or `C1` UDP-only ICE with `enableIceTcp: false`) and MUST NOT fall back to TCP or HTTP for peer data. Local daemon-to-application control on the same host MUST use framed OS IPC (Unix domain sockets or Windows named pipes), never a loopback HTTP listener.
 
 ---

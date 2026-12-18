@@ -29,7 +29,7 @@ test('reference adapter passes every case', async () => {
   const report = await runConformance({ adapter: node(REFERENCE) });
   assert.equal(report.total.fail, 0, formatReport(report));
   assert.equal(report.total.skip, 0);
-  assert.ok(report.total.pass >= 89);
+  assert.ok(report.total.pass >= 88);
   assert.equal(report.verdict, 'conformant (all cases)');
   assert.match(report.vectorSetSha384, /^[0-9a-f]{96}$/);
   assert.deepEqual(Object.keys(report.byOp), OPS);
