@@ -61,6 +61,20 @@ npm run validate
 npm test
 ```
 
+## Testing an implementation (conformance kit)
+
+`validate.mjs` checks the vectors against this repository's own model. To check an implementation, write a small adapter
+that answers JSON lines on stdin/stdout ([`conformance/ADAPTER.md`](conformance/ADAPTER.md)) and run:
+
+```bash
+node bin/conformance.mjs --adapter "<command that starts your adapter>"
+node bin/conformance.mjs --adapter "node conformance/reference-adapter.mjs"   # the reference model, all cases pass
+```
+
+The report lists pass/fail/skip per operation, every failing case, the spec draft and the SHA-384 of the vector files used.
+This first slice covers SHA-384, the Merkle tree, ML-KEM-1024 keys, the sealed box (including the inputs that must be
+rejected), phrase-derived ML-DSA-87 identities and the §14.5 identifiers.
+
 ---
 
 ## Copyright & Licensing

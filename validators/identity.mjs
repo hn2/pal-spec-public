@@ -82,7 +82,7 @@ const BLOCK = 262144;
 const pattern = (length, mul = 7, add = 3) => Buffer.from(Array.from({ length }, (_, i) => (i * mul + add) % 251));
 const leafHash = (index, block) => { const len = Buffer.alloc(4); len.writeUInt32BE(block.length); return sha384(Buffer.from([0x00]), u64(index), len, block); };
 const nodeHash = (level, l, r) => sha384(Buffer.from([0x01, level]), l, r);
-function merkleLevels(data) {
+export function merkleLevels(data) {
   const leaves = [];
   for (let off = 0; off < data.length; off += BLOCK) leaves.push(leafHash(leaves.length, data.subarray(off, Math.min(off + BLOCK, data.length))));
   const levels = [leaves];
