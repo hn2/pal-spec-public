@@ -23,8 +23,7 @@ implementation under test. `conformance/reference-adapter.mjs` is a complete exa
 | `kem.publicKey` | `seedHex` (64-byte ML-KEM-1024 seed d‖z) | `publicKeyHex` | §15.4 |
 | `sealedBox.open` | `recipientKemSeedHex`, `sealedHex`, `aadHex` | `plaintextHex`, or an error for a box that must be rejected | §15.4 |
 | `identity.fromSeed` | `seedHex` (32-byte phrase seed) | `mldsa87PkHex`, `identityDigestHex` | §4.4 |
-| `id.peer` | `mldsa87PkHex` | `idHex` | §14.5 |
-| `id.group` | `creatorPeerIdHex`, `nonceHex`, `createdAtMs` | `idHex` | §14.5 |
+| `id.group` | `creatorIdentityDigestHex`, `nonceHex`, `createdAtMs` | `idHex` | §14.5 |
 | `id.network` | `adminIdentityDigestHex`, `nonceHex`, `createdAtMs` | `idHex` | §14.5 |
 | `handshake.keySchedule` | `mlkemSeedHex` (initiator's ML-KEM seed), `helloHex`, `acceptClearHex` (ACCEPT without tag 0x000B), `identityPlaintextHex`, `epoch` | `sharedSecretHex`, `thHsHex`, `prkHsHex`, `kIdHex`, `encryptedIdentityHex`, `acceptHex`, `thHex`, `prk0Hex`, `exporterSecretHex`; an error when the HELLO is not a 2,048-byte HELLO or does not carry the seed's encapsulation key | §5.1, §5.2 |
 | `record.keys` | `prkHex`, `epoch`, `channelId`, `direction` (`i2r` or `r2i`) | `keyHex`, `saltHex` | §5.2 |

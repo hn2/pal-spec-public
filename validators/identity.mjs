@@ -100,18 +100,17 @@ export function merkleLevels(data) {
 export function runIdentifierValidation(v = vectorFile('pal3-v0.7-identifier-vectors.json')) {
   const fail = failer('identifier vectors');
   const tagged = (domain, ...parts) => sha384(domain, Buffer.alloc(1), ...parts);
-  for (const [kind, id] of [['peer', v.peer.idHex], ['file', v.file.idHex], ['share', v.share.idHex], ['group', v.group.idHex], ['network', v.network.idHex]]) {
+  for (const [kind, id] of [['peer', v.peer.identityDigestHex], ['file', v.file.idHex], ['share', v.share.idHex], ['group', v.group.idHex], ['network', v.network.idHex]]) {
     if (!/^[0-9a-f]{96}$/.test(id)) fail(`${kind}: identifier is not 96 lowercase hexadecimal characters`);
   }
   const peer = identityFromSeed(unhex(v.peer.phraseSeedHex));
   if (hex(peer.dsaPk) !== v.peer.mldsa87PkHex) fail('peer: ML-DSA-87 key from the phrase seed');
   if (hex(identityDigest(peer.dsaPk)) !== v.peer.identityDigestHex) fail('peer: identity digest');
-  if (v.peer.domain !== 'pal3-id-peer-v1' || hex(tagged(v.peer.domain, peer.dsaPk)) !== v.peer.idHex) fail('peer id');
-  if (v.peer.idHex === v.peer.identityDigestHex) fail('the peer identifier and the identity digest are different values');
+  if ('idHex' in v.peer || 'domain' in v.peer) fail('peer: the peer identifier is the identity digest, there is no second peer hash');
   if (hex(sha384(pattern(1000))) !== v.file.idHex) fail('file id');
   if (hex(merkleLevels(pattern(v.share.merkleLength)).root) !== v.share.manifestRootHex || v.share.idHex !== v.share.manifestRootHex) fail('share id');
-  if (v.group.domain !== 'pal3-id-group-v1' || v.group.creatorPeerIdHex !== v.peer.idHex) fail('group creator is the peer id');
-  if (hex(tagged(v.group.domain, unhex(v.group.creatorPeerIdHex), unhex(v.group.nonceHex), u64(v.group.createdAtMs))) !== v.group.idHex) fail('group id');
+  if (v.group.domain !== 'pal3-id-group-v1' || v.group.creatorIdentityDigestHex !== v.peer.identityDigestHex) fail('group creator is the identity digest');
+  if (hex(tagged(v.group.domain, unhex(v.group.creatorIdentityDigestHex), unhex(v.group.nonceHex), u64(v.group.createdAtMs))) !== v.group.idHex) fail('group id');
   const admin = identityFromSeed(unhex(v.network.adminPhraseSeedHex));
   if (hex(admin.identityDigest) !== v.network.adminIdentityDigestHex) fail('network: admin identity digest');
   if (v.network.domain !== 'pal3-id-network-v2' || hex(tagged(v.network.domain, admin.identityDigest, unhex(v.network.nonceHex), u64(v.network.createdAtMs))) !== v.network.idHex) fail('network id');

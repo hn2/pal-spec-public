@@ -84,16 +84,15 @@ export function buildCases(vectors) {
   for (const c of box.rejected) add('§15.4 sealed box', `reject ${c.name}`, 'sealedBox.open', { recipientKemSeedHex: box.recipientKemSeedHex, sealedHex: c.sealedHex, aadHex: c.aadHex }, { error: true });
   add('§4.4 identity', 'peer identity from phrase seed', 'identity.fromSeed', { seedHex: id.peer.phraseSeedHex }, { output: { mldsa87PkHex: id.peer.mldsa87PkHex, identityDigestHex: id.peer.identityDigestHex } });
   add('§4.4 identity', 'network admin identity from phrase seed', 'identity.fromSeed', { seedHex: id.network.adminPhraseSeedHex }, { output: { identityDigestHex: id.network.adminIdentityDigestHex } });
-  add('§14.5 identifiers', 'peer id', 'id.peer', { mldsa87PkHex: id.peer.mldsa87PkHex }, { output: { idHex: id.peer.idHex } });
   add('§14.5 identifiers', 'file id', 'sha384', { dataHex: pattern(1000) }, { output: { digestHex: id.file.idHex } });
   add('§14.5 identifiers', 'share id = manifest root', 'merkle.root', { dataHex: pattern(id.share.merkleLength) }, { output: { rootHex: id.share.idHex } });
-  add('§14.5 identifiers', 'group id', 'id.group', { creatorPeerIdHex: id.group.creatorPeerIdHex, nonceHex: id.group.nonceHex, createdAtMs: id.group.createdAtMs }, { output: { idHex: id.group.idHex } });
+  add('§14.5 identifiers', 'group id', 'id.group', { creatorIdentityDigestHex: id.group.creatorIdentityDigestHex, nonceHex: id.group.nonceHex, createdAtMs: id.group.createdAtMs }, { output: { idHex: id.group.idHex } });
   add('§14.5 identifiers', 'network id', 'id.network', { adminIdentityDigestHex: id.network.adminIdentityDigestHex, nonceHex: id.network.nonceHex, createdAtMs: id.network.createdAtMs }, { output: { idHex: id.network.idHex } });
   wireCases(add, vectors);
   return cases;
 }
 
 export const OPS = [
-  'sha384', 'merkle.root', 'kem.publicKey', 'sealedBox.open', 'identity.fromSeed', 'id.peer', 'id.group', 'id.network',
+  'sha384', 'merkle.root', 'kem.publicKey', 'sealedBox.open', 'identity.fromSeed', 'id.group', 'id.network',
   'handshake.keySchedule', 'record.keys', 'record.seal', 'record.open', 'descriptor.validate',
 ];

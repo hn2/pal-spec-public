@@ -44,7 +44,7 @@ test('both specification copies are identical', () => {
 test('section 14.5 states the identifier rule normatively (#35, #48)', () => {
   const spec = readFileSync(new URL('../spec/v3/PAL-3.0.md', import.meta.url), 'utf8');
   const section = spec.slice(spec.indexOf('### 14.5 Identifiers'), spec.indexOf('### 14.6'));
-  for (const text of ['pal3-id-peer-v1', 'SHA-384 of the file content', 'the Merkle root of the manifest', 'pal3-id-group-v1', 'pal3-id-network-v2', '96 lowercase hexadecimal characters', 'A 64-character value is not an identifier', 'as a map key', 'rejected, never matched by prefix', 'No hash other than SHA-384 may be used for an identifier', 'BEP 10, BEP 44 targets and `btih`']) {
+  for (const text of ['A peer has this one identifier', 'SHA-384 of the file content', 'the Merkle root of the manifest', 'pal3-id-group-v1', 'pal3-id-network-v2', '96 lowercase hexadecimal characters', 'A 64-character value is not an identifier', 'as a map key', 'rejected, never matched by prefix', 'No hash other than SHA-384 may be used for an identifier', 'BEP 10, BEP 44 targets and `btih`']) {
     assert.ok(section.includes(text), text);
   }
 });

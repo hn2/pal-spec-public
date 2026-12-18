@@ -85,8 +85,7 @@ const handlers = {
     const id = identityFromSeed(unhex(seedHex));
     return { mldsa87PkHex: hex(id.dsaPk), identityDigestHex: hex(id.identityDigest) };
   },
-  'id.peer': ({ mldsa87PkHex }) => ({ idHex: hex(tagged('pal3-id-peer-v1', unhex(mldsa87PkHex))) }),
-  'id.group': ({ creatorPeerIdHex, nonceHex, createdAtMs }) => ({ idHex: hex(tagged('pal3-id-group-v1', unhex(creatorPeerIdHex), unhex(nonceHex), u64(createdAtMs))) }),
+  'id.group': ({ creatorIdentityDigestHex, nonceHex, createdAtMs }) => ({ idHex: hex(tagged('pal3-id-group-v1', unhex(creatorIdentityDigestHex), unhex(nonceHex), u64(createdAtMs))) }),
   'id.network': ({ adminIdentityDigestHex, nonceHex, createdAtMs }) => ({ idHex: hex(tagged('pal3-id-network-v2', unhex(adminIdentityDigestHex), unhex(nonceHex), u64(createdAtMs))) }),
   'handshake.keySchedule': keySchedule,
   'record.keys': recordKeys,

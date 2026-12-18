@@ -20,18 +20,15 @@ const content = Buffer.from(Array.from({ length: 1000 }, (_, i) => (i * 7 + 3) %
 const nonce = seed('identifier-nonce');
 const createdAtMs = 1762560000000;
 
-const peerId = tagged('pal3-id-peer-v1', peer.signing.publicKey);
 const doc = {
   specVersion: '0.7.0',
   section: '14.5',
   generatedBy: 'bin/generate-v0.7-identifier-vectors.mjs',
   hash: 'SHA-384, 48 bytes, 96 lowercase hexadecimal characters',
   peer: {
-    domain: 'pal3-id-peer-v1',
     phraseSeedHex: hex(peerSeed),
     mldsa87PkHex: hex(peer.signing.publicKey),
     identityDigestHex: hex(peer.identityDigest),
-    idHex: hex(peerId),
   },
   file: {
     contentPattern: 'byte i = (i * 7 + 3) mod 251, 1000 bytes',
@@ -44,10 +41,10 @@ const doc = {
   },
   group: {
     domain: 'pal3-id-group-v1',
-    creatorPeerIdHex: hex(peerId),
+    creatorIdentityDigestHex: hex(peer.identityDigest),
     nonceHex: hex(nonce),
     createdAtMs,
-    idHex: hex(tagged('pal3-id-group-v1', peerId, nonce, u64(createdAtMs))),
+    idHex: hex(tagged('pal3-id-group-v1', peer.identityDigest, nonce, u64(createdAtMs))),
   },
   network: {
     domain: 'pal3-id-network-v2',
