@@ -40,7 +40,7 @@ function endpoint(e) {
   }
   return o;
 }
-function descriptor(d) {
+export function descriptor(d) {
   if (typeof d !== 'object' || d === null || typeof d.id !== 'string' || !/^[0-9a-f]{96}$/.test(d.id)) throw BAD;
   if (!Array.isArray(d.endpoints) || d.endpoints.length < 1 || d.endpoints.length > 8) throw BAD;
   return { id: d.id, endpoints: d.endpoints.map(endpoint) };

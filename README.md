@@ -72,8 +72,14 @@ node bin/conformance.mjs --adapter "node conformance/reference-adapter.mjs"   # 
 ```
 
 The report lists pass/fail/skip per operation, every failing case, the spec draft and the SHA-384 of the vector files used.
-This first slice covers SHA-384, the Merkle tree, ML-KEM-1024 keys, the sealed box (including the inputs that must be
-rejected), phrase-derived ML-DSA-87 identities and the §14.5 identifiers.
+The kit covers SHA-384, the Merkle tree, ML-KEM-1024 keys, the sealed box, phrase-derived ML-DSA-87 identities, the §14.5
+identifiers, the §5.2 handshake key schedule, record keys and AEAD records (§6.1) and the §17.2 server descriptor, each with
+inputs that must be rejected. A vendor can publish a signed result:
+
+```bash
+node bin/conformance.mjs --adapter "<command>" --json --sign-seed-file seed.hex > report.json   # seed.hex: 32-byte ML-DSA-87 seed, hex
+node bin/conformance.mjs --verify-report report.json
+```
 
 ---
 
