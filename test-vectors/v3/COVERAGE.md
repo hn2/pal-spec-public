@@ -29,7 +29,7 @@ Out of scope for vectors, with the reason. These sections keep their `partial` s
 | section | title | vector file | case ids | status |
 |---|---|---|---|---|
 | 3.1 | C1 — WebRTC DataChannels (browser carrier, untrusted bytes) | pal3-v0.8-c1-icelite-vectors.json | untrustedCarrier,fingerprint,answerSdp | partial |
-| 3.2 | C2 — PAL-UDP (Normative) | pal3-v0.7-header-protection-vectors.json, pal3-v0.7-reset-vectors.json | protectedPackets,rejectedPackets,statelessResetToken | partial |
+| 3.2 | C2 — PAL-UDP (Normative) | pal3-v0.7-header-protection-vectors.json, pal3-v0.7-reset-vectors.json | protectedPackets,rejectedPackets,packetLimit,statelessResetToken | partial |
 | 4 | Rendezvous & NAT Traversal | pal3-v0.7-beacon-vectors.json, pal3-v0.7-pair-rendezvous-vectors.json, pal3-v0.7-prekey-vectors.json, pal3-v0.7-signaling-vectors.json | pairBeacon,pairKey,mailboxLocationsToB,mailboxLocationsToA,inboxLocations,chatMailboxLocationsToB,chatInboxLocations,signedPrekey,positive,rejected,replay | partial |
 | 4.1 | NAT Traversal Hierarchy (N1–N7) | pal3-v0.7-nat-traversal-vectors.json | addresses,observations,punchPlans,relay,punchPacing,portPrediction,dhtExternalAddress | partial |
 | 4.4 | Identity Pins | pal3-v0.5-vectors.json, pal3-v0.7-phrase-identity-vectors.json | identityDigest,phraseKeys,shortPhrases,rejectedPhrases | covered |

@@ -126,6 +126,17 @@ function negative({ description, source, mutate = (p) => p, packet = null, wrong
 }
 const flip = (index, bit = 0x01) => (p) => { p[index] ^= bit; return p; };
 
+// 3.2 confidentiality limit: packetsSealed packets were sealed under the current send packet keys before the next one.
+const PACKET_LIMIT = 2 ** 23;
+const REKEY_FROM = 2 ** 22;
+function limitCase(name, keyUpdateNegotiated, packetsSealed) {
+  const seal = packetsSealed < PACKET_LIMIT;
+  return {
+    name, keyUpdateNegotiated, packetsSealed,
+    seal, startRekey: seal && keyUpdateNegotiated && packetsSealed + 1 >= REKEY_FROM, errorCode: seal ? null : 'E_PAL3_C2_PACKET_LIMIT',
+  };
+}
+
 // A zero-length payload authenticates, but the datagram is shorter than header + tag + 1 and is dropped (3.2 minimum datagram).
 const zeroLength = protect({ type: 0x02, cid: CONN_ID, packetNumber: 7, plaintext: Buffer.alloc(0), keys: keysOf({ epoch: 0, dir: 'i2r' }) });
 
@@ -147,4 +158,18 @@ writeVector(out || resolve(vectorDir, 'pal3-v0.7-header-protection-vectors.json'
     }),
     negative({ description: 'A datagram one byte below the minimum (header + tag + 1 byte, 26 bytes, cut to 25) is dropped', source: 0, mutate: (p) => p.subarray(0, p.length - 1) }),
   ],
+  packetLimit: {
+    description: 'Confidentiality limit (3.2, RFC 9001 6.6): at most 2^23 packets are sealed under the packet key of one epoch. packetsSealed counts the packets already sealed under the current send keys; the case is the next packet. seal: it is sent. startRekey: with c2-key-update negotiated, a packet that brings the count to 2^22 or more asks for a rekey (5.3). At the limit nothing more is sealed, not even a CLOSE, and the connection closes locally with errorCode. Switching the send epoch restarts the count at zero.',
+    confidentialityLimit: PACKET_LIMIT,
+    rekeyFrom: REKEY_FROM,
+    cases: [
+      limitCase('belowRekeyThreshold', true, REKEY_FROM - 2),
+      limitCase('packetReachingRekeyThreshold', true, REKEY_FROM - 1),
+      limitCase('pastThresholdEveryPacketAsks', true, REKEY_FROM + 12345),
+      limitCase('lastPacketUnderTheseKeys', true, PACKET_LIMIT - 1),
+      limitCase('limitReachedClosesSilently', true, PACKET_LIMIT),
+      limitCase('withoutKeyUpdateNoRekey', false, PACKET_LIMIT - 1),
+      limitCase('withoutKeyUpdateLimitCloses', false, PACKET_LIMIT),
+    ],
+  },
 });

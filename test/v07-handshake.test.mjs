@@ -109,6 +109,20 @@ test('headerProtection_zeroLengthAuthenticPacket_authenticatesButIsDropped', () 
   assert.throws(() => runHeaderProtectionValidation(v), /authenticAead claim/);
 });
 
+test('headerProtection_packetPastTheConfidentialityLimitClaimedSealable_isRejected', () => {
+  const v = load('pal3-v0.7-header-protection-vectors.json');
+  const closing = v.packetLimit.cases.find((c) => !c.keyUpdateNegotiated && !c.seal);
+  closing.seal = true;
+  closing.errorCode = null;
+  assert.throws(() => runHeaderProtectionValidation(v), /packetLimit withoutKeyUpdateLimitCloses/);
+});
+
+test('headerProtection_rekeyClaimedWithoutKeyUpdate_isRejected', () => {
+  const v = load('pal3-v0.7-header-protection-vectors.json');
+  v.packetLimit.cases.find((c) => c.name === 'withoutKeyUpdateNoRekey').startRekey = true;
+  assert.throws(() => runHeaderProtectionValidation(v), /packetLimit withoutKeyUpdateNoRekey/);
+});
+
 test('sealedHello_tamperedSharedSecret_isRejected', () => {
   const v = load('pal3-v0.7-sealed-hello-vectors.json');
   v.sealedHello[0].mlkemSharedSecretHex = flipHex(v.sealedHello[0].mlkemSharedSecretHex, 0);
