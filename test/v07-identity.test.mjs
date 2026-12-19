@@ -184,6 +184,19 @@ test('signaling_rejectedCaseWithAnotherCode_isRejectedByTheValidator', () => {
   assert.throws(() => runSignalingValidation(v), /badSignature/);
 });
 
+test('signaling_memberDeviceSignedByTheIdentityKeyInsteadOfTheDeviceKey_isRejected', () => {
+  const v = clone(vectors('pal3-v0.7-signaling-vectors.json'));
+  const member = v.positive.find((c) => c.name === 'memberDevice');
+  member.blobHex = v.rejected.find((c) => c.name === 'memberDeviceWrongKey').blobHex;
+  assert.throws(() => runSignalingValidation(v), /memberDevice: E_PAL3_SIGNAL_AUTH_FAILED/);
+});
+
+test('signaling_memberDeviceRevokedWithoutTheStatement_isAcceptedSoTheCaseNeedsIt', () => {
+  const v = clone(vectors('pal3-v0.7-signaling-vectors.json'));
+  delete v.rejected.find((c) => c.name === 'memberDeviceRevoked').revocationStatementHex;
+  assert.throws(() => runSignalingValidation(v), /memberDeviceRevoked: expected E_PAL3_DEVICE_REVOKED, got accepted/);
+});
+
 test('signaling_replayStepWithTheWrongDecision_isRejectedByTheValidator', () => {
   const v = clone(vectors('pal3-v0.7-signaling-vectors.json'));
   v.replay[0].steps[1].expected = 'accept';
