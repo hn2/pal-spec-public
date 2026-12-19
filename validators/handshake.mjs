@@ -300,6 +300,15 @@ export function runHeaderProtectionValidation(v = vectorFile('pal3-v0.7-header-p
       if (authentic && hexOf(authentic) !== r.plaintextHex) fail(`${label}: plaintext`);
     }
   });
+  const limit = v.packetLimit;
+  if (!limit || limit.confidentialityLimit !== 2 ** 23 || limit.rekeyFrom !== 2 ** 22) fail('packetLimit: the limit is 2^23 packets, rekey from 2^22');
+  if (!limit.cases.some((c) => !c.seal) || !limit.cases.some((c) => c.startRekey)) fail('packetLimit: a closing and a rekeying case are required');
+  for (const c of limit.cases) {
+    const seal = c.packetsSealed < limit.confidentialityLimit;
+    const startRekey = seal && c.keyUpdateNegotiated && c.packetsSealed + 1 >= limit.rekeyFrom;
+    const errorCode = seal ? null : 'E_PAL3_C2_PACKET_LIMIT';
+    if (c.seal !== seal || c.startRekey !== startRekey || c.errorCode !== errorCode) fail(`packetLimit ${c.name}: expected seal ${seal} startRekey ${startRekey} errorCode ${errorCode}`);
+  }
   return { positive: v.protectedPackets.length, negative: v.rejectedPackets.length };
 }
 

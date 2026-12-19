@@ -161,5 +161,68 @@
       "expected": "dropped silently",
       "errorCode": null
     }
-  ]
+  ],
+  "packetLimit": {
+    "description": "Confidentiality limit (3.2, RFC 9001 6.6): at most 2^23 packets are sealed under the packet key of one epoch. packetsSealed counts the packets already sealed under the current send keys; the case is the next packet. seal: it is sent. startRekey: with c2-key-update negotiated, a packet that brings the count to 2^22 or more asks for a rekey (5.3). At the limit nothing more is sealed, not even a CLOSE, and the connection closes locally with errorCode. Switching the send epoch restarts the count at zero.",
+    "confidentialityLimit": 8388608,
+    "rekeyFrom": 4194304,
+    "cases": [
+      {
+        "name": "belowRekeyThreshold",
+        "keyUpdateNegotiated": true,
+        "packetsSealed": 4194302,
+        "seal": true,
+        "startRekey": false,
+        "errorCode": null
+      },
+      {
+        "name": "packetReachingRekeyThreshold",
+        "keyUpdateNegotiated": true,
+        "packetsSealed": 4194303,
+        "seal": true,
+        "startRekey": true,
+        "errorCode": null
+      },
+      {
+        "name": "pastThresholdEveryPacketAsks",
+        "keyUpdateNegotiated": true,
+        "packetsSealed": 4206649,
+        "seal": true,
+        "startRekey": true,
+        "errorCode": null
+      },
+      {
+        "name": "lastPacketUnderTheseKeys",
+        "keyUpdateNegotiated": true,
+        "packetsSealed": 8388607,
+        "seal": true,
+        "startRekey": true,
+        "errorCode": null
+      },
+      {
+        "name": "limitReachedClosesSilently",
+        "keyUpdateNegotiated": true,
+        "packetsSealed": 8388608,
+        "seal": false,
+        "startRekey": false,
+        "errorCode": "E_PAL3_C2_PACKET_LIMIT"
+      },
+      {
+        "name": "withoutKeyUpdateNoRekey",
+        "keyUpdateNegotiated": false,
+        "packetsSealed": 8388607,
+        "seal": true,
+        "startRekey": false,
+        "errorCode": null
+      },
+      {
+        "name": "withoutKeyUpdateLimitCloses",
+        "keyUpdateNegotiated": false,
+        "packetsSealed": 8388608,
+        "seal": false,
+        "startRekey": false,
+        "errorCode": "E_PAL3_C2_PACKET_LIMIT"
+      }
+    ]
+  }
 }
