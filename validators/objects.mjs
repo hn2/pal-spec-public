@@ -490,7 +490,7 @@ export function checkDeviceCert(bytes, identityPkHex, nowMs) {
   return { ok: true, flags: flags[0], deviceId: t.get(4), devicePk: t.get(6) ?? t.get(3), issued, expires };
 }
 
-function checkRevocationStatement(bytes, trustedPkHex) {
+export function checkRevocationStatement(bytes, trustedPkHex) {
   let entries;
   try { entries = decodeTlvList(bytes); } catch { return { error: 'E_PAL3_MALFORMED_TLV' }; }
   const t = new Map(entries);

@@ -13,6 +13,7 @@ const { palCore, out: outArg } = palCoreArg('node bin/generate-v0.7-signaling-ve
 const out = outArg || resolve(dirname(fileURLToPath(import.meta.url)), '../test-vectors/v3/pal3-v0.7-signaling-vectors.json');
 const { crypto: c, sign, seal, seed, signKeyPair, kemKeyPair, encodeValue, lib, hex } = await loadCnsa2(palCore);
 const { openSignalingBlob, SignalingReplayCache } = await lib('pal3/rendezvous.js');
+const { Pal3RevocationStore } = await lib('pal3/revocation.js');
 
 const CONTEXT = 'pal3-signal-v2';
 const WINDOW_MS = 5 * 60 * 1000;
@@ -85,9 +86,14 @@ const staticKeys = { kemSecretKey: staticKemSeed };
 const PREKEY_EXPIRES = tsMs + 14 * 24 * 3600 * 1000;
 const keysWithPrekey = { kemSecretKey: staticKemSeed, prekeys: [{ prekeyId, expiresAtMs: PREKEY_EXPIRES, kemPublicKey: prekeyKem.publicKey, kemSecretKey: prekeyKemSeed }] };
 
-function reference(blob, { nowMs = tsMs + 1000, keys = keysWithPrekey, expectedSender = null, openerDigest = recipientDigest } = {}) {
+function reference(blob, { nowMs = tsMs + 1000, keys = keysWithPrekey, expectedSender = null, openerDigest = recipientDigest, revocationStatement = null } = {}) {
   try {
-    const r = openSignalingBlob(blob, { recipientSignalingKeys: keys, recipientDigest: openerDigest, expectedSender, nowMs });
+    let revocationStore = null;
+    if (revocationStatement) {
+      revocationStore = new Pal3RevocationStore();
+      revocationStore.import(revocationStatement, { expectedIdentity: { dsaPublicKey: sender.publicKey } });
+    }
+    const r = openSignalingBlob(blob, { recipientSignalingKeys: keys, recipientDigest: openerDigest, expectedSender, nowMs, revocationStore });
     return { accepted: true, r };
   } catch (e) { return { accepted: false, error: String(e.message).split(':')[0] }; }
 }
@@ -106,10 +112,10 @@ addPositive('memberDevice', 'Sent by a member device (11.3 item 8): signed with 
 addPositive('fractionalFloatPayload', 'The payload carries finite non-integer floats (PAL-CBOR 0x05, A.3): 0.5, 0.25 and -1.5', build({ label: 'float', sessionByte: 0x24, payloadValue: floatPayload }), false, floatPayload);
 
 const rejected = [];
-const addRejected = (name, description, b, expectedError, { nowMs = tsMs + 1000, keys = keysWithPrekey, expectedSender = null, blob = b.blob, openerDigest = recipientDigest } = {}) => {
-  const got = reference(blob, { nowMs, keys, expectedSender, openerDigest });
+const addRejected = (name, description, b, expectedError, { nowMs = tsMs + 1000, keys = keysWithPrekey, expectedSender = null, blob = b.blob, openerDigest = recipientDigest, revocationStatement = null } = {}) => {
+  const got = reference(blob, { nowMs, keys, expectedSender, openerDigest, revocationStatement });
   if (got.accepted || got.error !== expectedError) throw new Error(`${name}: expected ${expectedError}, reference gave ${got.accepted ? 'accept' : got.error}`);
-  rejected.push({ name, description, blobHex: hex(blob), verifyAtUnixMs: nowMs, expectedSenderDigestHex: expectedSender ? hex(expectedSender) : null, usesPrekeyList: Boolean(keys.prekeys), prekeyExpiresAtMs: keys.prekeys?.[0]?.expiresAtMs ?? null, recipientKemSeedHex: hex(keys.kemSecretKey), recipientDigestHex: hex(openerDigest), expectedError });
+  rejected.push({ name, description, blobHex: hex(blob), verifyAtUnixMs: nowMs, expectedSenderDigestHex: expectedSender ? hex(expectedSender) : null, usesPrekeyList: Boolean(keys.prekeys), prekeyExpiresAtMs: keys.prekeys?.[0]?.expiresAtMs ?? null, recipientKemSeedHex: hex(keys.kemSecretKey), recipientDigestHex: hex(openerDigest), expectedError, ...(revocationStatement ? { revocationStatementHex: hex(revocationStatement) } : {}) });
 };
 const good = build({ label: 'static' });
 // Rewrites an outer field of a good blob (the outer map is not signed; the AAD binds sessionId and timestampMs).
@@ -163,6 +169,11 @@ addRejected('signedByAnotherKey', 'The inner senderDsaPk names a key that did no
   const expiredCert = deviceCertOf({ identityPk: sender.publicKey, identitySeed: senderSeed, devicePk: memberDevice.publicKey, issuedAtMs: tsMs - 7200_000, expiresAtMs: tsMs });
   addRejected('memberDeviceExpiredCertificate', 'The delegated certificate expired before the verifier clock', build({ label: 'member-expired', sessionByte: 0x2c, signerSeed: memberDeviceSeed, deviceCert: expiredCert }), 'E_PAL3_SIGNAL_AUTH_FAILED');
   const minted = deviceCertOf({ identityPk: sender.publicKey, identitySeed: memberDeviceSeed, devicePk: otherSender.publicKey });
+  // 11.3 items 3 and 6: the identity revokes the member device; a receiver that holds the statement refuses its blobs (4, step 6b).
+  const revokedBody = [[0x0002, Buffer.from(sender.publicKey)], [0x0003, u64Buf(1n)], [0x0004, u64Buf(tsMs)], [0x0005, c.hash('pal3-vector-signal-member-device-id').subarray(0, 16)]];
+  const revokedSig = Buffer.from(sign(Buffer.concat([Buffer.from('pal3-revocation-v1', 'ascii'), c.hash(encodeTlv(revokedBody))]), senderSeed, 'pal3-revocation-v1'));
+  const statement = encodeTlv([...revokedBody, [0x000a, revokedSig]]);
+  addRejected('memberDeviceRevoked', 'A valid member-device blob, but the receiver holds a revocation statement of the sender identity (revocationStatementHex) that lists the device', build({ label: 'member-revoked', sessionByte: 0x2e, signerSeed: memberDeviceSeed, deviceCert: memberCert }), 'E_PAL3_DEVICE_REVOKED', { revocationStatement: statement });
   addRejected('memberDeviceMintedCertificate', 'A member device signs a certificate for another key with its own device key under the identity public key: the certificate does not verify', build({ label: 'member-minted', sessionByte: 0x2d, signerSeed: seed('dsa-signal-other-sender'), deviceCert: minted }), 'E_PAL3_SIGNAL_AUTH_FAILED');
 }
 addRejected('innerOuterSessionMismatch', 'The inner sessionId differs from the outer one; signed and sealed correctly', build({ label: 'mismatch', sessionByte: 0x16, innerSessionByte: 0x17 }), 'E_PAL3_SIGNAL_INVALID');
@@ -242,7 +253,7 @@ const doc = {
   specVersion: '0.7.7',
   section: '4 signaling blobs v2',
   generatedBy: 'bin/generate-v0.7-signaling-vectors.mjs',
-  description: 'Signaling blob v2 (spec 4). Outer PAL-CBOR map { v: 2, sessionId (16 B), timestampMs (u64), mlkemCt (1568 B), ciphertext (>= 16 B), prekeyId? (8 B) }, at most 32768 bytes. The recipient opens mlkemCt || ciphertext as a sealed box v2 (15.4) with aad = ascii("pal3-signal-v2") || sessionId || u64be(timestampMs) || recipientDigest, where recipientDigest is the 48-byte identity digest of the receiving pal. The plaintext is the PAL-CBOR map { inner, sigMldsa87 }; inner is the encoded map { senderDsaPk (2592 B), sessionId, signalSeq (u64), timestampMs (u64), recipientDigest (48 B), payload } and sigMldsa87 is ML-DSA-87 over ascii("pal3-signal-v2") || SHA-384(inner) with context pal3-signal-v2. A member device (11.3 item 8) adds a third key, deviceCert, its delegated certificate (A.1), and signs with the device key in it; senderDsaPk stays the identity key. A receiver checks in this order: size and outer shape (E_PAL3_SIGNAL_INVALID), the +-5 minute window on the outer timestamp (E_PAL3_SIGNAL_EXPIRED), the lookup of an unexpired prekey (E_PAL3_SIGNAL_INVALID), the AEAD open (E_PAL3_SIGNAL_DECRYPT_FAILED), the exact shape of the plaintext and inner map (E_PAL3_SIGNAL_INVALID), with deviceCert the certificate (it verifies, is unexpired, has flags 0x00 and names senderDsaPk as its identity, else E_PAL3_SIGNAL_AUTH_FAILED), the signature against the device key of the certificate or else senderDsaPk (E_PAL3_SIGNAL_AUTH_FAILED), the identity pin (E_PAL3_SIGNAL_SENDER_MISMATCH, compared only for a validly signed blob), inner equals outer sessionId and timestampMs (E_PAL3_SIGNAL_INVALID), the inner recipientDigest equals the own digest of the receiver (E_PAL3_SIGNAL_RECIPIENT_MISMATCH), then the replay cache.',
+  description: 'Signaling blob v2 (spec 4). Outer PAL-CBOR map { v: 2, sessionId (16 B), timestampMs (u64), mlkemCt (1568 B), ciphertext (>= 16 B), prekeyId? (8 B) }, at most 32768 bytes. The recipient opens mlkemCt || ciphertext as a sealed box v2 (15.4) with aad = ascii("pal3-signal-v2") || sessionId || u64be(timestampMs) || recipientDigest, where recipientDigest is the 48-byte identity digest of the receiving pal. The plaintext is the PAL-CBOR map { inner, sigMldsa87 }; inner is the encoded map { senderDsaPk (2592 B), sessionId, signalSeq (u64), timestampMs (u64), recipientDigest (48 B), payload } and sigMldsa87 is ML-DSA-87 over ascii("pal3-signal-v2") || SHA-384(inner) with context pal3-signal-v2. A member device (11.3 item 8) adds a third key, deviceCert, its delegated certificate (A.1), and signs with the device key in it; senderDsaPk stays the identity key. A rejected case with revocationStatementHex is opened by a receiver that holds that statement of the sender identity. A receiver checks in this order: size and outer shape (E_PAL3_SIGNAL_INVALID), the +-5 minute window on the outer timestamp (E_PAL3_SIGNAL_EXPIRED), the lookup of an unexpired prekey (E_PAL3_SIGNAL_INVALID), the AEAD open (E_PAL3_SIGNAL_DECRYPT_FAILED), the exact shape of the plaintext and inner map (E_PAL3_SIGNAL_INVALID), with deviceCert the certificate (it verifies, is unexpired, has flags 0x00 and names senderDsaPk as its identity, else E_PAL3_SIGNAL_AUTH_FAILED), the signature against the device key of the certificate or else senderDsaPk (E_PAL3_SIGNAL_AUTH_FAILED), the identity pin (E_PAL3_SIGNAL_SENDER_MISMATCH, compared only for a validly signed blob), with deviceCert a device listed in a held revocation statement (E_PAL3_DEVICE_REVOKED), inner equals outer sessionId and timestampMs (E_PAL3_SIGNAL_INVALID), the inner recipientDigest equals the own digest of the receiver (E_PAL3_SIGNAL_RECIPIENT_MISMATCH), then the replay cache.',
   windowMs: WINDOW_MS,
   recipientStaticKemSeedHex: hex(staticKemSeed),
   recipientStaticKemPublicKeyHex: hex(staticKem.publicKey),
