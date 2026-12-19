@@ -461,7 +461,7 @@ export function runExtensionSigningValidation(v = vectorFile('pal3-v0.7-extensio
 
 // ---- 11.3 and A.1: device certificates and identity-signed revocation statements (shared with the multi-seal validator)
 const CERT_TAGS = new Set([1, 3, 4, 6, 7, 8, 10]);
-function checkDeviceCert(bytes, identityPkHex, nowMs) {
+export function checkDeviceCert(bytes, identityPkHex, nowMs) {
   let entries;
   try { entries = decodeTlvList(bytes); } catch (e) { return { error: e.message }; }
   const t = new Map(entries);

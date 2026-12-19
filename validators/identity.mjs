@@ -8,6 +8,7 @@ import {
   SIZES, sha384, hmac384, hkdf384, hkdfExpand384, aesGcmSeal, aesGcmOpen, dsaVerify, kemEncapsulate, kemModulusCheck, kemPublicKey,
   kemDecapsulate, sealKey, sealOpen, seal, identityDigest, identityFromSeed,
 } from '../cnsa2.mjs';
+import { checkDeviceCert } from './objects.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const vectorFile = (name) => JSON.parse(readFileSync(join(root, 'test-vectors', 'v3', name), 'utf8'));
@@ -559,14 +560,22 @@ export function openSignalingModel(blob, { kemSeed, recipientDigest, prekeys = [
   try {
     if (isCompressed(plain)) return err('E_PAL3_SIGNAL_INVALID');
     signed = decodePalCbor(plain);
-    if (!isMap(signed) || !hasExactKeys(signed, ['inner', 'sigMldsa87']) || !Buffer.isBuffer(signed.inner) || !Buffer.isBuffer(signed.sigMldsa87)) return err('E_PAL3_SIGNAL_INVALID');
+    const withCert = isMap(signed) && hasExactKeys(signed, ['inner', 'sigMldsa87', 'deviceCert']) && Buffer.isBuffer(signed.deviceCert);
+    if (!isMap(signed) || (!withCert && !hasExactKeys(signed, ['inner', 'sigMldsa87'])) || !Buffer.isBuffer(signed.inner) || !Buffer.isBuffer(signed.sigMldsa87)) return err('E_PAL3_SIGNAL_INVALID');
     if (isCompressed(signed.inner)) return err('E_PAL3_SIGNAL_INVALID');
     body = decodePalCbor(signed.inner);
   } catch { return err('E_PAL3_SIGNAL_INVALID'); }
   if (!isMap(body) || !hasExactKeys(body, ['senderDsaPk', 'sessionId', 'signalSeq', 'timestampMs', 'recipientDigest', 'payload']) || !Buffer.isBuffer(body.senderDsaPk) || !Buffer.isBuffer(body.recipientDigest) || body.recipientDigest.length !== 48 || body.senderDsaPk.length !== SIZES.dsaPublicKey
     || typeof body.signalSeq !== 'bigint' || typeof body.timestampMs !== 'bigint' || !Buffer.isBuffer(body.sessionId) || body.sessionId.length !== 16) return err('E_PAL3_SIGNAL_INVALID');
   const digest = identityDigest(body.senderDsaPk);
-  if (!dsaVerify(signed.sigMldsa87, Buffer.concat([Buffer.from(SIGNAL_CONTEXT, 'ascii'), sha384(signed.inner)]), body.senderDsaPk, SIGNAL_CONTEXT)) return err('E_PAL3_SIGNAL_AUTH_FAILED');
+  // 11.3 item 8: a member device signs with the device key of a delegated certificate that names senderDsaPk.
+  let signerPk = body.senderDsaPk;
+  if (signed.deviceCert) {
+    const cert = checkDeviceCert(signed.deviceCert, hex(body.senderDsaPk), nowMs);
+    if (!cert.ok || cert.flags !== 0) return err('E_PAL3_SIGNAL_AUTH_FAILED');
+    signerPk = cert.devicePk;
+  }
+  if (!dsaVerify(signed.sigMldsa87, Buffer.concat([Buffer.from(SIGNAL_CONTEXT, 'ascii'), sha384(signed.inner)]), signerPk, SIGNAL_CONTEXT)) return err('E_PAL3_SIGNAL_AUTH_FAILED');
   if (expectedSenderDigest && !digest.equals(expectedSenderDigest)) return err('E_PAL3_SIGNAL_SENDER_MISMATCH');
   if (body.timestampMs !== outer.timestampMs || !body.sessionId.equals(outer.sessionId)) return err('E_PAL3_SIGNAL_INVALID');
   if (!body.recipientDigest.equals(recipientDigest)) return err('E_PAL3_SIGNAL_RECIPIENT_MISMATCH');
@@ -617,6 +626,7 @@ export function runSignalingValidation(v = vectorFile('pal3-v0.7-signaling-vecto
   const senderPk = unhex(v.senderDsaPublicKeyHex);
   const recipientDigest = unhex(v.recipientIdentityDigestHex);
   if (hex(identityDigest(senderPk)) !== v.senderIdentityDigestHex) fail('sender digest');
+  if (!v.positive.some((c) => c.name === 'memberDevice')) fail('memberDevice is required');
   for (const c of v.positive) {
     const got = openSignalingModel(unhex(c.blobHex), { kemSeed, recipientDigest, prekeys, nowMs: c.verifyAtUnixMs });
     if (!got.ok) fail(`${c.name}: ${got.error}`);
@@ -625,7 +635,7 @@ export function runSignalingValidation(v = vectorFile('pal3-v0.7-signaling-vecto
     if (hex(got.senderDigest) !== v.senderIdentityDigestHex) fail(`${c.name}: sender`);
     if (Boolean(decodePalCbor(unhex(c.blobHex)).prekeyId) !== c.usesPrekey) fail(`${c.name}: prekeyId presence`);
   }
-  for (const needed of ['resealedToAnotherRecipient', 'resealedWithOriginalAad', 'wrongRecipientDigest', 'innerRecipientDigestTampered', 'staleTimestamp', 'outerSessionIdChanged', 'outerTimestampChanged', 'tamperedCiphertext', 'senderPinMismatch', 'badSignature', 'innerOuterSessionMismatch', 'unknownPrekey', 'wrongRecipientKey', 'extraOuterKey', 'undecodableOuter', 'plaintextMissingInner', 'plaintextWrongTypes', 'expiredPrekey', 'badSignatureWrongPin', 'innerExtraKey', 'innerMissingPayload', 'compressedOuter', 'compressedPlaintext', 'compressedInner', 'outerVersionFloat']) {
+  for (const needed of ['resealedToAnotherRecipient', 'resealedWithOriginalAad', 'wrongRecipientDigest', 'innerRecipientDigestTampered', 'staleTimestamp', 'outerSessionIdChanged', 'outerTimestampChanged', 'tamperedCiphertext', 'senderPinMismatch', 'badSignature', 'innerOuterSessionMismatch', 'unknownPrekey', 'wrongRecipientKey', 'extraOuterKey', 'undecodableOuter', 'plaintextMissingInner', 'plaintextWrongTypes', 'expiredPrekey', 'badSignatureWrongPin', 'innerExtraKey', 'innerMissingPayload', 'compressedOuter', 'compressedPlaintext', 'compressedInner', 'outerVersionFloat', 'memberDeviceForeignCertificate', 'memberDeviceSelfCertified', 'memberDeviceWrongKey', 'memberDeviceExpiredCertificate', 'memberDeviceMintedCertificate']) {
     if (!v.rejected.some((c) => c.name === needed)) fail(`${needed} is required`);
   }
   for (const c of v.rejected) {
