@@ -346,6 +346,7 @@ export { runIdentifierValidation, runPrimitiveValidation, runPrekeyValidation, r
 export { encodePalCbor, decodePalCbor, runCoreValidation, runSwarmValidation, runGrantValidation, runExtensionSigningValidation, runDeviceRevocationValidation, runEnrollmentBindingValidation, runMultiSealValidation } from './validators/objects.mjs';
 export { runPrivateNetworkValidation, runPrivateNetworkHybridValidation, runPrivateNetworkAcceptValidation, runSealedRelayValidation, runNatTraversalValidation, runPexValidation, runPlaintextRecordValidation, runChunkOutboardValidation, runLocalPolicyValidation, runTransportPolicyValidation } from './validators/network.mjs';
 export { runOnion4Validation } from './validators/onion.mjs';
+export { runPieceValidation } from './validators/pieces.mjs';
 export { cnsa2Supported } from './cnsa2.mjs';
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
@@ -358,6 +359,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const ob = await import('./validators/objects.mjs');
   const nw = await import('./validators/network.mjs');
   const on = await import('./validators/onion.mjs');
+  const pc = await import('./validators/pieces.mjs');
   const line = (label, r, detail) => console.log(`PAL/3.0 ${label} (${detail(r)}) verified: PASS`);
   const res = h.runValidation();
   console.log(`PAL/3.0 conformance vectors (${res.version}, suite 0x0004 PAL3-CNSA2) verified: PASS`);
@@ -396,6 +398,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   line('§14.1, §14.2, §14.4 and §14.11 transport policy vectors', nw.runTransportPolicyValidation(), (r) => `${r.path} path, ${r.address} address-handling, ${r.records} record and ${r.boundary} boundary decisions`);
   line('§14.10 sealed relay vectors', nw.runSealedRelayValidation(), (r) => `${r.relaySeal} sealed, ${r.relaySealRejected} sealed rejections, ${r.multihopBridges} bridge frames, ${r.multihopRejected} multi-hop rejections`);
   line('§15 onion/4 cell vectors', on.runOnion4Validation(), (r) => `${r.hops} hops across 3/2/1-hop paths, ${r.rejected} rejections, ${r.fragments} fragments`);
+  line('§20 piece tree and operation vectors', pc.runPieceValidation(), (r) => `${r.contents} contents, ${r.proofs} proofs, ${r.rejected} rejections, ${r.operations} operation bodies; SHA-384 Merkle`);
   line('A.6 registry vectors', h.runRegistryValidation(), (r) => `${r.selection} HELLO decisions, ${r.acceptCheck} ACCEPT suite checks, ${r.negative} registration rejections`);
-  console.log('PAL/3.0 Draft 0.9.6 full validation (ML-KEM-1024, ML-DSA-87, AES-256, SHA-384 via node:crypto): PASS');
+  console.log('PAL/3.0 Draft 0.9.10 full validation (ML-KEM-1024, ML-DSA-87, AES-256, SHA-384 via node:crypto): PASS');
 }

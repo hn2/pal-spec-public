@@ -5,13 +5,71 @@
 it against an attacker who controls the whole network: the attacker reads, drops, changes,
 replays and injects any message, and can steal long-term keys.
 
-**Carriers (Draft 0.9.0, hn2/pal-spec#194).** The network attacker above is the only carrier model. It covers C2 and also C1 (WebRTC): the models contain no DTLS, ICE or SCTP term, because §3.1 makes the C1 carrier untrusted bytes with no input to any PAL/3 key, transcript, pin or authentication. A browser-chosen DTLS that is not CNSA 2.0 therefore adds no assumption to any result below. The models were not changed in Draft 0.9.0 and were not re-run for it; the text only states what they already assume.
+**Carriers (Draft 0.9.0, hn2/pal-spec#194).** The network attacker above is the only carrier model. It covers C2 and also C1 (WebRTC): the models contain no DTLS, ICE or SCTP term, because §3.1 makes the C1 carrier untrusted bytes with no input to any PAL/3 key, transcript, pin or authentication. A browser-chosen DTLS that is not CNSA 2.0 therefore adds no assumption to any result below. The models were not changed in Draft 0.9.0; they were re-run on Draft 0.9.8 (below).
 
 Tracked in hn2/pal-spec#148. Draft 0.7.8 additions (the responder's `expected_id_R` check and a
 multi-identity host) in hn2/pal-spec#155.
 
 Cross-checked with ProVerif 2.05 in `../proverif/` (hn2/pal-spec#152), which also checks identity hiding.
 The leak, rekey and resumption models of ProVerif (hn2/pal-spec#157) are cross-checked here in hn2/pal-spec#159 (see "Leaks, rekey and resumption" below).
+
+## Re-run on Draft 0.9.8 (hn2/pal-spec#228)
+
+Tamarin 1.12.0, Maude 3.2, 2026-12-22, one lemma at a time with `+RTS -N1 -M12g -RTS`, on a
+20-core WSL2 machine. The model files are unchanged. The changes to section 5 since the last run
+(channel 4 with `dgram.v1`, the C2 packet count as a rekey trigger, replay-cache limits, wording)
+add no message and no key input to what the models cover. The new C2 packet keys, channel 4 and
+the replay cache are themselves not modelled. Draft 0.9.9 changes
+only 5.4 (address validation and denial of service) in section 5, which the models do not cover,
+so these results also hold for it.
+
+The `sanity_*` lemmas drop the key-leak exceptions and are expected to be falsified. The times
+below replace those in the older tables further down, which are kept for the notes on heuristics.
+
+| Model | Lemma | Result | Time |
+|---|---|---|---|
+| `pal3-handshake` | `executable` | verified (13 steps) | 21 s |
+| `pal3-handshake` | `secrecy_initiator_pfs` | verified (814 steps) | 140 s |
+| `pal3-handshake` | `secrecy_responder_pfs` | verified (589 steps) | 153 s |
+| `pal3-handshake` | `agreement_initiator` | verified (425 steps) | 52 s |
+| `pal3-handshake` | `injective_initiator` | verified (76 steps) | 8 s |
+| `pal3-handshake` | `injective_agreement_responder` | verified (506 steps) | 100 s |
+| `pal3-handshake` | `key_confirmation_initiator` | verified (569 steps) | 114 s |
+| `pal3-handshake` | `finish_names_responder` | verified (2 steps) | 1 s |
+| `pal3-handshake` | `finish_meant_for_responder` | verified (290 steps) | 66 s |
+| `pal3-handshake` | `sanity_secrecy_without_exception` | falsified, attack trace (27 steps) | 685 s |
+| `pal3-ephemeral` | `executable` | verified (16 steps) | 3 s |
+| `pal3-ephemeral` | `secrecy_initiator` | verified (922 steps) | 135 s |
+| `pal3-ephemeral` | `agreement_initiator` | verified (39 steps) | 6 s |
+| `pal3-ephemeral` | `injective_agreement_responder` | verified (37 steps) | 7 s |
+| `pal3-ephemeral` | `sanity_secrecy_without_ephemeral_exception` | falsified, attack trace (18 steps) | 32 s |
+| `pal3-ephemeral` | `secrecy_responder` | verified (108 steps) | 17 s |
+| `pal3-rekey` | `executable` | verified (6 steps) | 1 s |
+| `pal3-rekey` | `epoch1_secrecy_initiator` | verified (19 steps) | < 1 s |
+| `pal3-rekey` | `epoch1_secrecy_responder` | verified (19 steps) | < 1 s |
+| `pal3-rekey` | `passive_post_compromise` | verified (7 steps) | 1 s |
+| `pal3-rekey` | `passive_rekey_after_state_leak` | verified (4 steps) | < 1 s |
+| `pal3-rekey` | `sanity_active_rekey_after_state_leak` | falsified, attack trace (14 steps) | 1 s |
+| `pal3-rekey-full` | `executable` | verified (13 steps) | 7 s |
+| `pal3-rekey-full` | `passive_post_compromise` | verified (129 steps) | 40 s |
+| `pal3-rekey-full` | `passive_rekey_after_state_leak` | verified (11 steps) | 14 s |
+| `pal3-rekey-full` | `sanity_active_rekey_after_state_leak` | falsified, attack trace (22 steps) | 555 s |
+| `pal3-rekey-full` | `epoch1_secrecy_initiator` | verified (365 steps) | 86 s |
+| `pal3-rekey-full` | `epoch1_secrecy_responder` | verified (199 steps) | 54 s |
+| `pal3-resumption` | `executable` | verified (14 steps) | 3 s |
+| `pal3-resumption` | `resumed_secrecy_initiator` | verified (80 steps) | 10 s |
+| `pal3-resumption` | `resumed_secrecy_responder` | verified (22 steps) | 5 s |
+| `pal3-resumption` | `resumed_agreement_initiator` | verified (27 steps) | 3 s |
+| `pal3-resumption` | `resumed_agreement_responder` | verified (25 steps) | 5 s |
+| `pal3-resumption` | `sanity_secrecy_initiator_without_ticket_key_exception` | falsified, attack trace (28 steps) | 16 s |
+| `pal3-resumption` | `sanity_agreement_initiator_without_ticket_key_exception` | falsified, attack trace (16 steps) | 9 s |
+| `pal3-resumption` | `sanity_agreement_responder_without_ticket_key_exception` | falsified, attack trace (23 steps) | 12 s |
+| `pal3-handshake` | `sanity_agreement_without_exception` | **no result**: stopped after 120 min, and after 25 min with `oracle.py` | n/a |
+
+The lemma without a result is not a security property: it asks for an attack on responder agreement
+once a key has leaked. ProVerif finds that attack on its matching model (`../proverif/README.md`,
+"Sanity: responder agreement without exceptions"), and Tamarin found it on the Draft 0.7.7 model,
+before the multi-identity host was added.
 
 ## Results
 
@@ -39,7 +97,7 @@ Sanity check: run with `-DSANITY` and two extra lemmas drop the key-leak excepti
 Draft 0.7.7 model both are **falsified** with an attack trace, which shows the modelled attacker
 is strong enough to break the properties once a peer's keys leak. On the Draft 0.7.8 model (with
 the multi-identity host) the automatic attack search did not finish within 25 minutes on
-2026-12-07; the matching ProVerif sanity queries in `../proverif/` are false with traces on the
+2026-12-07 (see the Draft 0.9.8 re-run above for the current result); the matching ProVerif sanity queries in `../proverif/` are false with traces on the
 Draft 0.7.8 model.
 
 ## Leaks, rekey and resumption (hn2/pal-spec#159)

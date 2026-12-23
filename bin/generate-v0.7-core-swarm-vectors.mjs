@@ -141,7 +141,7 @@ const operationsDoc = {
     {
       "name": "device.revocation.get",
       "capability": null,
-      "caller": "a pal",
+      "caller": "any authenticated peer for an empty body, a pal for identity",
       "request": {
         "identity": "optional, 96 lowercase hexadecimal characters of an identity digest (4.4); empty returns the own statement"
       },
@@ -376,6 +376,67 @@ const operationsDoc = {
         "E_SWARM_PROOF_REQUIRED",
         "E_SWARM_NOT_NEGOTIATED",
         "E_BUSY"
+      ]
+    },
+    {
+      "name": "piece.have",
+      "capability": null,
+      "caller": "any peer that §9 allows to read the content",
+      "request": {
+        "merkleRoot": "bytes48"
+      },
+      "response": {
+        "status": "ok|unavailable|revoked",
+        "ranges": "array of at most 256 { start: u32, count: u32 >= 1 }, sorted and disjoint",
+        "maxConcurrentRequests": "u8 1-64",
+        "maxBytesPerSecond": "u64, 0 = no limit"
+      },
+      "errors": [
+        "E_PAL3_ACCESS_DENIED",
+        "E_PAL3_INVALID_INPUT"
+      ]
+    },
+    {
+      "name": "piece.request",
+      "capability": null,
+      "caller": "any peer that §9 allows to read the content",
+      "kind": "credit-controlled stream (§7); the RES header is the piece response; CANCEL is piece.cancel",
+      "request": {
+        "merkleRoot": "bytes48",
+        "index": "u32"
+      },
+      "response": {
+        "status": "ok|busy|unavailable|revoked",
+        "size": "u32, only with ok",
+        "proof": "array of bytes48, only with ok",
+        "retryAfterMs": "u32 100-60000, only with busy"
+      },
+      "data": "exactly size bytes after an ok header, then END with an empty map",
+      "errors": [
+        "E_PAL3_ACCESS_DENIED",
+        "E_PAL3_INVALID_INPUT",
+        "E_BUSY"
+      ]
+    },
+    {
+      "name": "message.deliver",
+      "capability": null,
+      "caller": "any peer that §9 allows the verb chat",
+      "request": {
+        "type": "text 1-64 of a-z 0-9 . _ -",
+        "id": "bytes16",
+        "tsMs": "u64",
+        "payload": "bytes 0-49152"
+      },
+      "response": {
+        "accepted": "bool",
+        "duplicate": "bool"
+      },
+      "errors": [
+        "E_PAL3_ACCESS_DENIED",
+        "E_PAL3_INVALID_INPUT",
+        "E_MESSAGE_TOO_LARGE",
+        "E_PAL3_UNSUPPORTED_OP"
       ]
     }
   ],

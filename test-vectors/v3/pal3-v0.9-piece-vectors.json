@@ -1,0 +1,296 @@
+{
+  "specVersion": "0.9.8",
+  "section": "20",
+  "encoding": "PAL-CBOR bodies (A.3). A piece of content `name` is `pattern(length, seed + index)` with pattern(n, s)[i] = (i * 31 + s * 7 + (i >> 8)) & 0xff. leaf = SHA-384(0x00 || piece); node = SHA-384(0x01 || left || right); an odd last node is promoted.",
+  "contents": [
+    {
+      "name": "one",
+      "size": 100,
+      "pieceSize": 16384,
+      "pieceCount": 1,
+      "seed": 1,
+      "merkleRoot": "0daa8f76c645f25a9ca2f7972967e6058010cfbf6d0dc8f5aa59d04839ff7fae510ffc10cc4c53624feeb81e802f12e4",
+      "leavesHex": [
+        "0daa8f76c645f25a9ca2f7972967e6058010cfbf6d0dc8f5aa59d04839ff7fae510ffc10cc4c53624feeb81e802f12e4"
+      ],
+      "proofsHex": [
+        []
+      ]
+    },
+    {
+      "name": "three",
+      "size": 37768,
+      "pieceSize": 16384,
+      "pieceCount": 3,
+      "seed": 10,
+      "merkleRoot": "da601089f9d48d8d400fda7af6abbe88d846d398847668fbf05861ae198c43b4c0a1d5f32b10c2f214231d693d391133",
+      "leavesHex": [
+        "0d358e7904fa410f42552bc47a172028ab5880ffa56f6b79a5f01d136f3a6a36dee1cfe767d788c0e9766dcee76a9a01",
+        "c8a50c10362b3038b1b468a5821d46fc66345a3782cf165d5c9581a492b399a0fc8ead150d79d30dbb7ff9e19237ebe4",
+        "c91644af0586f8dc3171df1e4c846deeb2c5b05535899635c12e5b434f38418567ab90675c3fea8d4717ef637d1385cf"
+      ],
+      "proofsHex": [
+        [
+          "c8a50c10362b3038b1b468a5821d46fc66345a3782cf165d5c9581a492b399a0fc8ead150d79d30dbb7ff9e19237ebe4",
+          "c91644af0586f8dc3171df1e4c846deeb2c5b05535899635c12e5b434f38418567ab90675c3fea8d4717ef637d1385cf"
+        ],
+        [
+          "0d358e7904fa410f42552bc47a172028ab5880ffa56f6b79a5f01d136f3a6a36dee1cfe767d788c0e9766dcee76a9a01",
+          "c91644af0586f8dc3171df1e4c846deeb2c5b05535899635c12e5b434f38418567ab90675c3fea8d4717ef637d1385cf"
+        ],
+        [
+          "8862eab8bc49bf06b83df108cc79c1da49f423974dff03c29a38fe28c717c657741933248652b610c7ab739bd7c3bd7b"
+        ]
+      ]
+    },
+    {
+      "name": "four",
+      "size": 65536,
+      "pieceSize": 16384,
+      "pieceCount": 4,
+      "seed": 20,
+      "merkleRoot": "10c2fb109a0e8707201282438a3b4873ddb322bb8ee3cc0394ca64b5c2a022e06ce7775df73847da4d5dc302f681029e",
+      "leavesHex": [
+        "8f741f3c1acefa586f5b249411907f1415d218b3b089fd65c85c858220875f2d14a31bb9740567ae87b2fbd1f08aee25",
+        "62285a0612d730d33021b41c0c693150c463848814d285b48118660b2edf1a65a291f63a859bcd09189defa75700da74",
+        "dac4c1ae58731537a2da57fb207e23dfdbf979ef6a6c91bd14c9cd4757e24bc55caaf39cb35fcc00bde397291adc1a30",
+        "3e6a42ad2998458d42bdc6524247c9e6a693f6f102aaf95346a9bec3cced8f2d4ae32dddd3364cc6a81d826803a1dcaa"
+      ],
+      "proofsHex": [
+        [
+          "62285a0612d730d33021b41c0c693150c463848814d285b48118660b2edf1a65a291f63a859bcd09189defa75700da74",
+          "daaa574f5e49296202a8e77d2a46810117c9250221defd028dc4d6663b4fc6d579126694fb88e2eefe2ddcc0461433fb"
+        ],
+        [
+          "8f741f3c1acefa586f5b249411907f1415d218b3b089fd65c85c858220875f2d14a31bb9740567ae87b2fbd1f08aee25",
+          "daaa574f5e49296202a8e77d2a46810117c9250221defd028dc4d6663b4fc6d579126694fb88e2eefe2ddcc0461433fb"
+        ],
+        [
+          "3e6a42ad2998458d42bdc6524247c9e6a693f6f102aaf95346a9bec3cced8f2d4ae32dddd3364cc6a81d826803a1dcaa",
+          "50560e5339385482b07edfe0707a3d8a16492f06f8d0d47d3aad6e08acd94ab8fae880850ef0f7e16a0a16c35c25e5f1"
+        ],
+        [
+          "dac4c1ae58731537a2da57fb207e23dfdbf979ef6a6c91bd14c9cd4757e24bc55caaf39cb35fcc00bde397291adc1a30",
+          "50560e5339385482b07edfe0707a3d8a16492f06f8d0d47d3aad6e08acd94ab8fae880850ef0f7e16a0a16c35c25e5f1"
+        ]
+      ]
+    },
+    {
+      "name": "five",
+      "size": 65537,
+      "pieceSize": 16384,
+      "pieceCount": 5,
+      "seed": 30,
+      "merkleRoot": "a6f3ef4b467ed9b5486832706dc9b87c475587eaa7efb4eb1128d8d3fa8bedc180dfb76b644437a5ba41bcaaa3209768",
+      "leavesHex": [
+        "b66b7a85948c1e78b8f6a6c148e71957c63f53afdd3bb8f1e395d23d569144671f157b81c35979089025e46a6679967e",
+        "b32ee3ee1f4c89ad6ebbc65ee5367746faa0059e314a733a20d9fc301cf9091b9f43469254a983bfd60ee2a626e73527",
+        "59b497c6d476c4dc8d98bbdaeb73a26b1da3becf70969657d64ae89d10388ee16e2996dbea84b2aad9662723de2bdf24",
+        "e13dc29dfb845123b4f81778127e5afd2402c6d60f5c7589fe59fc8061410784ff378e70a8a6a48964e751c3bb7b91f8",
+        "12255b2e0c1362b1df5774f04bd8a95362f54694f649546c89c4663c811392855e052a110d845949f2df7efba513f209"
+      ],
+      "proofsHex": [
+        [
+          "b32ee3ee1f4c89ad6ebbc65ee5367746faa0059e314a733a20d9fc301cf9091b9f43469254a983bfd60ee2a626e73527",
+          "526b28df8fd407762d782228da6888b412eaffb0c827c8d47cb6730bb93d554d3a7ef80f42419a05e0180981be44a0fe",
+          "12255b2e0c1362b1df5774f04bd8a95362f54694f649546c89c4663c811392855e052a110d845949f2df7efba513f209"
+        ],
+        [
+          "b66b7a85948c1e78b8f6a6c148e71957c63f53afdd3bb8f1e395d23d569144671f157b81c35979089025e46a6679967e",
+          "526b28df8fd407762d782228da6888b412eaffb0c827c8d47cb6730bb93d554d3a7ef80f42419a05e0180981be44a0fe",
+          "12255b2e0c1362b1df5774f04bd8a95362f54694f649546c89c4663c811392855e052a110d845949f2df7efba513f209"
+        ],
+        [
+          "e13dc29dfb845123b4f81778127e5afd2402c6d60f5c7589fe59fc8061410784ff378e70a8a6a48964e751c3bb7b91f8",
+          "a8395d9a14599fcaafb46109790a6ac422cf548600d0ce5606c2495531c62ae2d298b899635c6990b5c784ab81abbe56",
+          "12255b2e0c1362b1df5774f04bd8a95362f54694f649546c89c4663c811392855e052a110d845949f2df7efba513f209"
+        ],
+        [
+          "59b497c6d476c4dc8d98bbdaeb73a26b1da3becf70969657d64ae89d10388ee16e2996dbea84b2aad9662723de2bdf24",
+          "a8395d9a14599fcaafb46109790a6ac422cf548600d0ce5606c2495531c62ae2d298b899635c6990b5c784ab81abbe56",
+          "12255b2e0c1362b1df5774f04bd8a95362f54694f649546c89c4663c811392855e052a110d845949f2df7efba513f209"
+        ],
+        [
+          "664cb35defcfcca23de053a1c1832a1182b24a50e2ebbfa988ea930ec663360c55541568ecca8c5378f4d538364fe892"
+        ]
+      ]
+    },
+    {
+      "name": "seven",
+      "size": 98381,
+      "pieceSize": 16384,
+      "pieceCount": 7,
+      "seed": 40,
+      "merkleRoot": "ddfe7240cdee54e7b50a5a7724ad8bc2ba4818e00c0cb17a0e90e6823c99fa5e30017477e05d8237bbf487ea80e1156a",
+      "leavesHex": [
+        "64fa4afb0dda78c483ab0a11ad665326bade46d69fc11bc01b601a1b5aba12c54457dc4971cc858ee22ff69d64344813",
+        "c83c68083d2e405cc2a33c8ab307751aba7540cf3e49bdf8fb115e3bfa0c8d1b5f05af57cc2078839bcff64a563e9753",
+        "84d2dc194e83432d3d4bc9a86cf59cbd1d7b9f3fe6336319121a564d5d19b8aecf798fff7a4a11fdae5d84be47e82e67",
+        "1de89caae1e958499d1a3367afe2b2db81f3099942ce16e75ded502d75fa051bb82ae665b786eb27804e0652adcb81f6",
+        "9e04897c51c61b74bbd7a2e018994521fb1369e93a666c7836d82adae78de707436ff7709f30134105708d2a31532e57",
+        "c08d65d8bd97a2e133fc85f1ead168fc05491fe2db96613b984e659f5a646b63c15cee900d7713efa4fd75eb69948989",
+        "9680ded9d8c94de27674df2f7fd745b18f82d099fcfbeb0335f33aa83a464a54148183fed5b147bb32455937f01426f6"
+      ],
+      "proofsHex": [
+        [
+          "c83c68083d2e405cc2a33c8ab307751aba7540cf3e49bdf8fb115e3bfa0c8d1b5f05af57cc2078839bcff64a563e9753",
+          "7ea821b57d66e8c7de5d318442522eb07301d8803ae54fd1970ffa73dac58049e9e43eccc53bc94081e470a547f81eeb",
+          "e671c4a59fe0fb9ac6ec22cd8906e586344f6e51ae9928f25e70f0bc323e88bfb4b5c541cc16618961b74c81bd740d97"
+        ],
+        [
+          "64fa4afb0dda78c483ab0a11ad665326bade46d69fc11bc01b601a1b5aba12c54457dc4971cc858ee22ff69d64344813",
+          "7ea821b57d66e8c7de5d318442522eb07301d8803ae54fd1970ffa73dac58049e9e43eccc53bc94081e470a547f81eeb",
+          "e671c4a59fe0fb9ac6ec22cd8906e586344f6e51ae9928f25e70f0bc323e88bfb4b5c541cc16618961b74c81bd740d97"
+        ],
+        [
+          "1de89caae1e958499d1a3367afe2b2db81f3099942ce16e75ded502d75fa051bb82ae665b786eb27804e0652adcb81f6",
+          "026704aed5d834c7c789addaba2046a84ad504d16559336b264a3d198c0108e6d43d106216c418c2914745d922ba2a6f",
+          "e671c4a59fe0fb9ac6ec22cd8906e586344f6e51ae9928f25e70f0bc323e88bfb4b5c541cc16618961b74c81bd740d97"
+        ],
+        [
+          "84d2dc194e83432d3d4bc9a86cf59cbd1d7b9f3fe6336319121a564d5d19b8aecf798fff7a4a11fdae5d84be47e82e67",
+          "026704aed5d834c7c789addaba2046a84ad504d16559336b264a3d198c0108e6d43d106216c418c2914745d922ba2a6f",
+          "e671c4a59fe0fb9ac6ec22cd8906e586344f6e51ae9928f25e70f0bc323e88bfb4b5c541cc16618961b74c81bd740d97"
+        ],
+        [
+          "c08d65d8bd97a2e133fc85f1ead168fc05491fe2db96613b984e659f5a646b63c15cee900d7713efa4fd75eb69948989",
+          "9680ded9d8c94de27674df2f7fd745b18f82d099fcfbeb0335f33aa83a464a54148183fed5b147bb32455937f01426f6",
+          "1bb54936d8f65ade4f926f138dde6f6f2234e4d9d7409bbff052630de50d0655c8c067c4d112c7506b674e257732ec3c"
+        ],
+        [
+          "9e04897c51c61b74bbd7a2e018994521fb1369e93a666c7836d82adae78de707436ff7709f30134105708d2a31532e57",
+          "9680ded9d8c94de27674df2f7fd745b18f82d099fcfbeb0335f33aa83a464a54148183fed5b147bb32455937f01426f6",
+          "1bb54936d8f65ade4f926f138dde6f6f2234e4d9d7409bbff052630de50d0655c8c067c4d112c7506b674e257732ec3c"
+        ],
+        [
+          "59bf2a7ca703ac55bbb1716580bf67634c2204207d609f6b08784f7e40125a7c05859137febd9986b71597a40d926e45",
+          "1bb54936d8f65ade4f926f138dde6f6f2234e4d9d7409bbff052630de50d0655c8c067c4d112c7506b674e257732ec3c"
+        ]
+      ]
+    }
+  ],
+  "rejected": [
+    {
+      "name": "flippedDataByte",
+      "content": "five",
+      "index": 2,
+      "mutation": "flipDataByte",
+      "expected": "proof_invalid"
+    },
+    {
+      "name": "proofTooShort",
+      "content": "five",
+      "index": 1,
+      "mutation": "dropProofEntry",
+      "expected": "proof_invalid"
+    },
+    {
+      "name": "proofTooLong",
+      "content": "five",
+      "index": 1,
+      "mutation": "addProofEntry",
+      "expected": "proof_invalid"
+    },
+    {
+      "name": "proofEntriesSwapped",
+      "content": "seven",
+      "index": 2,
+      "mutation": "swapProofEntries",
+      "expected": "proof_invalid"
+    },
+    {
+      "name": "proofEntryNot48Bytes",
+      "content": "four",
+      "index": 3,
+      "mutation": "shortenProofEntry",
+      "expected": "proof_invalid"
+    },
+    {
+      "name": "dataOneByteShort",
+      "content": "three",
+      "index": 0,
+      "mutation": "truncateData",
+      "expected": "bad_length"
+    },
+    {
+      "name": "dataOneByteLong",
+      "content": "three",
+      "index": 2,
+      "mutation": "extendData",
+      "expected": "bad_length"
+    },
+    {
+      "name": "proofOfNeighbourIndex",
+      "content": "four",
+      "index": 2,
+      "mutation": "neighbourIndex",
+      "expected": "proof_invalid"
+    },
+    {
+      "name": "indexPastTheEnd",
+      "content": "four",
+      "index": 1,
+      "mutation": "indexPastEnd",
+      "expected": "index_out_of_range"
+    }
+  ],
+  "wrongRoot": {
+    "content": "five",
+    "otherContent": "seven",
+    "index": 3
+  },
+  "operations": [
+    {
+      "name": "piece.have.request",
+      "fields": "merkleRoot",
+      "bodyHex": "0900000001000a6d65726b6c65526f6f740600000030a6f3ef4b467ed9b5486832706dc9b87c475587eaa7efb4eb1128d8d3fa8bedc180dfb76b644437a5ba41bcaaa3209768"
+    },
+    {
+      "name": "piece.have.response",
+      "fields": "maxBytesPerSecond,maxConcurrentRequests,ranges,status",
+      "bodyHex": "090000000400116d617842797465735065725365636f6e6404000000000000000000156d6178436f6e63757272656e745265717565737473030000000000000008000672616e676573080000000209000000020005636f756e740300000000000000020005737461727403000000000000000009000000020005636f756e7403000000000000000200057374617274030000000000000003000673746174757307000000026f6b"
+    },
+    {
+      "name": "piece.request.request",
+      "fields": "index,merkleRoot",
+      "bodyHex": "09000000020005696e646578030000000000000004000a6d65726b6c65526f6f740600000030a6f3ef4b467ed9b5486832706dc9b87c475587eaa7efb4eb1128d8d3fa8bedc180dfb76b644437a5ba41bcaaa3209768"
+    },
+    {
+      "name": "piece.request.header",
+      "content": "five",
+      "index": 4,
+      "fields": "proof,size,status",
+      "bodyHex": "0900000003000570726f6f6608000000010600000030664cb35defcfcca23de053a1c1832a1182b24a50e2ebbfa988ea930ec663360c55541568ecca8c5378f4d538364fe892000473697a65030000000000000001000673746174757307000000026f6b"
+    },
+    {
+      "name": "piece.request.header.busy",
+      "fields": "retryAfterMs,status",
+      "bodyHex": "0900000002000c726574727941667465724d730300000000000005dc0006737461747573070000000462757379"
+    },
+    {
+      "name": "message.deliver.request",
+      "fields": "id,payload,tsMs,type",
+      "bodyHex": "09000000040002696406000000101111111111111111111111111111111100077061796c6f616406000000186f7061717565206170706c69636174696f6e206279746573000474734d73040000019b39b93e00000474797065070000000a73796e632e6f66666572"
+    },
+    {
+      "name": "message.deliver.response",
+      "fields": "accepted,duplicate",
+      "bodyHex": "0900000002000861636365707465640200096475706c696361746501"
+    }
+  ],
+  "acceptedMessageTypes": [
+    "sync.offer",
+    "chat.message",
+    "a",
+    "x-1_2.3",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  ],
+  "rejectedMessageTypes": [
+    "",
+    "Sync",
+    "sync offer",
+    "sync/offer",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "syncé"
+  ]
+}

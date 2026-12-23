@@ -28,7 +28,7 @@ const otherSender = signKeyPair('signal-other-sender');
 const memberDevice = signKeyPair('signal-member-device');
 const memberDeviceSeed = seed('dsa-signal-member-device');
 const { encodeTlv, u8Buf, u64Buf } = await lib('pal3/tlv.js');
-function deviceCertOf({ identityPk, identitySeed, devicePk, flags = 0, issuedAtMs = tsMs - 3600_000, expiresAtMs = tsMs + 30 * 24 * 3600_000 }) {
+function deviceCertOf({ identityPk, identitySeed, devicePk, flags = 0, issuedAtMs = tsMs - 3600_000, expiresAtMs = issuedAtMs + 30 * 24 * 3600_000 }) {
   const body = [[0x0001, u8Buf(flags)], [0x0003, Buffer.from(identityPk)], [0x0004, c.hash('pal3-vector-signal-member-device-id').subarray(0, 16)]];
   if (flags === 0) body.push([0x0006, Buffer.from(devicePk)]);
   body.push([0x0007, u64Buf(issuedAtMs)], [0x0008, u64Buf(expiresAtMs)]);

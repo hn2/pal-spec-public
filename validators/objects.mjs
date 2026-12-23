@@ -485,6 +485,7 @@ export function checkDeviceCert(bytes, identityPkHex, nowMs) {
   const issued = t.get(7).readBigUInt64BE();
   const expires = t.get(8).readBigUInt64BE();
   const now = BigInt(nowMs);
+  if (expires > issued && expires - issued > 30n * 86_400_000n) return { error: 'E_PAL3_CERT_LIFETIME_EXCEEDED' };
   if (expires <= issued || now >= expires) return { error: 'E_PAL3_CERT_EXPIRED' };
   if (issued > now + 300000n) return { error: 'E_PAL3_CERT_FUTURE' };
   return { ok: true, flags: flags[0], deviceId: t.get(4), devicePk: t.get(6) ?? t.get(3), issued, expires };
@@ -524,7 +525,7 @@ export function runDeviceRevocationValidation(v = vectorFile('pal3-v0.7-device-r
     const r = checkDeviceCert(unhex(c.certHex), c.identity.pkHex, c.nowMs);
     if (r.error !== c.expectedError) fail(`${c.name}: expected ${c.expectedError}, got ${r.error ?? 'accepted'}`);
   }
-  for (const code of ['E_PAL3_CERT_EXPIRED', 'E_PAL3_CERT_FUTURE', 'E_PAL3_CERT_INVALID', 'E_PAL3_UNSUPPORTED_CRITICAL_EXTENSION', 'E_PAL3_UNKNOWN_CORE_TAG']) {
+  for (const code of ['E_PAL3_CERT_EXPIRED', 'E_PAL3_CERT_LIFETIME_EXCEEDED', 'E_PAL3_CERT_FUTURE', 'E_PAL3_CERT_INVALID', 'E_PAL3_UNSUPPORTED_CRITICAL_EXTENSION', 'E_PAL3_UNKNOWN_CORE_TAG']) {
     if (!v.certificatesRejected.some((c) => c.expectedError === code)) fail(`no certificate case for ${code}`);
   }
   for (const tag of [0x0002, 0x0005, 0x0009]) {
@@ -563,7 +564,8 @@ export function runDeviceRevocationValidation(v = vectorFile('pal3-v0.7-device-r
     const statementOf = (key) => checkRevocationStatement(unhex(v.statements[key]), hexOf(tlvMap(unhex(v.statements[key])).get(2)));
     for (const key of o.held) { const r = statementOf(key); store.set(hexOf(tlvMap(unhex(v.statements[key])).get(2)), { key, version: r.version }); }
     let got;
-    if (!o.callerIsPal) got = { error: 'E_PAL3_ACCESS_DENIED' };
+    const open = o.op === 'device.revocation.get' && o.body.identity === undefined;
+    if (!o.callerIsPal && !open) got = { error: 'E_PAL3_ACCESS_DENIED' };
     else if (!o.storeConfigured) got = { error: 'E_PAL3_UNSUPPORTED_OP' };
     else if (o.op === 'device.revocation.push') {
       const text = o.statementTextLength ? 'A'.repeat(o.statementTextLength) : o.body.statement;
@@ -593,6 +595,11 @@ export function runDeviceRevocationValidation(v = vectorFile('pal3-v0.7-device-r
   for (const h of v.handshakeRevocationVersion) {
     const refusedBy = h.responderAdvertises < h.initiatorHolds ? 'initiator' : h.initiatorAdvertises < h.responderHolds ? 'responder' : null;
     if (refusedBy !== h.expected.refusedBy || (refusedBy ? 'E_PAL3_STALE_REVOCATION' : null) !== h.expected.error) fail(`${h.name}: handshake`);
+  }
+  if (!Array.isArray(v.fetchDecisions) || v.fetchDecisions.length < 6) fail('too few fetch decisions');
+  for (const d of v.fetchDecisions) {
+    const fetch = BigInt(d.advertised) > BigInt(d.held ?? 0);
+    if (fetch !== d.fetch) fail(`${d.name}: fetch decision`);
   }
   return {
     ok: true, version: v.specVersion, certificates: v.certificates.length, negative: v.certificatesRejected.length, steps: v.receiverSequence.length,

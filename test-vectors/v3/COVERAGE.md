@@ -22,6 +22,7 @@ Out of scope for vectors, with the reason. These sections keep their `partial` s
 
 - 4.1 N2 (router port mapping) and N7 (TURN, UDP 443): the outcome depends on the router, the carrier and the network; there is no deterministic reference to generate bytes from.
 - 4.1 N5 probe rate over a 3 s window: a timing property of a live socket, not a pure function.
+- 5.4 item 3 dialer work bound: timing and packet-order behaviour of a live dialer; the reference tests it with loopback dials (hn2/pal-core#848).
 - 7.1 core operations: service behaviour of a product with no native service layer to replay against.
 - 11.2 item 6 as a whole and item 2 beyond the caller-binding decision vectors: resource and ordering behaviour across a live process; the bounded-table cases that are pure are covered.
 - 11.3 item 2 enrollment beyond the decision vectors: a state machine over real devices.
@@ -42,6 +43,7 @@ Out of scope for vectors, with the reason. These sections keep their `partial` s
 | 6.1 | Wire Layout (20-Byte Header + Ciphertext + 16-Byte Tag) | pal3-v0.5-vectors.json, pal3-v0.7-header-protection-vectors.json | recordAead,protectedPackets | partial |
 | 6.2 | Plaintext bulk records (optional capability `c2-bulk-plaintext-record`) | pal3-v0.7-plaintext-record-vectors.json | records,rejected,sendSideRejected,gate,streamRule | covered |
 | 6.3 | Application Frames (`FRAME`, capability `frame.v1`) | pal3-v0.7-frame-vectors.json | seal,reassembly | covered |
+| 7 | Operations & Credit-Controlled Streams | - | - | none |
 | 7.1 | Payloads of the Operations Defined Here | pal3-v0.7-core-operations.json, pal3-v0.7-core-vectors.json | operations,servedByEmbeddingProduct,objects | covered |
 | 8.1 | Domain-Separated Merkle Tree (256 KiB Blocks) | pal3-v0.7-primitive-vectors.json | merkle | covered |
 | 8.1.1 | Chunk-Group Verification (optional) | pal3-v0.7-chunk-outboard-vectors.json | emptyFile,contents,rejected | covered |
@@ -97,3 +99,6 @@ Out of scope for vectors, with the reason. These sections keep their `partial` s
 | A.4 | C2 PAL-UDP Datagram and Frame Layout | pal3-v0.7-header-protection-vectors.json, pal3-v0.7-primitive-vectors.json, pal3-v0.7-reset-vectors.json | protectedPackets,cookie,statelessResetToken | covered |
 | A.5 | Record Payloads and Signed Objects | pal3-v0.7-core-vectors.json, pal3-v0.7-grant-vectors.json, pal3-v0.7-extension-signing-vectors.json | objects,bundles,rejected | covered |
 | A.6 | Protocol Version and Suite Registry | pal3-v0.7-registry-vectors.json | registry,selection,acceptCheck,capabilityEncoding,capabilityIntersection,registrationRejected | covered |
+| 20.1 | Piece Content Identity and Tree | pal3-v0.9-piece-vectors.json | contents,rejected | covered |
+| 20.2 | `piece.have` | pal3-v0.9-piece-vectors.json | operations | partial |
+| 20.3 | `piece.request` | pal3-v0.9-piece-vectors.json | operations,rejected | partial |

@@ -15,7 +15,7 @@ const ids = { A: Buffer.alloc(16, 0xa1), B: Buffer.alloc(16, 0xb2), C: Buffer.al
 const id = (who) => ({ pkHex: hex(who.pk) });
 
 // device_cert (A.1): the signature covers the TLV body of every tag except 0x000A, domain and context pal3-devcert-v1.
-function cert({ flags = 0, deviceId, dev = null, issuedAtMs = NOW - 1000, expiresAtMs = NOW + 365 * DAY, extra = [], signer = owner, identity = owner, tamper = null, sigLength = null }) {
+function cert({ flags = 0, deviceId, dev = null, issuedAtMs = NOW - 1000, expiresAtMs = issuedAtMs + 30 * DAY, extra = [], signer = owner, identity = owner, tamper = null, sigLength = null }) {
   const body = [[1, u8Buf(flags)], [3, identity.pk], [4, deviceId]];
   if (dev) body.push([6, dev.pk]);
   body.push([7, u64Buf(issuedAtMs)], [8, u64Buf(expiresAtMs)], ...extra);
@@ -35,11 +35,14 @@ const certs = {
   delegatedA: cert({ deviceId: ids.A, dev: deviceA }),
   delegatedB: cert({ deviceId: ids.B, dev: deviceB }),
   selfCertified: cert({ flags: 1, deviceId: ids.C }),
+  oneDay: cert({ deviceId: ids.B, dev: deviceB, expiresAtMs: NOW - 1000 + DAY }),
   withOptionalExtension: cert({ deviceId: ids.A, dev: deviceA, extra: [[0xc001, Buffer.from('ignored')]] }),
 };
 const positiveCerts = [
   ['delegatedDeviceCertificate', 'Delegated certificate (flags 0x00): the identity signs the device ML-DSA-87 key and a 16-byte device_id', 'delegatedA', deviceA, ids.A, 0],
   ['selfCertifiedCertificate', 'Self-certified certificate (flags 0x01): no device key tag, the identity key is the device key', 'selfCertified', owner, ids.C, 1],
+  ['lifetimeExactlyThirtyDaysIsAccepted', 'expires_at_ms is exactly 30 days after issued_at_ms: the ceiling is inclusive', 'delegatedA', deviceA, ids.A, 0],
+  ['lifetimeOneDayIsAccepted', 'A short lifetime (1 day) is accepted', 'oneDay', deviceB, ids.B, 0],
   ['optionalExtensionIsIgnored', 'A comprehension-optional extension tag (0xC001) is covered by the signature and ignored by a verifier that does not know it', 'withOptionalExtension', deviceA, ids.A, 0],
 ].map(([name, description, key, dev, deviceId, flags]) => ({
   name, description, certHex: hex(certs[key]), nowMs: NOW, flags, deviceIdHex: hex(deviceId), identity: id(owner), devicePkHex: hex(dev.pk), expectedError: null,
@@ -49,7 +52,9 @@ const rejectedCerts = [];
 function rejectCert(name, description, bytes, expectedError, nowMs = NOW) {
   rejectedCerts.push({ name, description, certHex: hex(bytes), nowMs, identity: id(owner), expectedError });
 }
-rejectCert('expiredCertificate', 'now is at expires_at_ms: a certificate is valid only before it', certs.delegatedA, 'E_PAL3_CERT_EXPIRED', NOW + 365 * DAY);
+rejectCert('expiredCertificate', 'now is at expires_at_ms: a certificate is valid only before it', certs.delegatedA, 'E_PAL3_CERT_EXPIRED', NOW - 1000 + 30 * DAY);
+rejectCert('lifetimeThirtyDaysAndOneMillisecond', 'expires_at_ms is 30 days and 1 ms after issued_at_ms: over the ceiling of 11.3 item 2', cert({ deviceId: ids.A, dev: deviceA, expiresAtMs: NOW - 1000 + 30 * DAY + 1 }), 'E_PAL3_CERT_LIFETIME_EXCEEDED');
+rejectCert('selfCertifiedLifetimeOverThirtyDays', 'The ceiling holds for the self-certified form too: 365 days', cert({ flags: 1, deviceId: ids.C, expiresAtMs: NOW - 1000 + 365 * DAY }), 'E_PAL3_CERT_LIFETIME_EXCEEDED');
 rejectCert('issuedMoreThanFiveMinutesAhead', 'issued_at_ms is 6 minutes after the verifier clock', cert({ deviceId: ids.A, dev: deviceA, issuedAtMs: NOW + 6 * 60_000 }), 'E_PAL3_CERT_FUTURE');
 rejectCert('deviceKeySignsItsOwnCertificate', 'A malicious device signs a certificate for itself with its device key: the signature does not verify under the identity key', cert({ deviceId: ids.B, dev: deviceB, signer: deviceB }), 'E_PAL3_CERT_INVALID');
 rejectCert('deviceIdChangedAfterSigning', 'The device_id is replaced after signing', cert({ deviceId: ids.A, dev: deviceA, tamper: { tag: 4, value: ids.B } }), 'E_PAL3_CERT_INVALID');
@@ -139,7 +144,8 @@ op({ name: 'getWithUpperCaseIdentity', description: 'Upper-case hexadecimal is n
 op({ name: 'getWithSixtyFourHexIdentity', description: 'A 64-character value (the Draft 0.6.x identity form) is not an identity digest', op: G, body: { identity: 'ab'.repeat(32) }, expected: error('E_PAL3_INVALID_INPUT') });
 op({ name: 'getWithShortIdentity', description: 'An identity of 94 hexadecimal characters', op: G, body: { identity: 'ab'.repeat(47) }, expected: error('E_PAL3_INVALID_INPUT') });
 op({ name: 'getWithIdentityThatIsNotText', description: 'identity of the wrong type', op: G, body: { identity: 5 }, expected: error('E_PAL3_INVALID_INPUT') });
-op({ name: 'getByANonPal', description: 'Pals only', op: G, callerIsPal: false, ownStatement: 'v2RevokesA', body: {}, expected: error('E_PAL3_ACCESS_DENIED') });
+op({ name: 'getOwnStatementByANonPal', description: 'An empty body is answered to any authenticated peer', op: G, callerIsPal: false, ownStatement: 'v2RevokesA', body: {}, expected: { ok: true, statement: 'v2RevokesA' } });
+op({ name: 'getStoredIdentityByANonPal', description: 'The identity form is for pals only', op: G, callerIsPal: false, held: ['v3RevokesAAndB'], body: { identity: hex(owner.digest) }, expected: error('E_PAL3_ACCESS_DENIED') });
 op({ name: 'getWithoutAStore', description: 'A node that keeps no statements fails closed', op: G, storeConfigured: false, body: {}, expected: error('E_PAL3_UNSUPPORTED_OP') });
 
 // 11.3 item 7: the advertised revocation_version of each side against the version the other side already holds for its identity.
@@ -157,6 +163,18 @@ const handshakeRevocationVersion = [
   hv('initiatorAdvertisesNothingButResponderHoldsOne', 'The initiator advertises 0 and the responder holds 1', 0, 1, 0, 0, 'responder'),
 ];
 
+// 11.3 item 7: fetch device.revocation.get when the advertised version is higher than the held one (zero when none is held).
+const fd = (name, description, advertised, held, fetch) => ({ name, description, advertised, held, fetch });
+const fetchDecisions = [
+  fd('nothingAdvertisedNothingHeld', 'Advertised 0, none held: nothing to fetch', 0, null, false),
+  fd('advertisedOneNoneHeld', 'Advertised 1, none held: held counts as 0, fetch', 1, null, true),
+  fd('equalVersion', 'Advertised 5, held 5: no fetch', 5, 5, false),
+  fd('advertisedHigher', 'Advertised 6, held 5: fetch before any application request', 6, 5, true),
+  fd('advertisedLower', 'Advertised 4, held 5: no fetch (the receiver MAY refuse, item 7)', 4, 5, false),
+  fd('advertisedZeroHeldOne', 'Advertised 0, held 1: no fetch', 0, 1, false),
+  fd('largeVersion', 'Advertised 2^53 + 1 as a decimal string, held 2^53: compared as u64, fetch', '9007199254740993', '9007199254740992', true),
+];
+
 g.writeJson({
   specVersion: '0.7.0',
   section: '11.3',
@@ -172,5 +190,6 @@ g.writeJson({
   receiverSequence: steps,
   operations,
   handshakeRevocationVersion,
+  fetchDecisions,
   finalStoredVersion: '3',
 });
