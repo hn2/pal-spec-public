@@ -40,7 +40,7 @@
         "identitySecretKeyPresent": true,
         "nowMs": 1800000000000,
         "expiresAtMs": 1800172800000,
-        "renewWindowMs": 604800000
+        "renewWindowMs": 1296000000
       },
       "expected": {
         "action": "renew",
@@ -57,8 +57,8 @@
         "form": "delegated",
         "identitySecretKeyPresent": true,
         "nowMs": 1800000000000,
-        "expiresAtMs": 1805184000000,
-        "renewWindowMs": 604800000
+        "expiresAtMs": 1801728000000,
+        "renewWindowMs": 1296000000
       },
       "expected": {
         "action": "none",
@@ -73,7 +73,7 @@
         "identitySecretKeyPresent": false,
         "nowMs": 1800000000000,
         "expiresAtMs": 1800172800000,
-        "renewWindowMs": 604800000
+        "renewWindowMs": 1296000000
       },
       "expected": {
         "action": "none",
@@ -88,7 +88,7 @@
         "identitySecretKeyPresent": true,
         "nowMs": 1800000000000,
         "expiresAtMs": 1800172800000,
-        "renewWindowMs": 604800000,
+        "renewWindowMs": 1296000000,
         "deviceIdSource": "derivedFromIdentityKey"
       },
       "expected": {

@@ -21,3 +21,9 @@ test('readme_implementationVersionStatements_agree_andTheSpecificationNamesNoImp
   assert.equal(versions.size, 1, `README names several @hn2/protocol versions: ${[...versions].join(', ')}`);
   assert.ok(!/@hn2\/protocol`? \d+\.\d+\.\d+/.test(read('spec/v3/PAL-3.0.md')), 'the specification names an implementation version');
 });
+
+test('specification_appendixThisDraft_matchesTheStatusLine', () => {
+  const spec = read('spec/v3/PAL-3.0.md');
+  const status = /Status: \*\*Draft (\d+\.\d+\.\d+)\*\*/.exec(spec)[1];
+  assert.equal(/\*\*This draft:\*\* PAL\/3 Draft (\d+\.\d+\.\d+)/.exec(spec)?.[1], status);
+});
